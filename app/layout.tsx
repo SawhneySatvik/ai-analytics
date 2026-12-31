@@ -8,40 +8,18 @@ import { SnapshotProvider } from "@/components/snapshot-provider";
 import { Shell } from "@/components/Shell";
 import { SITE_URL } from "@/lib/site";
 
+const TITLE = "agentmon: see how you use your coding agents";
 const DESCRIPTION =
-  "agentmon turns your local Claude Code, Codex & OpenCode transcripts into a beautiful tokens, cost, models, sessions and activity dashboard — on your machine, nothing uploaded.";
+  "Tokens, models, projects, sessions and habits, counted from the logs Claude Code, Codex and OpenCode keep on your computer. Nothing is uploaded.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: {
-    default: "agentmon — local-first AI coding usage analytics",
-    template: "%s · agentmon",
-  },
+  title: { default: TITLE, template: "%s · agentmon" },
   description: DESCRIPTION,
   applicationName: "agentmon",
   authors: [{ name: "Satvik Sawhney", url: "https://satviksawhney.vercel.app" }],
-  keywords: [
-    "agentmon",
-    "Claude Code",
-    "Codex",
-    "OpenCode",
-    "AI coding analytics",
-    "token usage",
-    "LLM cost",
-    "local-first",
-  ],
-  openGraph: {
-    type: "website",
-    siteName: "agentmon",
-    url: SITE_URL,
-    title: "agentmon — local-first AI coding usage analytics",
-    description: DESCRIPTION,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "agentmon — local-first AI coding usage analytics",
-    description: DESCRIPTION,
-  },
+  openGraph: { type: "website", siteName: "agentmon", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 // Resolve and apply the saved theme before paint to avoid a flash. Mirrors

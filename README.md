@@ -1,46 +1,35 @@
-# Coding CLI Usage Analytics
+# Token Year
 
-[![Star on GitHub](https://img.shields.io/github/stars/SawhneySatvik/ai-analytics?style=social)](https://github.com/SawhneySatvik/ai-analytics)
+<img src="docs/cards/poster.png" alt="An invented example, @example_ana: 1.97B tokens since 8 Jan 2026. The number is bent by the days that made it, and every day is a bar on top; the busiest was 15 Oct." width="800">
 
-Built by **[Satvik Sawhney](https://satviksawhney.vercel.app)** · [GitHub](https://github.com/SawhneySatvik) — if you find this useful, please ⭐ the [repo](https://github.com/SawhneySatvik/ai-analytics).
-
-A dashboard over your AI coding-CLI usage — tokens, cost (estimated), models,
-projects, sessions, tools, cache behavior, and activity patterns. It reads
-**Claude Code** (`~/.claude`), **OpenAI Codex CLI** (`~/.codex`), and **OpenCode**
-(`~/.local/share/opencode`), with a `source` filter and per-tool breakdown to
-compare them.
-
-**Your data never leaves your device.** Every way of running this reads the
-transcripts on *your* machine and aggregates them locally — there is no upload and
-no analytics back-end.
-
-## Token Year
-
-Your year with coding agents as cards to post: a Poster, a Type, a Receipt, a Plot twist
-and a Roast. Paste this into Claude Code, Codex or OpenCode:
+Your year with coding agents, drawn from its days. Paste this into Claude Code, Codex or
+OpenCode:
 
 ```text
-Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. Then do what it prints to add a short roast in your own words, and show me the Poster. How it works: https://agentmon-ai-analytics.vercel.app/year.md
+Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. It will ask you for a short roast: write it in your own words, then show me the Poster. How it works: https://agentmon-ai-analytics.vercel.app/year.md
 ```
 
-Or run it yourself:
+Or run it yourself, with Node 22.15 or later:
 
 ```bash
 npx agentmon@latest year
 ```
 
-It draws the cards on your machine, in sizes for X, LinkedIn and stories, and opens them.
-Cards hold totals, dates and model names, never project names or prompts.
+You get cards to post, in sizes for X, LinkedIn and stories. You can also
+[play an invented year](https://agentmon-ai-analytics.vercel.app/) first.
 
-agentmon itself sends nothing anywhere. If an agent runs it, the totals it prints become part of
-that conversation, so they go to the model provider your agent uses. The agent writes
-words only: every figure on a card is filled in by agentmon.
+**Everything is counted and drawn on your computer, and agentmon uploads nothing.** Cards
+hold totals, dates and model names, never prompts, code or project names. If your agent runs
+it, the totals it prints become part of that conversation, so they go to the company behind
+your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
-### Send it, and compare
+<img src="docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
+
+### Put yours next to a friend's
 
 ```bash
 npx agentmon@latest year --share        # lists what a link would hold, asks, then makes it
-npx agentmon@latest year --vs '<link>'  # your year next to a friend's, and a link to send back
+npx agentmon@latest year --vs '<link>'  # your year next to theirs, and a link to send back
 ```
 
 The link is the data: the days, the totals and a name if you gave one, up to about 450
@@ -62,7 +51,13 @@ The MCP server has six tools: `token_year`, `render_card`, `share_link`, `usage_
 `what_drove_spend` and `compare_periods`. `npx agentmon mcp --help` has the OpenCode
 settings.
 
-## Three ways to use it
+## agentmon, for the rest of the year
+
+The same logs as a dashboard: tokens, cost at API prices, models, projects, sessions, tools,
+cache and habits, filtered by date, project, model, branch and tool. The package is called
+`agentmon`; Token Year is one thing it makes.
+
+### Three ways to use it
 
 | | What | Reads your data |
 | --- | --- | --- |
@@ -70,8 +65,7 @@ settings.
 | **Hosted web** | A site you can share as a URL (e.g. Vercel) | The **browser** reads the visitor's own files on-device (zero upload) |
 | **Terminal TUI** | `npx agentmon` — a keyboard-driven dashboard in your terminal | Reads your data on-device |
 
-Same data layer and the same numbers across all three — only *where the files are
-read* differs.
+The numbers are the same in all three.
 
 ---
 
@@ -103,9 +97,7 @@ persisted with no flash on reload: **Midnight** (default dark), **Nord**, **Mono
 
 ### Token Year cards
 
-`/share` draws your year as a Poster, a Type, a Receipt, a Plot twist and a Roast, in
-sizes for X, LinkedIn and stories. Cards are drawn and saved on your device. They
-hold totals, dates and model names, never project names or prompts. See
+`/share` draws the same cards from the dashboard. How they are drawn, and why, is in
 [DESIGN.md](./DESIGN.md).
 
 ### Fast revisits
@@ -131,6 +123,9 @@ Two routes run on the server, and only for shared links: `/y/<year>` returns the
 `/card/<year>` its preview picture, both drawn from the address alone. `vercel.json` is
 set up for this; point Vercel at the repo. To host it somewhere else, set
 `NEXT_PUBLIC_SITE_URL` when building, and `AGENTMON_SITE_URL` for the command.
+
+`/` is a plain HTML page with no framework: the invented years in `src/lib/landing/`, and the
+line to paste. The dashboard starts at `/overview`.
 
 **Connecting data in the browser:**
 
@@ -222,6 +217,7 @@ npm run build         # local production build
 npm start             # serve the local production build
 npm run build:hosted  # production build of the public site
 npm run gen:demo      # regenerate public/demo-snapshot.json from invented logs
+npm run gen:examples  # recount the invented years on the front page and redraw the cards above
 npm run gen:prices    # refresh src/lib/prices.json
 npm run lint && npm run typecheck && npm test
 ```
@@ -235,8 +231,7 @@ npm run lint && npm run typecheck && npm test
 
 ## Author
 
-Built by **[Satvik Sawhney](https://satviksawhney.vercel.app)** —
-[portfolio](https://satviksawhney.vercel.app) · [GitHub](https://github.com/SawhneySatvik).
+Built by **[Satvik Sawhney](https://satviksawhney.vercel.app)** ([GitHub](https://github.com/SawhneySatvik)).
+If it is useful to you, a star on the [repo](https://github.com/SawhneySatvik/ai-analytics) helps others find it.
 
-If this is useful to you, please **[⭐ star the repo](https://github.com/SawhneySatvik/ai-analytics)** —
-it genuinely helps.
+Not made by or affiliated with Anthropic, OpenAI or OpenCode.

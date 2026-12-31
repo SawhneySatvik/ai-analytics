@@ -1,7 +1,6 @@
 "use client";
 
-// On-device ingest progress — shown on the landing while a folder is being read
-// or reconnected, and reused by the dashboard gate while a saved folder restores.
+// Hosted build only: progress while a folder is read, or a saved one is opened again.
 
 import { Loader2 } from "lucide-react";
 

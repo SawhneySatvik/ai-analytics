@@ -220,23 +220,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* A slow diagonal sheen sweep for primary CTAs (reuses the shimmer keyframe).
-     The highlight starts and ends off-screen, so the loop restart is invisible.
-     Suppressed automatically by the reduced-motion rule above. */
-  .shine {
-    position: relative;
-    overflow: hidden;
-  }
-  .shine::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(110deg, transparent 35%, hsl(0 0% 100% / 0.22) 50%, transparent 65%);
-    transform: translateX(-120%);
-    animation: shimmer 3.2s ease-in-out infinite;
-    pointer-events: none;
-  }
-
   /* Shimmer skeleton — a moving highlight sweep instead of a bare pulse. */
   .skeleton {
     position: relative;
@@ -287,24 +270,5 @@
   .recharts-pie-sector path {
     stroke: hsl(var(--bg-elev));
     stroke-width: 1.5px;
-  }
-}
-
-@theme inline {
-  @keyframes marquee {
-  from {
-    transform: translateX(0);
-    }
-  to {
-    transform: translateX(calc(-100% - var(--gap)));
-    }
-  }
-  @keyframes marquee-vertical {
-  from {
-    transform: translateY(0);
-    }
-  to {
-    transform: translateY(calc(-100% - var(--gap)));
-    }
   }
 }

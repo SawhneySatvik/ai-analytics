@@ -286,9 +286,6 @@ function StaticSnapshotProvider({ children }: { children: React.ReactNode }) {
     [status, error, progress, source, snapshot, canPick, folderCount, connectFolder, addFolder, uploadFiles, dropSourceFiles, loadDemo, refresh, disconnect],
   );
 
-  // Routing — not connection state — decides what renders now: `/` is the
-  // Landing (front door), dashboard routes gate themselves on a ready snapshot
-  // (see Shell). The provider just exposes the snapshot to whatever is mounted.
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

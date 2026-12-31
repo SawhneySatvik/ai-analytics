@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Activity,
   Boxes,
@@ -19,8 +18,9 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "./dashboard-context";
-import { STATIC_MODE, useSnapshot } from "./snapshot-provider";
-import { ProgressView } from "./marketing/ProgressView";
+import { Connect } from "./Connect";
+import { ProgressView } from "./ProgressView";
+import { useSnapshot } from "./snapshot-provider";
 import { Attribution } from "./Attribution";
 import { Logo } from "./Logo";
 import { FilterBar } from "./FilterBar";
@@ -41,8 +41,7 @@ const NAV = [
 ];
 
 function isActive(pathname: string, href: string): boolean {
-  // In the local SSR build `/` renders the Overview, so treat it as the
-  // Overview route for nav highlighting / the header title.
+  // In the local app / is the Overview too.
   if (href === "/overview") return pathname === "/overview" || pathname === "/";
   return pathname === href || pathname.startsWith(href + "/");
 }
@@ -178,34 +177,15 @@ function Warnings() {
   );
 }
 
-/**
- * Hosted-build guard for dashboard routes: render the page only once an
- * on-device snapshot is ready. While a saved folder restores, show progress;
- * with nothing connected, bounce back to the landing to connect. Inert (renders
- * children straight through) in the local SSR build, where data comes from /api.
- */
-function DashboardGate({ children }: { children: React.ReactNode }) {
-  const { mode, status, snapshot } = useSnapshot();
-  const router = useRouter();
-  const needsConnect =
-    mode === "static" && status !== "ready" && status !== "ingesting" && status !== "restoring";
-
-  useEffect(() => {
-    if (needsConnect) router.replace("/");
-  }, [needsConnect, router]);
-
-  if (mode !== "static") return <>{children}</>;
-  if (status === "ready" && snapshot) return <>{children}</>;
-  if (status === "ingesting" || status === "restoring") return <ProgressView />;
-  return null; // redirecting to the landing to connect
-}
-
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { mode, status, snapshot } = useSnapshot();
 
-  // Hosted build: the landing owns the whole screen (its own header/footer), so
-  // skip the dashboard chrome on `/`. Local SSR keeps the chrome — `/` is the app.
-  if (STATIC_MODE && pathname === "/") return <>{children}</>;
+  // On the hosted site a dashboard has nothing to show until this browser reads some
+  // logs. The address stays, so the page asked for appears as soon as it can.
+  if (mode === "static" && !(status === "ready" && snapshot)) {
+    return status === "ingesting" || status === "restoring" ? <ProgressView /> : <Connect />;
+  }
 
   return (
     <div className="min-h-screen">
@@ -263,7 +243,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Warnings />
 
         <main key={pathname} className="container-wide py-6 motion-safe:animate-fade-rise">
-          <DashboardGate>{children}</DashboardGate>
+          {children}
         </main>
       </div>
     </div>

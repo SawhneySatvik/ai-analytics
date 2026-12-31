@@ -2,7 +2,37 @@
 
 Notable changes to **agentmon** (the `agentmon` terminal CLI) and the web
 dashboard. This project follows [Semantic Versioning](https://semver.org).
-Everything is local-first — nothing leaves your machine.
+agentmon reads local logs and uploads nothing.
+
+## [0.2.0] — unreleased — Token Year
+
+### Added
+
+- **`agentmon year`**: a year with coding agents as cards to post: Poster, Type, Receipt, Plot
+  twist and Roast, each in sizes for X, LinkedIn and stories. The work happens on the computer
+  it runs on. An agent may add its own words with `--story`; it cannot write a figure.
+- **Links and Versus**: `--share` makes a link that holds the year itself, after listing what is
+  in it. `--vs <link>` puts two years next to each other in seven rounds.
+- **For agents**: a paste prompt, a skill (`make-token-year`), a Claude Code plugin
+  (`token-year@agentmon`) and `agentmon mcp` with six tools.
+- **The site's front page** opens with an invented year you can play and the line that makes
+  yours. It is plain HTML with no framework. The dashboard moved to `/overview`, which now asks
+  for a folder itself.
+- A Token Year page in the dashboard.
+
+### Changed
+
+- **Node 22.15 or later** is required, up from 18, to read the compressed sessions Codex writes.
+- Prices come from a file bundled with each release, generated from models.dev plus sourced
+  corrections, and a model without a public price is named and left out of the total.
+- Every response is counted once. Forked, resumed and copied Codex sessions, and Claude
+  responses split over several files, were counted more than once before.
+
+### Removed
+
+- The old marketing page and its animation library.
+
+Reasons for each of these are in [docs/decisions.md](docs/decisions.md).
 
 ## [0.1.1] — 2026-09-06 — pricing refresh
 

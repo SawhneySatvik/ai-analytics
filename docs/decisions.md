@@ -293,3 +293,32 @@ used to pasting unknown addresses into this command. The address the command use
 
 **The Versus card prints `npx agentmon year`**, not `--vs <link>`. Someone who sees the
 picture in a feed has no link, and `<link>` typed into a shell is an error.
+
+## The front door
+
+**The front page is one HTML file with no framework.** It has one job, and the old page sent
+323 kB of JavaScript before anyone saw a card. It is made at build time from the same shell as
+a shared link. Hosted, `/` is rewritten to `/welcome`; locally `/` is still the dashboard.
+
+**It shows invented people and says so.** Their logs come from `scripts/synth.ts` and are
+counted by the code that counts real ones; a test recounts them and fails if the page is out of
+date. Their names all start with `example_`, so a roast on a public page never lands on
+somebody's real account. Their agents' lines go through the same check as anyone's.
+
+**The old marketing page is gone, not kept beside it.** It led with features and repeated what
+the dashboard shows. With it went framer-motion, which nothing else used. The parts that did
+work, choosing a folder, dropping files and the demo, are now what a dashboard address shows
+until there is something to show, so a link to `/models` opens Models once it can.
+
+**The total says "cache included".** Most tokens in a coding agent's logs are the same text read
+again from cache. The vendors count them and so do we, but a reader who does not know that will
+think the number is wrong, and one who does will ask. So the Poster says it.
+
+**On a phone the first button sends the page to a computer.** Two fresh readers in a row were stuck
+there: links are mostly opened on a phone, and the line to paste is no use on one.
+
+**The line to paste does not say "do what it prints".** That is how a hostile page would put it,
+and people are right to be wary of it. It says what will be asked for: a short roast.
+
+**No word stands alone on a card's last line.** Agents write these lines, so we cannot fix them
+by hand.

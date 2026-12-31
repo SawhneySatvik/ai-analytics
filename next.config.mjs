@@ -16,6 +16,11 @@ const nextConfig = {
   // Pin the file-tracing root to this folder so the parent resume repo's lockfile
   // isn't mistaken for the workspace root.
   outputFileTracingRoot: __dirname,
+  // The hosted site's front page is plain HTML with no framework, so it answers / itself.
+  // Locally / is the dashboard.
+  rewrites: async () => ({
+    beforeFiles: process.env.NEXT_PUBLIC_STATIC_MODE === "1" ? [{ source: "/", destination: "/welcome" }] : [],
+  }),
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts"],
   },

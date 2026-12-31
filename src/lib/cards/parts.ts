@@ -27,6 +27,9 @@ export const totalLine = (s: SharedYear) => `${fmtCompact(s.tokens)} tokens ${sp
 /** The same with whose they are: `@mia used 1.97B tokens in 2026`. */
 export const whoLine = (s: SharedYear) => (s.handle ? `@${s.handle} used ${totalLine(s)}` : totalLine(s));
 export const datesLine = (s: SharedYear) => coverageDates(cover(s));
+/** Under a total. Most of it is text read again from cache, so that is said, and the line above already has the year or the first day. */
+export const countedLine = (s: SharedYear) =>
+  `cache included, ${withTools(s.tools)} on ${plural(s.activeDays, "day")}${!s.first || !s.last || s.first === s.last ? "" : s.complete ? `, ${fmtDay(s.first)} to ${fmtDay(s.last)}` : `, up to ${fmtDay(s.last)}`}`;
 export const factsLine = (s: SharedYear) => `${withTools(s.tools)} on ${plural(s.activeDays, "day")}, ${datesLine(s)}`;
 
 /** `$1,848`, `$24.6K`, or `$1.04` when cents matter. */

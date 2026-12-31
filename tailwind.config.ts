@@ -56,22 +56,10 @@ const config: Config = {
         shimmer: {
           "100%": { transform: "translateX(100%)" },
         },
-        // Ported from the MagicUI marquee registry component (v4 ships these in a
-        // @theme block that Tailwind v3 ignores) so the strip actually scrolls.
-        marquee: {
-          from: { transform: "translateX(0)" },
-          to: { transform: "translateX(calc(-100% - var(--gap)))" },
-        },
-        "marquee-vertical": {
-          from: { transform: "translateY(0)" },
-          to: { transform: "translateY(calc(-100% - var(--gap)))" },
-        },
       },
       animation: {
         "fade-rise": "fade-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both",
         "pop-in": "pop-in 0.16s ease-out both",
-        marquee: "marquee var(--duration, 40s) linear infinite",
-        "marquee-vertical": "marquee-vertical var(--duration, 40s) linear infinite",
       },
     },
   },

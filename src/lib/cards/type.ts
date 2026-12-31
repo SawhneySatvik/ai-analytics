@@ -90,5 +90,13 @@ export function wrap(s: string, face: Face, size: number, width: number, trackin
     if (greedy(mid).length > lines.length) lo = mid;
     else hi = mid;
   }
-  return greedy(hi);
+  const out = greedy(hi);
+  // No word stands alone at the end.
+  const [above, last] = out.slice(-2);
+  const cut = above.lastIndexOf(" ");
+  if (!last.includes(" ") && above.indexOf(" ") !== cut) {
+    const both = `${above.slice(cut + 1)} ${last}`;
+    if (measure(both, face, size, tracking) <= width) out.splice(-2, 2, above.slice(0, cut), both);
+  }
+  return out;
 }

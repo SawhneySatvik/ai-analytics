@@ -57,10 +57,21 @@ The Poster without its frame: the paper runs to the edges, the drawing spans the
 and what the card says becomes real text under it. One button, with the line it copies in
 view below it. On a match the two years
 stand on one line, the winner's days up and the other's down, with the rounds below.
+On a phone the first button sends the page to a computer, where the coding agent is, and
+the line to paste comes second.
 
 One moment moves: the days arrive from left to right, the letters swell under them and
 the mascot is lifted by its day, in about two seconds. The number can be read from the
 first frame. A tap, key or scroll finishes it; reduced motion starts finished.
+
+## The front page
+
+A card, not a pitch: an invented person's Poster beside the line that makes yours. The whole
+page takes the paper and ink of whoever is chosen, so changing the person changes the page,
+which shows better than any sentence that no two years look alike. The six cards are an
+ordinary scrolling strip and the people are radio buttons, so it plays by swipe, keyboard or
+link and needs no script. Below it are the four things someone asks before running a stranger's
+command, in plain sentences. No feature grid, no logos, no testimonials.
 
 ## The mascot
 

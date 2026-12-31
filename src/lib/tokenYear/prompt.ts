@@ -5,7 +5,7 @@ import { SITE_URL } from "../site";
 
 export const PASTE_PROMPT =
   "Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. " +
-  `Then do what it prints to add a short roast in your own words, and show me the Poster. How it works: ${SITE_URL}/year.md`;
+  `It will ask you for a short roast: write it in your own words, then show me the Poster. How it works: ${SITE_URL}/year.md`;
 
 /** The same, for someone who was sent a link. `whose` is `@name's` or `this`. */
 export const versusPrompt = (link: string, whose: string) =>

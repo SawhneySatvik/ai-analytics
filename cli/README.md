@@ -1,65 +1,35 @@
-# agentmon
+# Token Year
 
-[![Star on GitHub](https://img.shields.io/github/stars/SawhneySatvik/ai-analytics?style=social)](https://github.com/SawhneySatvik/ai-analytics)
+<img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/cards/poster.png" alt="An invented example, @example_ana: 1.97B tokens since 8 Jan 2026. The number is bent by the days that made it, and every day is a bar on top; the busiest was 15 Oct." width="800">
 
-A fast terminal dashboard for your local AI coding usage — **Claude Code**, **OpenAI Codex**, and **OpenCode** — in one place. Reads your data on-device; nothing ever leaves your machine.
-
-```bash
-npx agentmon
-```
-
-Built by **[Satvik Sawhney](https://satviksawhney.vercel.app)** — if you like it, please ⭐ the [repo](https://github.com/SawhneySatvik/ai-analytics).
-
-<!-- screenshot -->
-
-## Why
-
-You already generate a goldmine of usage data locally (`~/.claude`, `~/.codex`, OpenCode's SQLite). `agentmon` turns it into an instant, keyboard-driven dashboard right in your terminal — tokens, cost, models, projects, sessions, and when you actually work.
-
-## Install
-
-Run it directly (no install):
-
-```bash
-npx agentmon
-```
-
-Or install globally:
-
-```bash
-npm i -g agentmon
-agentmon
-```
-
-Requires **Node 22.15 or newer**, the first version that can open the compressed sessions Codex writes.
-
-## Token Year
-
-Your year with coding agents as cards to post: a Poster, a Type, a Receipt, a Plot twist
-and a Roast. Paste this into Claude Code, Codex or OpenCode:
+Your year with coding agents, drawn from its days. Paste this into Claude Code, Codex or
+OpenCode:
 
 ```text
-Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. Then do what it prints to add a short roast in your own words, and show me the Poster. How it works: https://agentmon-ai-analytics.vercel.app/year.md
+Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. It will ask you for a short roast: write it in your own words, then show me the Poster. How it works: https://agentmon-ai-analytics.vercel.app/year.md
 ```
 
-Or run it yourself:
+Or run it yourself, with Node 22.15 or later:
 
 ```bash
 npx agentmon@latest year
 ```
 
-It draws the cards on your machine, in sizes for X, LinkedIn and stories, and opens them.
-Cards hold totals, dates and model names, never project names or prompts.
+You get cards to post, in sizes for X, LinkedIn and stories. You can also
+[play an invented year](https://agentmon-ai-analytics.vercel.app/) first.
 
-agentmon itself sends nothing anywhere. If an agent runs it, the totals it prints become part of
-that conversation, so they go to the model provider your agent uses. The agent writes
-words only: every figure on a card is filled in by agentmon.
+**Everything is counted and drawn on your computer, and agentmon uploads nothing.** Cards
+hold totals, dates and model names, never prompts, code or project names. If your agent runs
+it, the totals it prints become part of that conversation, so they go to the company behind
+your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
-### Send it, and compare
+<img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
+
+### Put yours next to a friend's
 
 ```bash
 npx agentmon@latest year --share        # lists what a link would hold, asks, then makes it
-npx agentmon@latest year --vs '<link>'  # your year next to a friend's, and a link to send back
+npx agentmon@latest year --vs '<link>'  # your year next to theirs, and a link to send back
 ```
 
 The link is the data: the days, the totals and a name if you gave one, up to about 450
@@ -80,6 +50,15 @@ it. Figures are self-reported.
 The MCP server has six tools: `token_year`, `render_card`, `share_link`, `usage_summary`,
 `what_drove_spend` and `compare_periods`. `npx agentmon mcp --help` has the OpenCode
 settings.
+
+## The dashboard
+
+```bash
+npx agentmon@latest
+```
+
+A terminal dashboard over the same logs, for Claude Code, Codex and OpenCode: tokens, cost at
+API prices, models, projects, sessions and when you work. To keep it, `npm i -g agentmon`.
 
 ## Screens
 
@@ -135,7 +114,7 @@ Everything runs locally. `agentmon` reads your own usage files and shows them in
 
 ## Author
 
-Built by **[Satvik Sawhney](https://satviksawhney.vercel.app)** —
-[portfolio](https://satviksawhney.vercel.app) · [GitHub](https://github.com/SawhneySatvik).
+Built by **[Satvik Sawhney](https://satviksawhney.vercel.app)** ([GitHub](https://github.com/SawhneySatvik)).
+If it is useful to you, a star on the [repo](https://github.com/SawhneySatvik/ai-analytics) helps others find it.
 
-If `agentmon` is useful to you, please **[⭐ star it on GitHub](https://github.com/SawhneySatvik/ai-analytics)**.
+Not made by or affiliated with Anthropic, OpenAI or OpenCode.

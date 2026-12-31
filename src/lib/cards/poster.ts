@@ -4,8 +4,8 @@ import { fmtCompact } from "../format";
 import { fmtDay, plural } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { drawSwell, type Drawing } from "./lettering";
-import { PALETTES } from "./palette";
-import { dates, dayKeys, factsLine, GRID, strip, totalLine, whoLine } from "./parts";
+import { PALETTES, type Palette } from "./palette";
+import { countedLine, dates, dayKeys, GRID, strip, totalLine, whoLine } from "./parts";
 import { busiestIndex, dayAt, type SharedYear } from "./shared";
 import { drawText, measure } from "./type";
 
@@ -68,15 +68,32 @@ export function drawYear(s: SharedYear, g: Stage, ink: string, grow = 1): YearAr
   };
 }
 
-export function poster(s: SharedYear, size: Size, command: string): string {
+/** A path as it ends up, with how it starts for the drawing to begin from. */
+export const drawn = (to: string, from: string, fill: string) => (to ? `<path d="${to}" data-from="${from}" fill="${fill}"/>` : "");
+
+/** The same drawing for a page that plays it (see share/motion.ts): finished, and each part knows where it began. */
+export function playable(s: SharedYear, g: Stage, p: Palette): { svg: string; top: number } {
+  const [end, start] = [drawYear(s, g, p.ink), drawYear(s, g, p.ink, 0)];
+  const x = (end.mascot.x + g.pixel * 6).toFixed(0);
+  const { year: a } = start;
+  const { year: b } = end;
+  return {
+    svg: `${drawn(b.days, a.days, p.day)}${drawn(b.nights, a.nights, p.night)}${drawn(b.letters, a.letters, p.ink)}<g data-lift="${(start.mascot.y - end.mascot.y).toFixed(1)}" data-x="${x}">${mascot(end.mascot.x, end.mascot.y, g.pixel, p.ink)}</g><g data-note data-x="${x}">${end.note}</g>${end.dates}`,
+    // Where the drawing starts, with room for the note over the mascot's head.
+    top: Math.max(0, Math.floor(end.mascot.y - g.pixel * 2 - g.month * 1.2)),
+  };
+}
+
+export function poster(s: SharedYear, size: Size, command: string, plays = false): string {
   const L = GRID[size];
   const p = PALETTES[s.type];
-  const art = drawYear(s, { left: L.m, right: SIZES[size].w - L.m, sky: L.sky, base: L.base, pixel: L.pixel, month: L.month }, p.ink);
+  const stage = { left: L.m, right: SIZES[size].w - L.m, sky: L.sky, base: L.base, pixel: L.pixel, month: L.month };
+  const still = () => {
+    const art = drawYear(s, stage, p.ink);
+    return `<path d="${art.year.days}" fill="${p.day}"/><path d="${art.year.nights}" fill="${p.night}"/><path d="${art.year.letters}" fill="${p.ink}"/>${mascot(art.mascot.x, art.mascot.y, L.pixel, p.ink)}${art.note}${art.dates}`;
+  };
   const out =
-    `<path d="${art.year.days}" fill="${p.day}"/><path d="${art.year.nights}" fill="${p.night}"/><path d="${art.year.letters}" fill="${p.ink}"/>` +
-    mascot(art.mascot.x, art.mascot.y, L.pixel, p.ink) +
-    art.note +
-    art.dates +
-    strip(size, p, { line: whoLine(s), facts: factsLine(s), command, keys: dayKeys(p) });
+    (plays ? playable(s, stage, p).svg : still()) +
+    strip(size, p, { line: whoLine(s), facts: countedLine(s), command, keys: dayKeys(p) });
   return card(size, p, posterAlt(s), out);
 }
