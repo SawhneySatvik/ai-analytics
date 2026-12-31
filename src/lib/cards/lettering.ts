@@ -110,10 +110,13 @@ const GLYPHS: Record<string, Slice[]> = {
 GLYPHS.O = GLYPHS["0"];
 GLYPHS[" "] = [{ width: 0.45, at: () => [] }];
 GLYPHS[","] = [{ width: 0.4, at: ({ t }) => [[0, t]] }, { width: 0.6, at: ({ t }) => [[-t * 0.4, t]] }];
+/** The stroke through a dollar sign, out at the foot and the head. Without a head it was read as a 5. */
+const OUT = 0.42;
+const DOLLAR: Slice = { width: 0.42, at: ({ h, t }) => [[-t * OUT, h + t * OUT]] };
 {
   const [left, inner, , inner2, right] = GLYPHS.S;
   const bars: Slice = { width: 0.32, at: bars3.at };
-  GLYPHS.$ = [left, inner, bars, { width: 0.42, at: ({ h, t }) => [[-t * 0.3, h]] }, bars, inner2, right];
+  GLYPHS.$ = [left, inner, bars, DOLLAR, bars, inner2, right];
 }
 const GAP = 0.32;
 
@@ -140,6 +143,8 @@ export interface Shape {
   /** How far the swell spreads, as a share of the width, and how much of the rise the letters take. */
   spread?: number;
   swell?: number;
+  /** 0 is the moment before the days are drawn: flat letters, no bars. The path has the same points at any value. */
+  grow?: number;
 }
 
 export interface Drawing {
@@ -177,12 +182,13 @@ const n2 = (n: number) => String(Math.round(n * 100) / 100);
 
 export function drawSwell(text: string, days: Mark[], s: Shape): Drawing {
   const up = s.up ?? 1;
+  const grow = s.grow ?? 1;
   const SAMPLES = 180;
   const line = swellLine(days, SAMPLES, s.spread ?? 0.055);
   const heightAt = (x: number) => {
     const q = Math.max(0, Math.min(SAMPLES, ((x - s.x) / s.width) * SAMPLES));
     const i = Math.min(SAMPLES - 1, Math.floor(q));
-    return s.low + s.rise * (s.swell ?? SWELL) * (line[i] + (line[i + 1] - line[i]) * (q - i));
+    return s.low + s.rise * (s.swell ?? SWELL) * grow * (line[i] + (line[i + 1] - line[i]) * (q - i));
   };
 
   const chars = [...text];
@@ -195,12 +201,18 @@ export function drawSwell(text: string, days: Mark[], s: Shape): Drawing {
 
   let letters = "";
   let left = s.x;
+  // Bars over the head of a dollar's stroke start above it.
+  const heads: { from: number; to: number; by: number }[] = [];
   for (const c of chars) {
     const flat = c === "." || c === ",";
     const span = GLYPHS[c].reduce((w, g) => w + g.width, 0) * k;
     const mean = [0.1, 0.3, 0.5, 0.7, 0.9].reduce((sum, p) => sum + heightAt(left + p * span), 0) / 5;
     for (const slice of GLYPHS[c]) {
       const w = slice.width * k;
+      if (slice === DOLLAR) {
+        const h = Math.max(heightAt(left), heightAt(left + w));
+        heads.push({ from: left, to: left + w, by: Math.min(k * 0.92, h * 0.24) * OUT });
+      }
       const steps = slice.width === R ? 10 : Math.max(1, Math.ceil(w / 9));
       const xs = Array.from({ length: steps + 1 }, (_, i) => i / steps);
       const tall = xs.map((p) => heightAt(left + p * w));
@@ -230,13 +242,15 @@ export function drawSwell(text: string, days: Mark[], s: Shape): Drawing {
   let nights = "";
   const tips = days.map((d, i) => {
     const x = s.x + i * dayWidth;
-    const foot = heightAt(x + (dayWidth - gap) / 2) + rest;
+    const head = heads.find((q) => x < q.to + rest && x + dayWidth - gap > q.from - rest);
+    const clear = rest + (head?.by ?? 0);
+    const foot = heightAt(x + (dayWidth - gap) / 2) + clear;
     // A light day in a busy stretch may not clear the letters; it keeps a stub, so no day vanishes.
-    const len = d.level ? Math.max(s.rise * 0.03, Math.min(dayWidth - gap, s.rise * 0.06), s.low + (s.rise * d.level) / TOP_LEVEL - foot) : 0;
-    if (len) {
+    const len = grow * (d.level ? Math.max(s.rise * 0.03, Math.min(dayWidth - gap, s.rise * 0.06), s.low + (s.rise * d.level) / TOP_LEVEL - foot) : 0);
+    if (d.level) {
       // Bars sit flush on the slope below them.
       const x2 = x + dayWidth - gap;
-      const bar = `M${n2(x)} ${y(foot + len)}H${n2(x2)}V${y(heightAt(x2) + rest)}L${n2(x)} ${y(heightAt(x) + rest)}z`;
+      const bar = `M${n2(x)} ${y(foot + len)}H${n2(x2)}V${y(heightAt(x2) + clear)}L${n2(x)} ${y(heightAt(x) + clear)}z`;
       if (d.late) nights += bar;
       else daysPath += bar;
     }

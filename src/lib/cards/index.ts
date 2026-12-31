@@ -38,6 +38,8 @@ export interface CardOptions {
   words?: CardWords;
   /** The other person, for Versus. */
   rival?: SharedYear;
+  /** Where the match can be seen, for the post that goes with Versus. */
+  link?: string | null;
   /** Printed on the card. Left out, it is the command that makes this card. */
   command?: string;
 }
@@ -49,7 +51,7 @@ export interface Card {
   post: string;
 }
 
-export const commandFor = (id: TemplateId) => (id === "poster" ? "npx agentmon year" : id === "versus" ? "npx agentmon year --vs <link>" : `npx agentmon year --template ${id}`);
+export const COMMAND = "npx agentmon year";
 
 /**
  * Null when there is nothing to draw: an empty period, a Receipt when no model has a
@@ -59,7 +61,7 @@ export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card |
   const s = toShared(y, o.handle ?? null);
   if (!s) return null;
   const { size, words } = o;
-  const command = o.command ?? commandFor(id);
+  const command = o.command ?? COMMAND;
   switch (id) {
     case "poster":
       return { svg: poster(s, size, command), alt: posterAlt(s), post: posterPost(s, command) };
@@ -74,7 +76,7 @@ export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card |
       return { svg: roast(y, s, size, command, r), alt: roastAlt(r, s), post: roastPost(r, command) };
     }
     case "versus":
-      return o.rival ? { svg: versusCard(s, o.rival, size, command), alt: versusAlt(s, o.rival), post: versusPost(s, o.rival, command) } : null;
+      return o.rival ? { svg: versusCard(s, o.rival, size, command), alt: versusAlt(s, o.rival), post: versusPost(s, o.rival, o.link ?? command) } : null;
   }
 }
 

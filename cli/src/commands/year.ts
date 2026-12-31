@@ -3,28 +3,33 @@
 import { access, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 
-import { isTemplate, TEMPLATES, type TemplateId } from "@core/cards";
+import { isTemplate, TEMPLATES, toShared, type TemplateId } from "@core/cards";
+import { columns as aligned, LINK_PRIVACY, linkContents, matchText, NOT_IN_LINK } from "@core/share/contents";
 import { buildTokenYear } from "@core/tokenYear/build";
-import { caveats, highlights, reportText, storyGuide } from "@core/tokenYear/report";
+import { caveats, highlights, reportText, storyGuide, type Highlight } from "@core/tokenYear/report";
 import { placeholders, projectNames, readStory, type Story } from "@core/tokenYear/story";
 import type { TokenYear } from "@core/tokenYear/types";
 import type { Snapshot } from "@core/types";
 import { describeOptions, oneOf, parse, UsageError, type Options } from "../args.js";
 import { canOpen, openPath, type MadeCard } from "../cards.js";
+import { ask, copyText } from "../clipboard.js";
 import { loadSnapshot } from "../data.js";
-import { drawCards, readHandle, readPeriod } from "../draw.js";
+import { drawCards, linkFor, readHandle, readPeriod, readRival } from "../draw.js";
 import { VERSION } from "../meta.js";
 import { terminalPicture, wrapText } from "../terminalCard.js";
 
 const OPTIONS: Options = {
   period: { value: "<period>", help: "2026, 2026-12 or last-90d (in January and February: last year)" },
   handle: { value: "<name>", help: "put @name on the cards" },
-  template: { value: "<card>", help: "make one card: poster, type, receipt, twist or roast" },
+  vs: { value: "<link>", help: "put your year next to a friend's, from the link they sent" },
+  share: { help: "make a link friends can answer; shows what it holds and asks first" },
+  template: { value: "<card>", help: "make one card: poster, type, receipt, twist, roast, or versus with --vs" },
   out: { value: "<folder>", help: "where the cards go (default: token-year-2026 in your home folder)" },
   story: { value: "<file>", help: "captions and a roast written by your agent, as JSON; - reads them from stdin" },
   json: { help: "print the figures as JSON; makes cards only with --out" },
   open: { help: "open the cards afterwards, even when run by an agent" },
   "no-open": { help: "do not open the cards afterwards" },
+  yes: { help: "with --share, make the link without asking" },
   help: { short: "h", help: "show this help" },
 };
 
@@ -41,6 +46,7 @@ ${TEMPLATES.map((t) => `  ${t.id.padEnd(9)}${t.about}`).join("\n")}
 
 Reads ~/.claude, ~/.codex and OpenCode, and draws on this machine. Nothing is
 uploaded. Cards hold totals, dates and model names, never project names or prompts.
+A link holds only what --share lists, inside the link itself.
 `;
 
 /** Shown in the home folder's short form, the way a shell would. */
@@ -76,6 +82,32 @@ function nothing(year: TokenYear, snap: Snapshot): string {
   return `No activity in ${year.period.label}. The logs on this machine cover ${known.join(", ")}: try --period ${known.at(-1)}.\n`;
 }
 
+/** Show what a link would hold, ask, and only then make it. */
+async function share(y: TokenYear, handle: string | null, yes: boolean, repeat: string): Promise<number> {
+  const link = linkFor(y, handle);
+  if (!link) throw new UsageError(`${y.period.label} is too long for a link. Use a year, a month, or up to last-366d.`);
+  const tty = !!process.stdout.isTTY;
+  const cols = Math.min(process.stdout.columns ?? 80, 100);
+  const out = (lines: string[]) => process.stdout.write(`${lines.join("\n")}\n`);
+  const picture = tty ? await terminalPicture(y, cols, process.stdout.getColorDepth()) : null;
+  const rows = linkContents(link);
+  const width = Math.max(...rows.map((r) => r.label.length)) + 2;
+  out([...(picture ? [picture, ""] : []), "This is everything the link would hold:", ...aligned(rows).flatMap((l) => wrapText(l.replace(/ {2,}/, (s) => "\u00a0".repeat(s.length)), cols - 2, width).map((x) => `  ${x.replace(/\u00a0/g, " ")}`)), "", ...wrapText(NOT_IN_LINK, cols), ...wrapText(LINK_PRIVACY, cols)]);
+  if (!yes) {
+    if (!tty || !process.stdin.isTTY) {
+      out(["", `No link was made. Show this list to the person whose year it is. If they agree, run: npx -y agentmon@latest year --share --yes${repeat}`]);
+      return 0;
+    }
+    if (!(await ask("\nMake the link?"))) {
+      out(["No link was made."]);
+      return 0;
+    }
+  }
+  const copied = tty && (await copyText(link));
+  out(["", copied ? "Your link, copied:" : "Your link:", link, "", "It opens to your Poster, and whoever gets it can put their year next to yours."]);
+  return 0;
+}
+
 const NO_PNG = "These are SVG files, because the image renderer is not available here. X and LinkedIn need PNG: open a card in a browser and take a screenshot.";
 const isSvg = (cards: MadeCard[]) => cards.some((c) => Object.values(c.files).some((f) => f.endsWith(".svg")));
 
@@ -86,9 +118,17 @@ export async function year(argv: string[]): Promise<number> {
     return 0;
   }
   if (args.positionals.length) throw new UsageError(`agentmon year does not take "${args.positionals[0]}". For another year use --period ${/^\d{4}$/.test(args.positionals[0]) ? args.positionals[0] : "2025"}.`);
-  const period = readPeriod(args.values.period);
+  const rival = readRival(args.values.vs);
+  // A friend's link is about one period, so that is the one to answer with.
+  const period = readPeriod(args.values.period ?? rival?.period);
   const handle = readHandle(args.values.handle);
-  const template = oneOf("template", args.values.template, TEMPLATES.filter((t) => t.id !== "versus").map((t) => t.id));
+  const template = oneOf("template", args.values.template, TEMPLATES.map((t) => t.id));
+  if (template === "versus" && !rival) throw new UsageError("The Versus card needs someone to face: add --vs and the link they sent you.");
+  if (args.has("yes") && !args.has("share")) throw new UsageError("--yes goes with --share.");
+  if (args.has("share")) {
+    const other = ["vs", "template", "out", "story", "json", "open"].find((o) => args.has(o));
+    if (other) throw new UsageError(other === "vs" ? "Use --vs without --share: it already ends with a link to send back." : `--share makes a link, not files, so it does not take --${other}.`);
+  }
   if (args.has("open") && args.has("no-open")) throw new UsageError("Choose --open or --no-open, not both.");
   if (args.values.story && args.values.story !== "-") await access(args.values.story).catch(() => { throw new UsageError(`--story: ${args.values.story} does not exist.`); });
 
@@ -97,14 +137,19 @@ export async function year(argv: string[]): Promise<number> {
   const snap = await loadSnapshot();
   if (tty && process.stderr.isTTY) process.stderr.write("\r\u001b[K");
   const y = buildTokenYear(snap, period);
+  if (args.has("share") && y.totals.activeDays) {
+    const repeat = [args.values.period && ` --period ${period.id}`, handle && ` --handle ${handle}`].filter(Boolean).join("");
+    return share(y, handle, args.has("yes"), repeat);
+  }
   const story = args.values.story ? await loadStory(args.values.story, y, snap) : null;
-  const templates: TemplateId[] | undefined = template && isTemplate(template) ? [template] : undefined;
-  const options = { templates, handle, words: story?.words };
+  const templates: TemplateId[] | undefined = template && isTemplate(template) ? [template, ...(rival ? (["versus"] as const) : [])] : undefined;
+  const options = { templates, handle, words: story?.words, rival: rival ?? undefined };
   const h = highlights(y);
+  const match = h && rival ? matchText(toShared(y, handle)!, rival) : null;
 
   if (args.has("json")) {
     const made = h && args.values.out ? await drawCards(y, args.values.out, options, story?.summary ?? null) : null;
-    process.stdout.write(`${JSON.stringify({ version: 1, agentmon: VERSION, tokenYear: y, placeholders: h ? placeholders(y) : {}, ...(made ? { folder: made.folder, cards: made.cards } : {}) }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ version: 1, agentmon: VERSION, tokenYear: y, placeholders: h ? placeholders(y) : {}, ...(match ? { match, link: linkFor(y, handle, rival) } : {}), ...(made ? { folder: made.folder, cards: made.cards } : {}) }, null, 2)}\n`);
     return 0;
   }
   if (!h) {
@@ -112,7 +157,7 @@ export async function year(argv: string[]): Promise<number> {
     return 1;
   }
 
-  const { folder, cards, page } = await drawCards(y, args.values.out, options, story?.summary ?? null);
+  const { folder, cards, page, link } = await drawCards(y, args.values.out, options, story?.summary ?? null);
   if (!cards.length) {
     process.stderr.write("There is no receipt for this period, because none of its models has a public price.\n");
     return 1;
@@ -129,8 +174,10 @@ export async function year(argv: string[]): Promise<number> {
     if (picture) out.push(picture, "");
     out.push(paint("1", h.title), paint("2", h.facts), "");
     if (story?.summary) out.push(...wrapText(story.summary, columns), "");
-    const width = Math.max(...h.rows.map((r) => r.label.length)) + 2;
-    for (const r of h.rows) {
+    if (match) out.push(paint("1", match.line));
+    const rows: Highlight[] = match ? match.rows : h.rows;
+    const width = Math.max(...rows.map((r) => r.label.length)) + 2;
+    for (const r of rows) {
       const lines = wrapText(`${r.label.padEnd(width - 1, "\u00a0")} ${r.text}${r.detail ? ` (${r.detail.replace(/\.$/, "")})` : ""}`, columns, width);
       // The label and the detail are quieter than the fact between them.
       let loud = r.text.length;
@@ -144,12 +191,17 @@ export async function year(argv: string[]): Promise<number> {
     if (notes.length) out.push("", paint("1", "Before you trust the total"), ...notes.flatMap((n) => wrapText(`- ${n}`, columns, 2)));
     out.push("", `${images} images are in ${paint("1", tilde(folder))}`, opened ? "The page showing them is open in your browser." : `Open ${tilde(page)} to see them all.`);
     if (!handle) out.push(paint("2", "Add --handle yourname to put your name on them."));
+    if (rival && link) out.push("", paint("1", "Send this back. It opens to the match:"), link, "", ...wrapText(`It holds both years, inside the link. ${LINK_PRIVACY}`, columns).map((l) => paint("2", l)));
+    else if (link) out.push(paint("2", "Add --share for a link a friend can put their year next to."));
   } else {
     out.push(reportText(y), "");
     if (story?.summary) out.push(`Summary: ${story.summary}`, "");
+    if (match) out.push(match.line, ...aligned(match.rows).map((l) => `  ${l}`), "");
     out.push(`Made ${images} images in ${folder}`, `Page showing them all: ${page}${opened ? " (opened)" : ""}`, "");
-    for (const c of cards) out.push(`${c.name}: ${c.files.wide}`, `  Post: ${c.post.replace(/\s+/g, " ")}`);
+    for (const c of cards) out.push(`${c.name}: ${c.files.wide}`, `  Post: ${c.post.replace(link ?? "\0", "<the link below>").replace(/\s+/g, " ")}`);
     out.push("Each card is also there as -tall (LinkedIn, Instagram) and -story.");
+    if (rival && link) out.push("", "The link to send back, which opens to the match:", link, `It holds both years, inside the link. ${LINK_PRIVACY}`);
+    else if (link) out.push("", `A link friends can answer: run npx -y agentmon@latest year --share${handle ? ` --handle ${handle}` : ""} to see what it would hold.`);
     if (!story) {
       out.push(
         "",

@@ -45,10 +45,22 @@ and after 8pm. Ink is at least 7:1 on paper and bars at least 3:1
 
 ## Layout
 
-Three sizes: 1200 × 675 for X and link previews, 1080 × 1350 for LinkedIn and
+Three sizes: 1200 × 675 for X (and, with wider sides, 1200 × 630 for link previews), 1080 × 1350 for LinkedIn and
 Instagram, 1080 × 1920 for stories, which keeps clear of the app's own controls.
-Every card ends in the same strip, in the same place: the message in plain type, the
-handle, which tools and which dates were counted, and the command that made it.
+Every card ends in the same strip, in the same place: the message in plain type
+starting with whose it is, which tools and dates were counted, what the bar colours mean,
+and the one command that makes them all. Small print is at least 22 px on a 1200 px card.
+
+## The page behind a link
+
+The Poster without its frame: the paper runs to the edges, the drawing spans the page,
+and what the card says becomes real text under it. One button, with the line it copies in
+view below it. On a match the two years
+stand on one line, the winner's days up and the other's down, with the rounds below.
+
+One moment moves: the days arrive from left to right, the letters swell under them and
+the mascot is lifted by its day, in about two seconds. The number can be read from the
+first frame. A tap, key or scroll finishes it; reduced motion starts finished.
 
 ## The mascot
 

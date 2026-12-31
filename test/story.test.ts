@@ -114,6 +114,6 @@ describe("a story written by an agent", () => {
         expect(card.svg).not.toMatch(/NaN|undefined/);
       }
     }
-    expect(renderCard("roast", year, { size: "wide", words: story!.words })!.alt).toContain("Written by OpenCode, who was there");
+    expect(renderCard("roast", year, { size: "wide", words: story!.words })!.alt).toContain("roasted by OpenCode, who was there");
   });
 });

@@ -87,7 +87,7 @@ fine-tunes and private endpoints are often named after clients.
 them in what comes out.
 
 **It says what the logs cover.** A period whose logs start more than a week late
-is "since 24 Nov", never the year. Claude Code keeps its list of typed prompts
+is "since 24 Nov 2026", never the year. Claude Code keeps its list of typed prompts
 after deleting the sessions, so prompts without a session show how much is
 missing. Where many are missing, facts about shares of the whole are not offered,
 and a gap in the logs is not called time off.
@@ -121,6 +121,19 @@ anyway, because a wrong reading would be repeated as fact.
 
 **All bars share one scale.** An earlier version stood each bar on the bent lettering,
 so an ordinary day in a busy month looked taller than a bigger day in a quiet one.
+
+**A person's name starts the line.** A fresh reader of the first set saw the number and
+missed whose it was, so the foot of a card now reads "@name used 1.97B tokens in 2026".
+Every card prints one command, `npx agentmon year`, which makes all of them. With
+`--template` on the end it was half the size.
+
+**Jokes and types say only what was counted.** "Reads every line" and "every dusk" went,
+because counts cannot show either. A line about someone's prompts needs 40 a day.
+
+**A day is drawn from 6am.** From midnight, one night's work was split between the two
+ends of the chart.
+
+**A year's barcode has a stripe a week.** 365 stripes blurred to grey.
 
 **Cards are outlines, not text.** Fonts would have to be present in the terminal, the
 browser and the server, and would differ between them. Outlines cost about 70 KB a
@@ -212,3 +225,64 @@ shows a model only the name at first.
 
 **The skill and `year.md` are one text,** kept equal by a test, so an agent gets the
 same instructions whichever way it arrives.
+
+## The share link
+
+**The link is the data.** A year is packed into at most 408 characters of the address: a
+version, a check, the totals, and one character per day. The server draws from that and
+stores nothing, so there is no database to leak, no account and nothing to delete. The cost
+is a long link that cannot be edited or withdrawn once sent, and the command says so before
+making one.
+
+**It holds only checked values.** Numbers, dates, names from fixed lists, and a handle of
+letters, digits and underscores. A code is refused unless its check matches, its figures
+could all be true together, and packing it again gives the same text. The check catches
+links cut short in a chat, not forgery: anyone can invent figures, so the page says
+"self-reported" and stays out of search.
+
+**The page is one HTML file with no framework**, about 30 KB compressed. It has a content
+policy that names its two scripts and its style by hash, so nothing in an address could run
+even if the checks above failed. React would have added about 100 KB for one button.
+
+**The drawing plays once and is never needed.** The finished picture is in the page. A
+short script first flattens it, then lets a wave of days raise it. The number is readable
+from the first frame, any tap, key or scroll ends it, and with reduced motion or no script
+the page is simply finished. A skill suggested a scroll-driven sequence; one moment is
+enough and nobody scrolls a page this short.
+
+**The line to paste is on the page before anyone copies it.** A fresh reader would not
+paste something unseen into a tool that runs commands. The year inside the link is cut short
+for the eye; the whole line is what gets copied.
+
+**The match preview leaves the rounds out.** Fourteen figures cannot be read in a chat
+bubble, so it shows who won and says the rounds are behind the link.
+
+**Preview pictures are 1200 × 630.** Sites crop a link's picture to about that shape, and
+the 16:9 card would lose the line with its dates. The same drawing is shown with a little
+more margin at the sides.
+
+**The hosted site is now a normal Next.js build on Vercel** instead of a static export,
+because these two routes need a server. Everything else is still static. An edge function or
+a second project would have split one small feature over two deployments. The `app/api`
+routes, which read the disk, are left out of the hosted build as before.
+
+**The picture is drawn with `next/og`**, which is already in Next.js, rather than the native
+renderer the command uses. It is slower (about 140 ms against 13) but adds no native
+dependency to the site, and each picture is cached for good.
+
+**`--share` asks, and an agent cannot answer for someone.** In a terminal it lists what the
+link holds and asks. Without a terminal it only prints the list, and says to run it again
+with `--yes` once the person has agreed. The same goes for the `share_link` tool.
+
+**`--vs` prints a link without asking.** That run was started by a friend's link and is meant
+to end with one to send back. Making it sends nothing, and what it holds is printed with it.
+
+**A friend's link is answered with its own period**, so opening a 2026 link in March 2027
+still compares 2026.
+
+**Links to other sites are refused** even though nothing is ever fetched, so nobody gets
+used to pasting unknown addresses into this command. The address the command uses comes from
+`AGENTMON_SITE_URL` only: `NEXT_PUBLIC_SITE_URL` is a name other projects set too.
+
+**The Versus card prints `npx agentmon year`**, not `--vs <link>`. Someone who sees the
+picture in a feed has no link, and `<link>` typed into a shell is an error.

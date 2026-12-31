@@ -22,7 +22,7 @@
     "gen:demo": "tsx scripts/gen-demo.ts",
     "gen:prices": "node scripts/gen-prices.mjs",
     "gen:type": "node scripts/gen-type.mjs",
-    "build:static": "node scripts/build-static.mjs"
+    "build:hosted": "node scripts/build-hosted.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

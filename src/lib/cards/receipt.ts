@@ -4,7 +4,7 @@
 import { fmtNum } from "../format";
 import type { TokenYear } from "../tokenYear/types";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
-import { drawSwell, TOP_LEVEL } from "./lettering";
+import { drawSwell } from "./lettering";
 import { PALETTES } from "./palette";
 import { block, datesLine, dollars, factsLine, GRID, spanLine, strip } from "./parts";
 import { busiestIndex, type SharedYear } from "./shared";
@@ -43,8 +43,8 @@ export const fmtCents = (cents: number) => `$${fmtNum(Math.floor(cents / 100))}.
 
 const LAYOUT: Record<Size, { base: number; top: number; left: number; slip: number; cut: number; rows: number; mono: number }> = {
   wide: { base: 440, top: 84, left: 560, slip: 500, cut: 560, rows: 6, mono: 24 },
-  tall: { base: 410, top: 110, left: 960, slip: 760, cut: 1122, rows: 6, mono: 29 },
-  story: { base: 610, top: 310, left: 952, slip: 820, cut: 1450, rows: 7, mono: 33 },
+  tall: { base: 390, top: 104, left: 960, slip: 760, cut: 1096, rows: 6, mono: 29 },
+  story: { base: 610, top: 310, left: 952, slip: 820, cut: 1430, rows: 7, mono: 33 },
 };
 
 export function receiptAlt(y: TokenYear, s: SharedYear): string {
@@ -74,7 +74,7 @@ export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string
   const pad = L.slip * 0.075;
   const inner = L.slip - pad * 2;
   const tooth = L.slip / 28;
-  const saved = Math.round((y.totals.listPriceUncached - y.totals.listPrice) * 100);
+  const uncached = Math.round(y.totals.listPriceUncached * 100);
   const mono = fitSize("0".repeat(30), "mono", inner, L.mono);
   const lines: ([string, string?] | "rule" | "bars")[] = [
     [`TOKEN YEAR ${s.period}`],
@@ -83,7 +83,7 @@ export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string
     ...items.map((i): [string, string] => [i.label, i.cents == null ? "no price" : fmtCents(i.cents)]),
     "rule",
     ["API LIST PRICE", fmtCents(total)],
-    ...(saved > 0 ? ([["Caching saved", fmtCents(saved)]] as [string, string][]) : []),
+    ...(uncached > total ? ([["Without caching", fmtCents(uncached)]] as [string, string][]) : []),
     ["NOT A BILL"],
   ];
   // Rows share the height that the barcode leaves.
@@ -116,18 +116,23 @@ export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string
       out += drawText(left, x + pad, base, { ...style, size: fitSize(left, style.face, inner - measure(right, "mono", mono) - mono, style.size) });
     } else out += drawText(left, x + L.slip / 2, base, { ...style, size: fitSize(left, style.face, inner, style.size), anchor: "middle" });
   }
-  // A barcode with one stripe for every active day; busier days are wider.
-  const cell = inner / s.days.length;
+  // A barcode with one stripe for every active day, or week when days would blur
+  // together. Busier ones are wider.
+  const each = s.days.length > 100 ? 7 : 1;
+  const stripes = Array.from({ length: Math.ceil(s.days.length / each) }, (_, i) => s.days.slice(i * each, (i + 1) * each).reduce((n, d) => n + d.level, 0));
+  const widest = Math.max(...stripes);
+  const cell = inner / stripes.length;
   const codeY = cut - tooth * 0.7 - pad * 0.45 - code - mono * 1.35;
   let bars = "";
-  s.days.forEach((d, i) => {
-    if (d.level) bars += `M${(x + pad + i * cell).toFixed(2)} ${codeY.toFixed(1)}h${(cell * (0.3 + (0.6 * d.level) / TOP_LEVEL)).toFixed(2)}v${code}h-${(cell * (0.3 + (0.6 * d.level) / TOP_LEVEL)).toFixed(2)}z`;
+  stripes.forEach((n, i) => {
+    const wide = (cell * (0.2 + (0.65 * n) / widest)).toFixed(2);
+    if (n) bars += `M${(x + pad + i * cell).toFixed(2)} ${codeY.toFixed(1)}h${wide}v${code}h-${wide}z`;
   });
   out += `<path d="${bars}" fill="${TONER}"/>`;
   const exact = `${fmtNum(y.totals.tokens)} tokens`;
   out += drawText(exact, x + L.slip / 2, codeY + code + mono * 1.2, { face: "mono", size: mono * 0.86, fill: TONER, anchor: "middle" });
 
   if (wide) out += block("at API list prices, not my bill", G.m, L.base + 40, L.left, 40, { max: 36, fill: p.ink }).svg;
-  out += strip(size, p, { line: wide ? `What my agents used ${spanLine(s)}` : "At API list prices, not my bill", handle: s.handle, facts: factsLine(s), command });
+  out += strip(size, p, { line: wide ? `What ${s.handle ? `@${s.handle}'s` : "my"} agents used ${spanLine(s)}` : `${s.handle ? `@${s.handle}: at` : "At"} API list prices, not my bill`, facts: factsLine(s), command });
   return card(size, p, receiptAlt(y, s), out);
 }

@@ -48,5 +48,18 @@ export const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "
 /** A whole card. `alt` is the text alternative and is read out in place of the drawing. */
 export function card(size: Size, p: Palette, alt: string, body: string): string {
   const { w, h } = SIZES[size];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img"><title>${escapeXml(alt)}</title><rect width="${w}" height="${h}" fill="${p.paper}"/>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img"><title>${escapeXml(alt)}</title><rect x="${-OVERSCAN}" width="${w + OVERSCAN * 2}" height="${h}" fill="${p.paper}"/>${body}</svg>`;
+}
+
+/** Backgrounds run on past both sides, out of sight unless the frame is widened. */
+export const OVERSCAN = 60;
+
+/**
+ * The wide card inside 1200 × 630. Sites crop a link's picture to about that shape,
+ * and a 16:9 card would lose the line with its dates.
+ */
+export function forLink(svg: string): string {
+  const { w, h } = SIZES.wide;
+  const view = (h * 1200) / 630;
+  return svg.replace(`width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"`, `width="1200" height="630" viewBox="${((w - view) / 2).toFixed(1)} 0 ${view.toFixed(1)} ${h}"`);
 }

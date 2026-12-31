@@ -48,7 +48,9 @@ export async function makeCards(year: TokenYear, dir: string, o: MakeOptions = {
   const { templates = TEMPLATES.map((t) => t.id), sizes = SIZE_IDS, ...options } = o;
   await mkdir(dir, { recursive: true });
   const made: MadeCard[] = [];
-  for (const { id, name } of TEMPLATES.filter((t) => templates.includes(t.id))) {
+  // With someone to face, the match is what they came for.
+  const order = [...TEMPLATES].sort((a, b) => Number(b.id === "versus") - Number(a.id === "versus"));
+  for (const { id, name } of order.filter((t) => templates.includes(t.id))) {
     const files: MadeCard["files"] = {};
     let card: Card | null = null;
     for (const size of sizes) {

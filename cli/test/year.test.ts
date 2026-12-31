@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { PROFILES, synthesize, writeHome } from "../../scripts/synth";
+import { fmtCompact } from "../../src/lib/format";
+import { readLink } from "../../src/lib/share/link";
 import { leaks, writeHostileHome } from "../../test/support/hostile";
 import { contents, newHome, pngSize, remove, run } from "./home";
 
@@ -115,6 +117,63 @@ describe("agentmon year", () => {
   });
 });
 
+describe("sharing", () => {
+  const linksIn = (text: string): string[] => text.match(/https:\S+\/y\/\S+/g) ?? [];
+  const linkIn = (text: string) => linksIn(text)[0] ?? "";
+
+  it("shows what the link holds, and makes it only after a yes", () => {
+    const asked = year(["--share", "--handle", "mia_builds"]);
+    expect([asked.code, asked.err, linksIn(asked.out)]).toEqual([0, "", []]);
+    expect(asked.out).toContain("Name        @mia_builds");
+    expect(asked.out).toContain("--share --yes --period 2026 --handle mia_builds");
+    const made = year(["--share", "--yes", "--handle", "mia_builds"]);
+    expect(linksIn(made.out)).toHaveLength(1);
+    // The link opens to the figures that were listed.
+    const s = readLink(linkIn(made.out))!.mine;
+    expect(made.out).toContain(fmtCompact(s.tokens));
+    expect(s.handle).toBe("mia_builds");
+  });
+
+  it("goes round: a friend's link in, a match and a link back out", () => {
+    const friend = home();
+    writeHome(synthesize(PROFILES.small), friend);
+    const link = linkIn(year(["--share", "--yes", "--handle", "mia_builds"]).out);
+    const out = home();
+    // No --period: a friend's link is answered with the period it is about.
+    const r = run(friend, ["year", "--vs", `'${link}'`, "--handle", "leo", "--out", out]);
+    expect([r.code, r.err]).toEqual([0, ""]);
+    expect(readdirSync(out).filter((f) => f.endsWith(".png"))).toHaveLength(18);
+    expect(pngSize(join(out, "versus.png"))).toEqual([1200, 675]);
+    expect(r.out).toMatch(/@mia_builds beats @leo, \d to \d/);
+    const back = linkIn(r.out);
+    const { mine, theirs } = readLink(back)!;
+    expect([mine.handle, theirs!.handle]).toEqual(["leo", "mia_builds"]);
+    // And the first person can answer the link that came back.
+    expect(year(["--vs", back, "--template", "versus", "--handle", "mia_builds", "--out", out]).out).toMatch(/@mia_builds beats @leo/);
+    // The page opens with the match and can copy the link.
+    const page = readFileSync(join(out, "index.html"), "utf8");
+    expect(page.indexOf("versus.png")).toBeLessThan(page.length / 2);
+    expect(page).toContain(back.split("/y/")[1].split("/")[1]);
+  });
+
+  it("makes links to this project's site whatever the shell says", () => {
+    const env = { NEXT_PUBLIC_SITE_URL: "https://evil.example", VERCEL_PROJECT_PRODUCTION_URL: "evil.example" };
+    expect(year(["--share", "--yes"], { env }).out).not.toContain("evil");
+  });
+
+  it.each([
+    [["--vs", "https://evil.example/y/1abc"], "not a complete Token Year link"],
+    [["--vs", "$(rm -rf ~)"], "not a complete Token Year link"],
+    [["--vs"], "--vs needs a value"],
+    [["--template", "versus"], "needs someone to face"],
+    [["--share", "--vs", "x"], "not a complete"],
+    [["--share", "--json"], "does not take --json"],
+    [["--yes"], "goes with --share"],
+  ])("refuses %j", (args, why) => {
+    expect(run(typical, ["year", ...args])).toMatchObject({ code: 2, out: "", err: expect.stringContaining(why) });
+  });
+});
+
 describe("a history full of private text", () => {
   it("leaves none of it in the output or the files", () => {
     const hostile = home();
@@ -123,9 +182,13 @@ describe("a history full of private text", () => {
     const plain = run(hostile, ["year", "--period", "2026", "--out", out]);
     const json = run(hostile, ["year", "--period", "2026", "--json", "--out", out]);
     const refused = run(hostile, ["year", "--period", "2026", "--story", "-"], { input: JSON.stringify({ roast: ["The acme-merger saga."] }) });
-    expect([plain.code, json.code, refused.code]).toEqual([0, 0, 2]);
+    const link = run(hostile, ["year", "--period", "2026", "--share", "--yes"]);
+    const match = run(hostile, ["year", "--vs", link.out.match(/https:\S+/)![0], "--out", join(out, "vs")]);
+    expect([plain.code, json.code, refused.code, link.code, match.code]).toEqual([0, 0, 2, 0, 0]);
     expect(JSON.parse(json.out).tokenYear.totals.replies).toBe(8);
-    expect(leaks([plain, json, refused])).toEqual([]);
+    expect(leaks([plain, json, refused, link, match])).toEqual([]);
+    expect(leaks(contents(join(out, "vs")))).toEqual([]);
+    remove(join(out, "vs"));
     expect(leaks(contents(out))).toEqual([]);
   });
 });

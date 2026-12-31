@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commandFor, HANDLE, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type SharedYear } from "../src/lib/cards";
+import { COMMAND, HANDLE, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type SharedYear } from "../src/lib/cards";
 import { drawSwell, TOP_LEVEL } from "../src/lib/cards/lettering";
 import { PALETTES } from "../src/lib/cards/palette";
 import { dollars } from "../src/lib/cards/parts";
@@ -78,9 +78,9 @@ describe("every card in every size", () => {
     expect(renderCard("versus", year(), { size: "wide" })).toBeNull();
   });
 
-  it("prints the command that makes the card", () => {
-    for (const { id } of TEMPLATES) expect(canDraw(commandFor(id))).toBe(true);
-    expect(commandFor("roast")).toBe("npx agentmon year --template roast");
+  it("prints one command, which makes every card", () => {
+    expect(COMMAND).toBe("npx agentmon year");
+    expect(canDraw(COMMAND)).toBe(true);
   });
 });
 
@@ -198,7 +198,7 @@ describe("type", () => {
 
 describe("versus", () => {
   it("counts the rounds it shows", () => {
-    const v = versus(shared(), shared({ handle: "bo", tokens: 1, streak: 99, lateShare: 0.01, peakShare: 0.11 }));
+    const v = versus(shared(), shared({ handle: "bo", tokens: 1, streak: 99, lateShare: 0.01 }));
     expect(v.rounds).toHaveLength(7);
     expect(v.a).toBe(v.rounds.filter((r) => r.winner === "a").length);
     expect(v.b).toBe(v.rounds.filter((r) => r.winner === "b").length);
@@ -221,7 +221,7 @@ describe("versus", () => {
     // Ten days on the calendar, active on the first five; the last five are still to come.
     const days = Array.from({ length: 10 }, (_, i) => ({ level: i < 5 && i !== 2 ? 9 : 0, late: false }));
     const s = shared({ start: "2026-12-01", first: "2026-12-01", last: "2026-12-05", days, activeDays: 4, gaps: false });
-    expect(versus(s, shared({ handle: "bo" })).rounds.find((r) => r.label === "Touched grass")!.a).toBe("20%");
+    expect(versus(s, shared({ handle: "bo" })).rounds.find((r) => r.label === "Touched grass")!.a).toBe("20% of days");
   });
 
   it("puts the winner first, whoever made the card", () => {
@@ -237,8 +237,8 @@ describe("versus", () => {
   });
 
   it("has one round about volume and is won without it", () => {
-    const big = shared({ tokens: 9e12, streak: 1, cacheHitRate: 0.1, peakShare: 0.9, lateShare: 0.9 });
-    const small = shared({ handle: "bo", tokens: 1000, streak: 9, cacheHitRate: 0.95, peakShare: 0.2, lateShare: 0.05 });
+    const big = shared({ tokens: 9e12, streak: 1, cacheHitRate: 0.1, lateShare: 0.9 });
+    const small = shared({ handle: "bo", tokens: 1000, streak: 9, cacheHitRate: 0.95, lateShare: 0.05 });
     expect(versus(big, small).line).toMatch(/^@bo beats @ana/);
   });
 });
@@ -251,6 +251,12 @@ describe("words", () => {
     expect(twistWords({ id: "vanished", score: 1, values: { days: 20, from: "2026-07-01", back: "2026-07-22" } }, "me").headline).toBe("I vanished for 20 days.");
   });
 
+  it("teases nobody for a habit they do not have, and does not tell everyone one joke", () => {
+    const calm = vary((y) => { y.totals.prompts = 259; y.totals.activeDays = 28; });
+    expect(roastLines(calm).join(" ")).not.toMatch(/keyboard|punctuation/);
+    const firsts = new Set(Array.from({ length: 40 }, (_, i) => roastLines(vary((y) => { y.totals.activeDays = 28; y.totals.tokens += i * 7; }))[0]));
+    expect(firsts.size).toBeGreaterThanOrEqual(3);
+  });
   it("writes three roast lines that are true of the year", () => {
     const lines = roastLines(year());
     expect(lines).toHaveLength(3);

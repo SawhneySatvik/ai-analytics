@@ -42,7 +42,7 @@ jobs:
         working-directory: cli
 
       - run: npm run build
-      - run: npm run build:static
+      - run: npm run build:hosted
       - name: The published package runs from a clean folder
         run: |
           tarball="$PWD/cli/$(cd cli && npm pack --silent)"

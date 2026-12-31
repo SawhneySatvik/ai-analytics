@@ -32,9 +32,22 @@ npx agentmon@latest year
 It draws the cards on your machine, in sizes for X, LinkedIn and stories, and opens them.
 Cards hold totals, dates and model names, never project names or prompts.
 
-agentmon sends nothing anywhere. If an agent runs it, the totals it prints become part of
+agentmon itself sends nothing anywhere. If an agent runs it, the totals it prints become part of
 that conversation, so they go to the model provider your agent uses. The agent writes
 words only: every figure on a card is filled in by agentmon.
+
+### Send it, and compare
+
+```bash
+npx agentmon@latest year --share        # lists what a link would hold, asks, then makes it
+npx agentmon@latest year --vs '<link>'  # your year next to a friend's, and a link to send back
+```
+
+The link is the data: the days, the totals and a name if you gave one, up to about 450
+characters. There is no database and no account. Anyone who has the link can read it, and
+opening it passes it through the site's host, Vercel, which draws the page and the preview
+picture from the address. Prompts, code, project names, model names and cost are never in
+it. Figures are self-reported.
 
 ### For your agent
 
@@ -45,7 +58,7 @@ words only: every figure on a card is filled in by agentmon.
 | MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp` |
 | MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
 
-The MCP server has five tools: `token_year`, `render_card`, `usage_summary`,
+The MCP server has six tools: `token_year`, `render_card`, `share_link`, `usage_summary`,
 `what_drove_spend` and `compare_periods`. `npx agentmon mcp --help` has the OpenCode
 settings.
 
@@ -54,7 +67,7 @@ settings.
 | | What | Reads your data |
 | --- | --- | --- |
 | **Local dashboard** | The full Next.js web app, run on your machine | The **server** reads `~/.claude` etc. at request time |
-| **Hosted web** | A static site you can share as a URL (e.g. Vercel) | The **browser** reads the visitor's own files on-device (zero upload) |
+| **Hosted web** | A site you can share as a URL (e.g. Vercel) | The **browser** reads the visitor's own files on-device (zero upload) |
 | **Terminal TUI** | `npx agentmon` — a keyboard-driven dashboard in your terminal | Reads your data on-device |
 
 Same data layer and the same numbers across all three — only *where the files are
@@ -105,18 +118,19 @@ aggregation per snapshot signature.
 
 ## 2. Hosted web (client-side, zero upload)
 
-A second build target produces a **static site** where the *browser* reads the
-visitor's own files and does all ingestion + aggregation on-device — so you can host
-one URL and anyone gets their own dashboard without installing anything.
+A second build target produces the public site. Its pages are static, and the *browser*
+reads the visitor's own files and does all ingestion and aggregation on-device, so you
+can host one URL and anyone gets their own dashboard without installing anything.
 
 ```bash
-npm run build:static   # -> out/   (no API routes; demo dataset bundled)
-npx serve out          # preview locally
+npm run build:hosted                       # no /api routes; demo dataset bundled
+npx next start -H 127.0.0.1 -p 4477        # preview locally
 ```
 
-Deploy `out/` anywhere static. `vercel.json` is preconfigured (`framework: null`,
-`buildCommand: npm run build:static`, output `out/`) — point Vercel at the repo and
-it just works.
+Two routes run on the server, and only for shared links: `/y/<year>` returns the page and
+`/card/<year>` its preview picture, both drawn from the address alone. `vercel.json` is
+set up for this; point Vercel at the repo. To host it somewhere else, set
+`NEXT_PUBLIC_SITE_URL` when building, and `AGENTMON_SITE_URL` for the command.
 
 **Connecting data in the browser:**
 
@@ -206,7 +220,7 @@ Environment variables (apply to the local app and the TUI):
 npm run dev           # local dashboard (SSR) on :4477
 npm run build         # local production build
 npm start             # serve the local production build
-npm run build:static  # export the hosted client-side site to out/
+npm run build:hosted  # production build of the public site
 npm run gen:demo      # regenerate public/demo-snapshot.json from invented logs
 npm run gen:prices    # refresh src/lib/prices.json
 npm run lint && npm run typecheck && npm test

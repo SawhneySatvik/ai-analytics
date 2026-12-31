@@ -1,9 +1,9 @@
-// Builds the hosted, browser-ingest static site into out/.
+// Builds the hosted site into .next/, ready for `next start` or Vercel.
 //
-// `output: 'export'` can't coexist with the force-dynamic app/api routes, so we
-// temporarily stash app/api, run the export build with BUILD_TARGET=static +
-// NEXT_PUBLIC_STATIC_MODE=1, then always restore app/api (try/finally). The
-// local SSR build (`npm run build`) is untouched.
+// Every page is static and reads logs in the browser. The two routes that draw a
+// shared link (app/y and app/card) are the only code that runs on the server.
+// app/api reads the disk of the machine it runs on, so it must not be in a public
+// build: it is moved aside for the build and always put back (try/finally).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, renameSync, rmSync } from "node:fs";
@@ -25,7 +25,7 @@ if (run(join(root, "node_modules", ".bin", "tsx"), [join(root, "scripts", "gen-d
   process.exit(1);
 }
 
-// 2. stash app/api, export, restore
+// 2. move app/api aside, build, put it back
 let moved = false;
 let code = 1;
 try {
@@ -37,7 +37,6 @@ try {
 
   code = run(nextBin, ["build"], {
     ...process.env,
-    BUILD_TARGET: "static",
     NEXT_PUBLIC_STATIC_MODE: "1",
   });
 } finally {
@@ -50,4 +49,4 @@ try {
 // Exit only now: leaving inside `try` would skip putting app/api back.
 if (code !== 0) process.exit(code);
 
-console.log("\n✓ Static site exported to out/  (deploy this directory)");
+console.log("\n✓ Hosted site built. Try it with: npx next start -H 127.0.0.1 -p 4477");

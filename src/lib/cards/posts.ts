@@ -44,9 +44,10 @@ export function roastPost(r: Roast, command: string): string {
   return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our year together.` : "I asked for a summary of my year with coding agents."} "${q}"\n\n${r.lines.length > 1 ? "It gets worse. " : ""}${command}`);
 }
 
-export function versusPost(a: SharedYear, b: SharedYear, command: string): string {
+/** `next` is the link to the match, or the command. X counts any link as 23 characters. */
+export function versusPost(a: SharedYear, b: SharedYear, next: string): string {
   const v = versus(a, b);
   const [x, y] = [a.handle ? `@${a.handle}` : "Me", b.handle ? `@${b.handle}` : "my friend"];
-  return `${x} ${v.a}, ${y} ${v.b}. Seven rounds of whose year with coding agents went better, and only one of them is about volume.\n\nWho's next? ${command}`;
+  return `${x} ${v.a}, ${y} ${v.b}. Seven rounds of whose year with coding agents went better, and only one of them is about volume.\n\nWho's next? ${next}`;
 }
 

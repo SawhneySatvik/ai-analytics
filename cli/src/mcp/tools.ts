@@ -11,22 +11,23 @@ import { ToolError, type Schema, type Tool } from "./protocol.js";
 
 const PERIOD: Schema = { type: "string", description: "A year (2026), a month (2026-12) or the last days (last-30d)." };
 const HANDLE: Schema = { type: "string", description: "Name to print on the card, without the @. Letters, digits and underscores, up to 15. Ask the person; leave it out if they do not want one." };
-const CARDS = ["poster", "type", "receipt", "twist", "roast"] as const;
+const CARDS = ["poster", "type", "receipt", "twist", "roast", "versus"] as const;
 const READS = { readOnlyHint: true, openWorldHint: false } as const;
 
 const object = (properties: Record<string, Schema>, required: string[] = []): Schema => ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false });
 
 const load = async () => {
-  const [{ loadSnapshot }, { buildTokenYear }, period, report, spend, story, { drawCards, readHandle, readPeriod }] = await Promise.all([
+  const [{ loadSnapshot }, { buildTokenYear }, period, report, spend, story, contents, draw] = await Promise.all([
     import("../data.js"),
     import("@core/tokenYear/build"),
     import("@core/tokenYear/period"),
     import("@core/tokenYear/report"),
     import("@core/tokenYear/spend"),
     import("@core/tokenYear/story"),
+    import("@core/share/contents"),
     import("../draw.js"),
   ]);
-  return { snap: await loadSnapshot(), buildTokenYear, ...period, ...report, ...spend, ...story, drawCards, readHandle, readPeriod };
+  return { snap: await loadSnapshot(), buildTokenYear, ...period, ...report, ...spend, ...story, ...contents, ...draw };
 };
 type Core = Awaited<ReturnType<typeof load>>;
 
@@ -67,9 +68,10 @@ export const TOOLS: readonly Tool[] = [
       description:
         "Draws Token Year cards as PNG files on this machine and returns their paths, a page showing them all, and a post to go with each. Writes only to a token-year folder in the home folder, replacing cards made there before. Nothing is uploaded or posted.",
       inputSchema: object({
-        card: { type: "string", enum: CARDS, description: "One card. Left out, all five are made." },
+        card: { type: "string", enum: CARDS, description: "One card. Left out, all are made. versus needs vs." },
         period: PERIOD,
         handle: HANDLE,
+        vs: { type: "string", description: "A Token Year link that a friend sent this person. Adds the Versus card and a link to send back. It is read here and never opened." },
         story: {
           ...object({
             by: { type: "string", enum: ["claude", "codex", "opencode", "other"], description: "Who is writing." },
@@ -84,19 +86,52 @@ export const TOOLS: readonly Tool[] = [
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (core, a) => {
-      const y = core.buildTokenYear(core.snap, period(core, a.period, undefined));
+      const rival = core.readRival(a.vs as string | undefined, "vs");
+      const y = core.buildTokenYear(core.snap, period(core, a.period, rival?.period));
       if (!y.totals.activeDays) throw new ToolError(core.reportText(y));
       const read = a.story === undefined ? null : core.readStory(a.story, y, core.projectNames(core.snap));
       if (read?.problems) throw new ToolError(`The story was not used:\n${read.problems.map((p) => `- ${p}`).join("\n")}\nNo cards were made. Fix these and call render_card again.`);
       const card = a.card as (typeof CARDS)[number] | undefined;
-      const { page, cards } = await core.drawCards(y, undefined, { templates: card && [card], handle: core.readHandle(a.handle as string | undefined, "handle"), words: read?.story.words }, read?.story.summary ?? null);
+      if (card === "versus" && !rival) throw new ToolError("The Versus card needs someone to face: pass vs, the link they were sent.");
+      const { page, cards, link } = await core.drawCards(
+        y,
+        undefined,
+        { templates: card && [card, ...(rival ? (["versus"] as const) : [])], handle: core.readHandle(a.handle as string | undefined, "handle"), words: read?.story.words, rival: rival ?? undefined },
+        read?.story.summary ?? null,
+      );
       if (!cards.length) throw new ToolError("There is no receipt for this period, because none of its models has a public price.");
       return [
-        ...cards.flatMap((c) => [`${c.name}: ${c.files.wide}`, `  Shows: ${c.alt}`, `  Post: ${c.post.replace(/\s+/g, " ")}`]),
+        ...cards.flatMap((c) => [`${c.name}: ${c.files.wide}`, `  Shows: ${c.alt}`, `  Post: ${c.post.replace(link ?? "\0", "<the link below>").replace(/\s+/g, " ")}`]),
         "",
         "Each card is also there as -tall (LinkedIn, Instagram) and -story.",
         `Page showing them all: ${page}`,
+        ...(rival && link ? ["", "The link to send back, which opens to the match:", link, `It holds both years, inside the link. ${core.LINK_PRIVACY}`, ""] : []),
         "Show the person the picture or give them the page. They decide what to post.",
+      ].join("\n");
+    },
+  ),
+  tool(
+    {
+      name: "share_link",
+      title: "Make a Token Year link",
+      description:
+        "A link that opens to this person's Poster, where a friend can put their own year next to it. The first call lists everything the link would hold. Show them that list and ask. Only if they agree, call again with agreed: true to get the link. Making it sends nothing.",
+      inputSchema: object({ period: { ...PERIOD, description: `${PERIOD.description} Left out, it is this year, or last year in January and February.` }, handle: HANDLE, agreed: { type: "boolean", description: "True only after the person has seen the list and said yes." } }),
+      annotations: READS,
+    },
+    (core, a) => {
+      const y = core.buildTokenYear(core.snap, period(core, a.period, undefined));
+      if (!y.totals.activeDays) throw new ToolError(core.reportText(y));
+      const link = core.linkFor(y, core.readHandle(a.handle as string | undefined, "handle"));
+      if (!link) throw new ToolError(`${y.period.label} is too long for a link. Use a year, a month, or up to last-366d.`);
+      return [
+        "This is everything the link would hold:",
+        ...core.columns(core.linkContents(link)).map((l) => `  ${l}`),
+        "",
+        core.NOT_IN_LINK,
+        core.LINK_PRIVACY,
+        "",
+        ...(a.agreed === true ? ["The link:", link] : ["Show them this list and ask. If they agree, call share_link again with agreed: true."]),
       ].join("\n");
     },
   ),

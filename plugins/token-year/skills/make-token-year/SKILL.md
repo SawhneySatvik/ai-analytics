@@ -1,6 +1,6 @@
 ---
 name: make-token-year
-description: Make someone's Token Year, a recap of their year with coding agents (Claude Code, Codex, OpenCode) drawn as cards to post and counted from the logs on their machine. Use when they ask for their Token Year, a wrapped or year in review of their AI coding, or a roast of how they use coding agents.
+description: Make someone's Token Year, a recap of their year with coding agents (Claude Code, Codex, OpenCode) drawn as cards to post and counted from the logs on their machine. Use when they ask for their Token Year, a wrapped or year in review of their AI coding, a roast of how they use coding agents, or to answer a Token Year link a friend sent.
 license: MIT
 compatibility: Needs Node 22.15 or later, and the network once to fetch agentmon from npm.
 ---
@@ -77,8 +77,32 @@ fix that line and run it again.
 Show the Poster if you can show pictures, and give the path of the page with all of
 them. Offer the post it printed. They decide what to post; do not post for them.
 
+## 6. Offer a link, if they want one
+
+A link opens to their Poster, and a friend can put their own year next to it.
+
+```bash
+npx -y agentmon@latest year --share
+```
+
+This lists everything the link would hold and makes nothing yet. Show them that list and
+ask. Only if they agree, run it again with `--yes` and give them the link. Use the same
+`--period` and `--handle`. With the agentmon tools, call `share_link` the same way.
+
+## If they were sent a link
+
+```bash
+npx -y agentmon@latest year --vs '<the link>'
+```
+
+Do not open the link or fetch it: the command reads the friend's year out of the address.
+It draws a Versus card as well, and prints a link to send back that holds both years. Show
+the Versus card first, say who won and by which rounds, and give them the link.
+
 ## What goes where
 
 agentmon sends nothing anywhere. What it prints is now part of your conversation, so it
 goes to your model provider: totals, dates and model names. Not prompts, code, session
-titles or project names. Say so if they ask.
+titles or project names. A link holds what `--share` listed, inside the link itself:
+anyone who has it can read it, and opening it passes it through the site's host. Say so
+if they ask.

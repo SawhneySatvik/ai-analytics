@@ -100,6 +100,7 @@ export type TwistId =
   | "vanished"
   | "afterMidnight"
   | "weekends"
+  | "window"
   | "oneHour"
   | "longestRun"
   | "helpers"

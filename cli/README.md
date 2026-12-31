@@ -51,9 +51,22 @@ npx agentmon@latest year
 It draws the cards on your machine, in sizes for X, LinkedIn and stories, and opens them.
 Cards hold totals, dates and model names, never project names or prompts.
 
-agentmon sends nothing anywhere. If an agent runs it, the totals it prints become part of
+agentmon itself sends nothing anywhere. If an agent runs it, the totals it prints become part of
 that conversation, so they go to the model provider your agent uses. The agent writes
 words only: every figure on a card is filled in by agentmon.
+
+### Send it, and compare
+
+```bash
+npx agentmon@latest year --share        # lists what a link would hold, asks, then makes it
+npx agentmon@latest year --vs '<link>'  # your year next to a friend's, and a link to send back
+```
+
+The link is the data: the days, the totals and a name if you gave one, up to about 450
+characters. There is no database and no account. Anyone who has the link can read it, and
+opening it passes it through the site's host, Vercel, which draws the page and the preview
+picture from the address. Prompts, code, project names, model names and cost are never in
+it. Figures are self-reported.
 
 ### For your agent
 
@@ -64,7 +77,7 @@ words only: every figure on a card is filled in by agentmon.
 | MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp` |
 | MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
 
-The MCP server has five tools: `token_year`, `render_card`, `usage_summary`,
+The MCP server has six tools: `token_year`, `render_card`, `share_link`, `usage_summary`,
 `what_drove_spend` and `compare_periods`. `npx agentmon mcp --help` has the OpenCode
 settings.
 
@@ -118,7 +131,7 @@ ANALYTICS_SOURCES  comma list, e.g. claude,codex   (default: all)
 
 ## Privacy
 
-Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in your cards or to the agent that asked. It makes no network call and uploads nothing.
+Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in your cards or to the agent that asked. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
 
 ## Author
 

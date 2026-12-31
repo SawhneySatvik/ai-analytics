@@ -4,7 +4,7 @@
 import { fmtCompact, fmtNum } from "../format";
 import type { AgentTypeId } from "../tokenYear/types";
 import { pct, plural } from "../tokenYear/words";
-import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
+import { card, mascot, MASCOT_H, MASCOT_W, OVERSCAN, SIZES, type Size } from "./frame";
 import { drawSwell, TOP_LEVEL, type Mark } from "./lettering";
 import { PALETTES, type Palette } from "./palette";
 import { block, datesLine } from "./parts";
@@ -44,12 +44,12 @@ export function versus(a: SharedYear, b: SharedYear): Verdict {
   const measures: [string, (s: SharedYear) => number | null, (v: number) => string][] = [
     ["Tokens", (s) => s.tokens, fmtCompact],
     ["Longest streak", (s) => s.streak, (v) => plural(v, "day")],
-    ["Read from cache", (s) => s.cacheHitRate, pct],
+    ["From cache", (s) => s.cacheHitRate, pct],
     ["Models tried", (s) => s.models, fmtNum],
     // The most work done on a single prompt.
     ["Longest run", (s) => s.longestRun, (v) => plural(v, "reply", "replies")],
     // Share of days with no agent at all.
-    ["Touched grass", daysOff, pct],
+    ["Touched grass", daysOff, (v) => `${pct(v)} of days`],
     ["Done by 8pm", (s) => 1 - s.lateShare, pct],
   ];
   // Judged as printed: two figures that read the same are a tie.
@@ -79,7 +79,7 @@ const TWIN: Record<AgentTypeId, AgentTypeId> = {
 };
 
 /** Both years on the same calendar, so a week sits above the same week. */
-function align(a: SharedYear, b: SharedYear): [Mark[], Mark[]] {
+export function align(a: SharedYear, b: SharedYear): [Mark[], Mark[]] {
   const span = (s: SharedYear) => [s.start, dayAt(s, s.days.length - 1)];
   const [from, to] = [[a, b].map((s) => span(s)[0]).sort()[0], [a, b].map((s) => span(s)[1]).sort()[1]];
   const place = (s: SharedYear): Mark[] => {
@@ -120,13 +120,23 @@ export function boardColours(pa: Palette, pb: Palette): [string, string] {
 const CHALK = "#FFFFFF";
 
 const LAYOUT: Record<Size, { m: number; from: number; to: number; sky: number; foot: number; score: number; name: number; small: number; head: number }> = {
-  wide: { m: 44, from: 212, to: 456, sky: 34, foot: 34, score: 118, name: 32, small: 19, head: 52 },
-  tall: { m: 60, from: 322, to: 1000, sky: 56, foot: 100, score: 150, name: 46, small: 25, head: 74 },
-  story: { m: 64, from: 560, to: 1310, sky: 240, foot: 300, score: 170, name: 50, small: 28, head: 78 },
+  wide: { m: 44, from: 212, to: 456, sky: 34, foot: 34, score: 118, name: 32, small: 22, head: 52 },
+  tall: { m: 60, from: 322, to: 1000, sky: 56, foot: 100, score: 150, name: 46, small: 30, head: 74 },
+  story: { m: 64, from: 560, to: 1310, sky: 240, foot: 300, score: 170, name: 50, small: 33, head: 78 },
+};
+
+/** For a link's picture, seen a few hundred pixels wide: who won, and two years. The rounds are behind the link. */
+const TEASER = { ...LAYOUT.wide, from: 236, to: 440, score: 150, name: 50, small: 30, head: 84 };
+
+/** How each round is won, for anyone who asks. */
+export const ROUND_NOTES = "The higher figure wins each round. From cache is the share of what the agents read that was cached. Longest run is the most replies to one prompt. Touched grass is days without any agent. Done by 8pm is prompts typed between 5am and 8pm.";
+export const scaleNote = (v: Verdict) => {
+  const tied = v.rounds.filter((r) => !r.winner).length;
+  return `${tied ? `${plural(tied, "round")} tied. ` : ""}Each year to its own scale`;
 };
 
 /** The winner goes first, so the scores read in the order of the headline. */
-function ranked(a: SharedYear, b: SharedYear): [SharedYear, SharedYear, Verdict] {
+export function ranked(a: SharedYear, b: SharedYear): [SharedYear, SharedYear, Verdict] {
   const v = versus(a, b);
   return v.b > v.a ? [b, a, versus(b, a)] : [a, b, v];
 }
@@ -136,14 +146,18 @@ export function versusAlt(x: SharedYear, y: SharedYear): string {
   return `${v.line}. ${v.rounds.map((r) => `${r.label}: ${r.a} to ${r.b}.`).join(" ")}`;
 }
 
-export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: string): string {
+export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: string, teaser = false): string {
   const [a, b, v] = ranked(x, y);
   const { w, h } = SIZES[size];
-  const L = LAYOUT[size];
+  const L = teaser ? TEASER : LAYOUT[size];
   const [pa, pb] = palettesFor(a.type, b.type);
   const right = w - L.m;
   const wide = size === "wide";
-  let out = `<rect y="${L.to}" width="${w}" height="${h - L.to}" fill="${pb.paper}"/><rect y="${L.from}" width="${w}" height="${L.to - L.from}" fill="${BOARD}"/>`;
+  const across = `x="${-OVERSCAN}" width="${w + OVERSCAN * 2}"`;
+  let out = `<rect ${across} y="${L.to}" height="${h - L.to}" fill="${pb.paper}"/><rect ${across} y="${L.from}" height="${L.to - L.from}" fill="${BOARD}"/>`;
+
+  const note = scaleNote(v);
+  const mono = L.small * (wide ? 1.15 : 1.1);
 
   const [da, db] = align(a, b);
   const air = wide ? 14 : 22;
@@ -156,11 +170,14 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
     let g = `<path d="${digit.letters}" fill="${p.ink}"/>`;
 
     // Name and dates on the outer edge, then every day, reaching for the other person's.
-    const nameSize = fitSize(name, "bold", (right - x0) * (wide ? 0.34 : 0.7), L.name);
     const facts = wide ? datesLine(s) : `${plural(s.activeDays, "active day")}, ${datesLine(s)}`;
+    // On the wide card a line is shared: the name, the dates, and at the end a note or the command.
+    const beside = teaser ? 300 : Math.max(measure(note, "text", L.small), measure(command, "mono", mono)) + measure(facts, "text", L.small) + L.small * 2.5;
+    const nameSize = fitSize(name, "bold", wide ? right - x0 - beside : (right - x0) * 0.7, L.name);
     const nameY = up === 1 ? L.sky + capHeight("bold", L.name) : edge - (wide ? 0 : L.small * 1.7);
     g += drawText(name, x0, nameY, { face: "bold", size: nameSize, fill: p.ink });
-    if (wide) g += drawText(facts, x0 + measure(name, "bold", nameSize) + L.small, nameY, { face: "text", size: L.small, fill: p.ink });
+    if (teaser) g += drawText(`${fmtCompact(s.tokens)} tokens`, right, nameY, { face: "bold", size: nameSize, fill: p.ink, anchor: "end" });
+    else if (wide) g += drawText(facts, x0 + measure(name, "bold", nameSize) + L.small, nameY, { face: "text", size: L.small, fill: p.ink });
     else g += drawText(facts, x0, nameY + L.small * 1.7, { face: "text", size: L.small, fill: p.ink });
 
     const taken = capHeight("bold", L.name) + (wide ? 0 : L.small * 1.7) + L.small * 0.9;
@@ -188,16 +205,20 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
     drawText(text, x, y, { face: wins ? "bold" : "text", size: fitSize(text, "bold", room, max), fill: wins ? tint(p) : CHALK, anchor, opacity: wins ? 1 : 0.78 });
 
   // The mascot announces the winner in the winner's colour.
-  const px = L.head / 9;
+  const px = teaser ? 8 : L.head / 9;
   const mw = MASCOT_W * px;
   const top = L.from + (wide ? 34 : 48);
   const call = block(v.line, L.m + mw + L.head * 0.45, top, right - L.m - mw - L.head * 0.45, wide ? L.head : L.head * 2.2, { max: L.head, fill: CHALK });
-  const middle = (top + call.bottom) / 2;
+  const middle = teaser ? (L.from + L.to) / 2 : (top + call.bottom) / 2;
   out += mascot(L.m, middle - (MASCOT_H * px) / 2, px, v.a === v.b ? CHALK : tint(v.a > v.b ? pa : pb)) + call.svg;
 
+  if (teaser) {
+    out += drawText(command, L.m + mw + L.head * 0.45, L.to - 34, { face: "bold", size: 36, fill: CHALK });
+    return card(size, pa, versusAlt(a, b), out);
+  }
   if (wide) {
     const col = (right - L.m) / v.rounds.length;
-    const label = Math.min(...v.rounds.map((r) => fitSize(r.label, "text", col - 14, 21)));
+    const label = Math.min(...v.rounds.map((r) => fitSize(r.label, "text", col - 12, 24)));
     v.rounds.forEach((r, i) => {
       const x = L.m + col * (i + 0.5);
       out += value(r.a, x, 336, 30, col - 14, r.winner === "a", pa, "middle");
@@ -220,11 +241,8 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
     });
   }
   const [noteY, noteInk] = wide ? [L.sky + capHeight("bold", L.name), pa.ink] : [h - L.foot + L.small * 1.9, pb.ink];
-  const tied = v.rounds.filter((q) => !q.winner).length;
-  const note = `${tied ? `${plural(tied, "round")} tied. ` : ""}Each year to its own scale`;
-  out += drawText(note, right, noteY, { face: "text", size: wide ? L.small : fitSize(note, "text", (right - L.m) * 0.36, L.small), fill: noteInk, anchor: "end" });
-  const mono = L.small * (wide ? 0.95 : 1);
+  out += drawText(note, right, noteY, { face: "text", size: wide ? L.small : fitSize(note, "text", (right - L.m) * 0.44, L.small), fill: noteInk, anchor: "end" });
   if (wide) out += drawText(command, right, h - L.foot, { face: "mono", size: mono, fill: pb.ink, anchor: "end" });
-  else out += drawText(command, L.m, h - L.foot + L.small * 1.9, { face: "mono", size: fitSize(command, "mono", (right - L.m) * 0.62, mono), fill: pb.ink });
+  else out += drawText(command, L.m, h - L.foot + L.small * 1.9, { face: "mono", size: fitSize(command, "mono", (right - L.m) * 0.5, mono), fill: pb.ink });
   return card(size, pa, versusAlt(a, b), out);
 }

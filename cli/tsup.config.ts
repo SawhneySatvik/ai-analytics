@@ -28,6 +28,9 @@ export default defineConfig({
     }
   },
   esbuildOptions(options) {
+    // The site's address is read from these when the site is built. Here it runs on
+    // someone's machine, whose own project may set them, so only our name counts.
+    options.define = { ...options.define, "process.env.NEXT_PUBLIC_SITE_URL": "process.env.AGENTMON_SITE_URL", "process.env.VERCEL_PROJECT_PRODUCTION_URL": "undefined" };
     options.alias = { "@core": path.resolve(__dirname, "../src/lib") };
     options.jsx = "automatic";
   },
