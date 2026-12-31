@@ -45,11 +45,11 @@ jobs:
       - run: npm run build:hosted
       - name: The published package runs from a clean folder
         run: |
-          tarball="$PWD/cli/$(cd cli && npm pack --silent)"
+          tarball="$PWD/cli/$(cd cli && npm pack --silent | tail -1)" # packing builds first, and says so
           npx tsx scripts/synth.ts small "$RUNNER_TEMP/home"
           mkdir "$RUNNER_TEMP/install" && cd "$RUNNER_TEMP/install"
           npm init -y > /dev/null && npm install "$tarball"
-          HOME="$RUNNER_TEMP/home" npx agentmon --json | node -e '
+          HOME="$RUNNER_TEMP/home" npx --no -- agentmon --json | node -e '
             const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
             if (!(d.summary.totalTokens > 0) || d.warnings.length) throw new Error(JSON.stringify(d.warnings));
             console.log(d.agentmon, d.summary.totalTokens);'
