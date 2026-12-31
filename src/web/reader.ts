@@ -6,6 +6,7 @@ import { readSourceFiles, type Progress } from "../lib/browser/loaders";
 import { Tally, type DaySum } from "../lib/browser/tally";
 import { finalizeSnapshot } from "../lib/snapshot";
 import type { DataHealth } from "../lib/types";
+import { hasUse } from "../lib/view";
 import { toWire, type Wire } from "../lib/wire";
 
 export type ReadableSource = "claude" | "codex";
@@ -39,7 +40,7 @@ function nowAndThen(work: () => void): () => void {
 }
 
 const sourceOf = (path: string): ReadableSource => (/(^|\/)(\.claude|projects)(\/|$)/.test(path) ? "claude" : /(^|\/)(\.codex|sessions|archived_sessions)(\/|$)/.test(path) ? "codex" : "claude");
-const sourcesIn = (files: SourceFile[]) => new Set(files.filter((f) => /\.jsonl(\.zst)?$/.test(f.relPath) && f.relPath.includes("/")).map((f) => sourceOf(f.relPath)));
+const sourcesIn = (files: SourceFile[]) => new Set(files.filter((f) => /(\.jsonl(\.zst)?|\/stats-cache\.json)$/.test(f.relPath) && f.relPath.includes("/")).map((f) => sourceOf(f.relPath)));
 
 async function read(job: Job): Promise<void> {
   let count = 0;
@@ -72,7 +73,7 @@ async function read(job: Job): Promise<void> {
     const snap = finalizeSnapshot([result]);
     lost.push(...snap.health.unread);
     logs += snap.fileCount + result.unread.length;
-    if (snap.messages.length) parts[source] = toWire(snap);
+    if (hasUse(snap)) parts[source] = toWire(snap);
   }
   say({ at: "done", parts, seen: found.seen, logs, sources: results.map((r) => r.source), unread: lost, again });
 }

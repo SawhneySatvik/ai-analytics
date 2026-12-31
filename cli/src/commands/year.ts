@@ -10,13 +10,14 @@ import { buildTokenYear, periodsIn } from "@core/tokenYear/build";
 import { caveats, highlights, reportText, storyGuide, type Highlight } from "@core/tokenYear/report";
 import { placeholders, projectNames, readStory } from "@core/tokenYear/story";
 import { defaultMonth, isMonth } from "@core/tokenYear/period";
+import type { TokenParts } from "@core/reported";
 import type { TokenYear } from "@core/tokenYear/types";
 import type { Snapshot } from "@core/types";
 import { describeOptions, oneOf, parse, UsageError, type Options } from "../args.js";
 import { canOpen, openPath, type MadeCard } from "../cards.js";
 import { ask, copyText } from "../clipboard.js";
 import { ledgerIsOn, loadSnapshot } from "../data.js";
-import { drawCards, keptStory, linkFor, readHandle, readPeriodWith, readRival, saidOnCards, type Told } from "../draw.js";
+import { drawCards, keptStory, linkFor, noCards, readHandle, readPeriodWith, readRival, saidOnCards, type Told } from "../draw.js";
 import { VERSION } from "../meta.js";
 import { terminalPicture, wrapText } from "../terminalCard.js";
 
@@ -158,7 +159,7 @@ async function recap(argv: string[], command: Command): Promise<number> {
 
   if (args.has("json")) {
     const made = h && args.values.out ? await drawCards(y, args.values.out, options, story) : null;
-    process.stdout.write(`${JSON.stringify({ version: 1, agentmon: VERSION, tokenYear: y, placeholders: h ? placeholders(y) : {}, ...(match ? { match, link: linkFor(y, handle, rival) } : {}), ...(made ? { folder: made.folder, cards: made.cards } : {}) }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ version: 2, agentmon: VERSION, tokens: { counted: y.totals.counted, reported: y.totals.reported, undated: y.totals.undated, total: y.totals.tokens } satisfies TokenParts, tokenYear: y, placeholders: h ? placeholders(y) : {}, ...(match ? { match, link: linkFor(y, handle, rival) } : {}), ...(made ? { folder: made.folder, cards: made.cards } : {}) }, null, 2)}\n`);
     return 0;
   }
   if (!h) {
@@ -168,7 +169,7 @@ async function recap(argv: string[], command: Command): Promise<number> {
 
   const { folder, cards, page, link } = await drawCards(y, args.values.out, options, story);
   if (!cards.length) {
-    process.stderr.write("There is no receipt for this period, because none of its models has a public price.\n");
+    process.stderr.write(`${noCards(y)}\n`);
     return 1;
   }
   const opened = !args.has("no-open") && (args.has("open") || tty) && canOpen() && (await openPath(page));
@@ -181,9 +182,9 @@ async function recap(argv: string[], command: Command): Promise<number> {
     const columns = Math.min(process.stdout.columns ?? 80, 100);
     const picture = terminalPicture(y, columns, depth);
     if (picture) out.push(picture, "");
-    out.push(paint("1", h.title), paint("2", h.facts), "");
+    out.push(paint("1", h.title), paint("2", h.facts), ...(h.includes ? wrapText(h.includes, columns).map((l) => paint("2", l)) : []), "");
     if (story?.summary) out.push(...wrapText(story.summary, columns), "");
-    if (match) out.push(paint("1", match.line), paint("2", match.dates));
+    if (match) out.push(paint("1", match.line), paint("2", match.dates), ...(match.note ? wrapText(match.note, columns).map((l) => paint("2", l)) : []));
     const rows: Highlight[] = match ? match.rows : h.rows;
     const width = Math.max(...rows.map((r) => r.label.length)) + 2;
     for (const r of rows) {
@@ -206,7 +207,7 @@ async function recap(argv: string[], command: Command): Promise<number> {
   } else {
     out.push(reportText(y, ledgerIsOn()), "");
     if (story?.summary) out.push(`Summary: ${story.summary}`, "");
-    if (match) out.push(match.line, match.dates, ...aligned(match.rows).map((l) => `  ${l}`), "");
+    if (match) out.push(match.line, match.dates, ...(match.note ? [match.note] : []), ...aligned(match.rows).map((l) => `  ${l}`), "");
     out.push(`Made ${images} images in ${folder}`, `Page showing them all: ${page}${opened ? " (opened)" : ""}`, "");
     for (const c of cards) out.push(`${c.name}: ${c.files.wide}`, `  Post: ${c.post.replace(link ?? "\0", "<the link below>").replace(/\s+/g, " ")}`);
     out.push("Each card is also there as -tall (LinkedIn, Instagram) and -story.");

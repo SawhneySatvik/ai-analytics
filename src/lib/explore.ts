@@ -5,8 +5,9 @@
 import { dateKey, dateRange } from "./aggregate";
 import { modelColor, sourceColor, sourceLabel } from "./models";
 import { costByKind, KINDS } from "./pricing";
+import type { Taken } from "./reported";
 import { isLate, longestStreak } from "./tokenYear/build";
-import type { MessageRecord, ProjectRecord, SessionRecord, TokenUsage } from "./types";
+import type { MessageRecord, ProjectRecord, ReportedModel, SessionRecord, TokenUsage } from "./types";
 import { addUsage, emptyUsage, totalTokens } from "./usage";
 
 export const SECTIONS = [
@@ -55,6 +56,8 @@ export function rangeBefore(id: RangeId, now = Date.now()): { from: number; to: 
 export interface Amount {
   cost: number;
   tokens: number;
+  /** The part of the tokens that is only reported, and so in no cost. */
+  reported?: number;
 }
 export type Days = Map<string, Amount>;
 
@@ -95,12 +98,13 @@ export function barsOf(first: string, last: string, most: number): { each: numbe
 }
 
 export function sumDays(days: Days | undefined, dates: string[]): Amount {
-  const sum = { cost: 0, tokens: 0 };
+  const sum: Amount = { cost: 0, tokens: 0 };
   for (const date of dates) {
     const d = days?.get(date);
     if (d) {
       sum.cost += d.cost;
       sum.tokens += d.tokens;
+      if (d.reported) sum.reported = (sum.reported ?? 0) + d.reported;
     }
   }
   return sum;
@@ -138,6 +142,8 @@ export interface Group extends Amount {
   sessions: number;
   /** Tokens in here that no price is known for; their cost is not in `cost`. */
   unpriced: number;
+  /** Tokens in here that only Claude Code reports. They have no price, reply or session. */
+  reported: number;
   usage: TokenUsage;
   days: Days;
   /** Everything that is none of these: no skill, no server, the main agent. It comes last, whatever its size. */
@@ -169,7 +175,7 @@ export function groupBy(messages: MessageRecord[], by: Grouping): Group[] {
   const groups = new Map<string, Group & { seen: Set<string> }>();
   const group = (key: string, label: string, color: string | null) => {
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { key, label, color, cost: 0, tokens: 0, replies: 0, sessions: 0, unpriced: 0, usage: emptyUsage(), days: new Map(), rest: key === NONE, seen: new Set() }));
+    if (!g) groups.set(key, (g = { key, label, color, cost: 0, tokens: 0, replies: 0, sessions: 0, unpriced: 0, reported: 0, usage: emptyUsage(), days: new Map(), rest: key === NONE, seen: new Set() }));
     return g;
   };
   const put = (g: ReturnType<typeof group>, m: MessageRecord, usage: TokenUsage, cost: number) => {
@@ -198,6 +204,29 @@ export function groupBy(messages: MessageRecord[], by: Grouping): Group[] {
     }
   }
   return [...groups.values()].map(({ seen, ...g }) => ({ ...g, sessions: seen.size }));
+}
+
+/** Add what Claude Code reports to rows of models or agents. Nothing else is known about those tokens. */
+export function withReported(groups: Group[], by: Grouping, extra: Pick<Taken, "days" | "models">): Group[] {
+  if (!extra.models.length || (by !== "model" && by !== "agent")) return groups;
+  const out = new Map(groups.map((g) => [g.key, { ...g, days: new Map(g.days) }]));
+  const row = (m: ReportedModel) => {
+    const [key, label, color] = by === "model" ? [m.model, m.label, modelColor(m.model)] : ["claude", sourceLabel("claude"), sourceColor("claude")];
+    return out.get(key) ?? out.set(key, { key, label, color, cost: 0, tokens: 0, replies: 0, sessions: 0, unpriced: 0, reported: 0, usage: emptyUsage(), days: new Map(), rest: false }).get(key)!;
+  };
+  for (const m of extra.models) {
+    const g = row(m);
+    g.tokens += m.tokens;
+    g.reported += m.tokens;
+  }
+  for (const d of extra.days) addReported(row(d).days, d.date, d.tokens);
+  return [...out.values()];
+}
+
+/** On a day of its own amount, so that no other list of days changes with it. */
+export function addReported(days: Days, date: string, tokens: number): void {
+  const d = days.get(date) ?? { cost: 0, tokens: 0 };
+  days.set(date, { cost: d.cost, tokens: d.tokens + tokens, reported: (d.reported ?? 0) + tokens });
 }
 
 // ── search and sort ──────────────────────────────────────────────────────────
@@ -261,7 +290,7 @@ export interface Habits {
   late: number;
   weekend: number;
   /** Tokens and list price by weekday (Sunday first) and local hour. */
-  grid: Record<keyof Amount, number[][]>;
+  grid: Record<"cost" | "tokens", number[][]>;
 }
 
 export function habitsOf(messages: MessageRecord[], now = Date.now()): Habits {

@@ -11,7 +11,7 @@ import { projectNames } from "../lib/phrases";
 import { projectDisplayName } from "../lib/projectPath";
 import { AUTO, LOOKS, THEME_KEY } from "../lib/themes";
 import { fmtDay } from "../lib/tokenYear/words";
-import { chartSpan, look } from "../lib/view";
+import { chartSpan, hasUse, look } from "../lib/view";
 import { codeOf, filtersOf, isFiltered, NO_FILTERS, type Address } from "./address";
 import { readComputer, useData } from "./data";
 import { go, ShownContext, To, useAddress, type Shown } from "./nav";
@@ -219,7 +219,7 @@ export function App() {
     const paths = [...new Set(snap?.messages.map((m) => m.projectPath))];
     return { byCode: new Map(paths.map((p) => [codeOf(p), p])), names: projectNames(paths.map((p) => ({ projectPath: p, projectName: projectDisplayName(p) }))) };
   }, [snap]);
-  const agents = useMemo(() => SOURCE_ORDER.filter((s) => snap?.messages.some((m) => m.source === s)), [snap]);
+  const agents = useMemo(() => SOURCE_ORDER.filter((s) => snap?.messages.some((m) => m.source === s) || (s === "claude" && snap?.reported?.days.length)), [snap]);
   const helpers = useMemo(() => !!snap?.messages.some((m) => m.isSidechain), [snap]);
   const view = useMemo(() => {
     if (!snap) return null;
@@ -331,7 +331,7 @@ export function App() {
             )}
           </p>
         )}
-        {section !== "year" && snap.messages.length > 0 && <Filters agents={agents} helpers={helpers} labels={{ model: model ? (view!.messages.find((m) => m.model === model) ?? snap.messages.find((m) => m.model === model))?.modelLabel : undefined, project: project ? folders.names.get(folders.byCode.get(project) ?? "") : undefined }} />}
+        {section !== "year" && hasUse(snap) && <Filters agents={agents} helpers={helpers} labels={{ model: model ? (view!.messages.find((m) => m.model === model) ?? snap.messages.find((m) => m.model === model))?.modelLabel ?? view!.reported().models.find((m) => m.model === model)?.label : undefined, project: project ? folders.names.get(folders.byCode.get(project) ?? "") : undefined }} />}
         <Guard at={section}>
           <Suspense fallback={<div className="drawing" role="status" aria-label="Drawing your cards" />}>{pages[section]}</Suspense>
         </Guard>

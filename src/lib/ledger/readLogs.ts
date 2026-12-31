@@ -16,7 +16,7 @@ const LIVELY_MS = 3 * 86_400_000;
 const WORTH_RESUMING = 1 << 20;
 
 /** The same folder, whatever the home folder is called. */
-const rootName = (dir: string) => {
+export const rootName = (dir: string) => {
   const rel = path.relative(homedir(), dir);
   return rel.startsWith("..") || path.isAbsolute(rel) ? dir : `~/${rel.split(path.sep).join("/")}`;
 };

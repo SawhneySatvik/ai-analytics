@@ -2,6 +2,8 @@
 // drop and an upload: only where Claude Code and Codex keep their logs, even if what was
 // handed over is a whole home folder. Paths are names from that folder down, itself first.
 
+import { STATS_NAME } from "../reported";
+
 /** The two data folders, and where the logs are inside each. */
 const LOGS_IN: Record<string, readonly string[]> = { ".claude": ["projects"], ".codex": ["sessions", "archived_sessions"] };
 const LOG_FOLDERS = new Set(Object.values(LOGS_IN).flat());
@@ -29,11 +31,16 @@ export function mayOpen(path: readonly string[], holds: boolean): boolean {
 
 const LOG = /\.(jsonl|jsonl\.zst|meta\.json)$/;
 export const isLog = (name: string) => LOG.test(name);
+/** Claude Code's own count of tokens, straight inside its folder. Its settings and its login are never opened. */
+export const isStats = (name: string) => name === STATS_NAME;
 
 /** A file worth opening, by its whole path. Files handed over on their own have no folder. */
 export function mayTake(path: readonly string[], holds: boolean): boolean {
-  if (!isLog(path.at(-1)!)) return false;
   const folders = path.slice(0, -1);
+  if (isStats(path.at(-1)!)) {
+    const from = folders.at(-1);
+    if (from !== ".claude" && (folders.length > 1 || (from && isDataFolder(from)))) return false;
+  } else if (!isLog(path.at(-1)!)) return false;
   if (holds && folders.length === 1 && !isDataFolder(folders[0])) return false;
   return folders.every((_, i) => mayOpen(folders.slice(0, i + 1), holds));
 }

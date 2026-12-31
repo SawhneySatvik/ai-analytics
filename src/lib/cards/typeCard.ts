@@ -5,8 +5,8 @@ import type { Axis, TokenYear } from "../tokenYear/types";
 import { axisWords, fmtHour, TYPE_WORDS } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { drawSwell, TOP_LEVEL, type Mark } from "./lettering";
-import { PALETTES, type Palette } from "./palette";
-import { block, factsLine, GRID, hourKeys, strip } from "./parts";
+import { paletteOf, type Palette } from "./palette";
+import { block, factsLine, fromLogs, GRID, hourKeys, strip } from "./parts";
 import type { SharedYear } from "./shared";
 import { drawText, fitSize, measure } from "./type";
 
@@ -49,10 +49,10 @@ export function hourAxis(left: number, width: number, y: number, size: number, f
     .join("");
 }
 
-const whoIs = (s: SharedYear) => (s.handle ? `@${s.handle} is ${TYPE_WORDS[s.type].name}` : `I am ${TYPE_WORDS[s.type].name}`);
+const whoIs = (s: SharedYear) => `${s.handle ? `@${s.handle} is` : "I am"} ${TYPE_WORDS[s.type!].name}`;
 
 export function typeAlt(y: TokenYear, s: SharedYear): string {
-  const words = TYPE_WORDS[s.type];
+  const words = TYPE_WORDS[s.type!];
   return `${whoIs(s)}. ${words.line} ${y.type!.axes.map((a) => axisWords(a)).map((w) => `${w.verdict}: ${w.measured}.`).join(" ")}`;
 }
 
@@ -74,8 +74,8 @@ export function typeCard(y: TokenYear, s: SharedYear, size: Size, command: strin
   const { w } = SIZES[size];
   const G = GRID[size];
   const L = LAYOUT[size];
-  const p = PALETTES[s.type];
-  const words = TYPE_WORDS[s.type];
+  const p = paletteOf(s.type);
+  const words = TYPE_WORDS[s.type!];
   const width = w - G.m * 2;
   const name = words.name.replace(/^The /, "").toUpperCase();
 
@@ -119,6 +119,7 @@ export function typeCard(y: TokenYear, s: SharedYear, size: Size, command: strin
       out += block(measured, G.m + railW + 48, yy - L.head * 0.6, width - railW - 48, L.head * 2.4, { max: L.head * 0.9, fill: p.ink, leading: 1.14 }).svg;
     }
   });
-  out += strip(size, p, { line: whoIs(s), facts: factsLine(s), command, keys: hourKeys(p) });
+  const left = fromLogs(y);
+  out += strip(size, p, { line: whoIs(s), ...(left ? { facts: `Prompts and hours ${left}`, more: factsLine(s) } : { facts: factsLine(s) }), command, keys: hourKeys(p) });
   return card(size, p, typeAlt(y, s), out);
 }

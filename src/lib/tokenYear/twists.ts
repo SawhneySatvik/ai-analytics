@@ -9,8 +9,12 @@ export interface TwistFacts {
   days: YearDay[];
   /** Days on which someone typed prompts whose logs are gone: active, not quiet. */
   lostDays: Set<string>;
+  /** Days with any activity, those without a known amount included. */
+  present: number;
   /** Too much is missing to say what share of the period anything was. */
   gaps: boolean;
+  /** Most tokens are only reported, so the logs cannot speak for the whole on prompts, hours or helpers. */
+  partial: boolean;
   hours: number[];
   weekdays: number[];
   tokens: number;
@@ -69,12 +73,14 @@ export function findTwists(f: TwistFacts): Twist[] {
   if (active.length >= 10 && !f.gaps) add("oneDay", 0.95 * rise(share, 0.08, 0.3), { share, date: best.date, tokens: best.tokens });
 
   if (active.length >= 20 && !f.gaps) {
+    const dated = active.reduce((n, d) => n + d.tokens, 0);
     let sum = 0;
     let n = 0;
-    while (sum < f.tokens / 2) sum += byTokens[n++].tokens;
-    add("halfInDays", 0.8 * rise(1 - n / active.length, 0.75, 0.95), { days: n, active: active.length });
+    while (sum < f.tokens / 2 && n < byTokens.length) sum += byTokens[n++].tokens;
+    if (sum >= f.tokens / 2) add("halfInDays", 0.8 * rise(1 - n / f.present, 0.75, 0.95), { days: n, active: f.present });
 
-    let seen = 0;
+    // Tokens without a date are taken to be the earliest, so that "after" can only be too modest.
+    let seen = f.tokens - dated;
     const middle = active.findIndex((d) => (seen += d.tokens) >= f.tokens / 2);
     const from = f.days.indexOf(active[0]);
     const covered = f.days.length - from;
@@ -96,7 +102,7 @@ export function findTwists(f: TwistFacts): Twist[] {
   }
   add("vanished", 0.85 * rise(gap.days, 13, 60), gap);
 
-  if (f.prompts >= 40) {
+  if (f.prompts >= 40 && !f.partial) {
     const typed = total(f.hours);
     const midnight = total(f.hours.slice(0, 5)) / typed;
     add("afterMidnight", 0.95 * rise(midnight, 0.08, 0.35), { share: midnight, oneIn: Math.round(1 / Math.max(midnight, 1e-9)) });
@@ -113,8 +119,8 @@ export function findTwists(f: TwistFacts): Twist[] {
   }
 
   if (f.longestRun) add("longestRun", 0.9 * rise(f.longestRun.replies, 80, 600), { ...f.longestRun });
-  add("helpers", 0.8 * rise(f.helperTokens / f.tokens, 0.35, 0.7), { share: f.helperTokens / f.tokens });
-  add("bothSides", 0.75 * rise(f.bothToolsDays / active.length, 0.2, 0.7) * rise(f.bothToolsDays, 4, 15), { days: f.bothToolsDays, active: active.length });
+  if (!f.partial) add("helpers", 0.8 * rise(f.helperTokens / f.tokens, 0.35, 0.7), { share: f.helperTokens / f.tokens });
+  add("bothSides", 0.75 * rise(f.bothToolsDays / active.length, 0.2, 0.7) * rise(f.bothToolsDays, 4, 15), { days: f.bothToolsDays, active: f.present });
   add("unbroken", 0.9 * rise(f.streak.days, 13, 60), { days: f.streak.days, from: f.streak.from ?? "", to: f.streak.to ?? "" });
   if (f.fullestDay) add("roundTheClock", 0.9 * rise(f.fullestDay.hours, 14, 24), { ...f.fullestDay });
 
@@ -124,7 +130,7 @@ export function findTwists(f: TwistFacts): Twist[] {
   add("switches", 0.6 * rise(f.modelSwitches, 3, 8), { times: f.modelSwitches });
 
   // True of nearly everyone, so it only wins when nothing else stands out.
-  if (f.output) add("rereading", 0.05, { ratio: f.cacheRead / f.output });
+  if (f.output) add("rereading", 0.05, { ratio: f.cacheRead / f.output, ...(f.partial ? { partial: 1 } : {}) });
 
   return out.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
 }

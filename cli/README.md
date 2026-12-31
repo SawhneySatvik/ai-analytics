@@ -34,7 +34,7 @@ npx agentmon@latest year --share        # lists what a link would hold, asks, th
 npx agentmon@latest year --vs '<link>'  # your year next to theirs, and a link to send back
 ```
 
-The link is the data: the days, the totals and a name if you gave one, up to about 450
+The link is the data: the days, the totals and a name if you gave one, up to about 520
 characters. There is no database and no account. Anyone who has the link can read it, and
 opening it passes it through the site's host, Vercel, which draws the page and the preview
 picture from the address. Prompts, code, project names, model names and cost are never in
@@ -99,7 +99,7 @@ agentmon year [options]     your Token Year; see agentmon year --help
 agentmon month [options]    the same for a month
 agentmon web [options]      the dashboard in your browser; --port, --no-open
 agentmon doctor             what the numbers cover, and what they leave out
-agentmon ledger             the record that outlives your logs: on, off, delete
+agentmon ledger             the record that outlives your logs: read, daily, on, off, delete
 agentmon mcp                figures for your coding agent, over MCP
 
   --from <when>     all, an age like 7d, 24h or 6w, or a date like 2026-11-18
@@ -112,7 +112,7 @@ agentmon mcp                figures for your coding agent, over MCP
   -v, --version     print version
 ```
 
-When stdout isn't a TTY (e.g. piped), `agentmon` prints a concise text summary instead of the interactive UI. `--json` emits the full numbers for scripting.
+When stdout isn't a TTY (e.g. piped), `agentmon` prints a concise text summary instead of the interactive UI. `--json` emits the full numbers for scripting; its `tokens` has `counted`, `reported`, `undated` (a part of `reported`) and `total`.
 
 ## Configuration
 
@@ -131,6 +131,10 @@ AGENTMON_THEME     dark, light or none, for the dashboard
 ## Your history, kept
 
 Claude Code deletes session logs after 30 days unless you change that, and your totals would shrink with them. So agentmon keeps its own record in `~/.agentmon/ledger.db` of what each log added up to. Run agentmon at least every 4 weeks and next year's Token Year will have the whole year in it. It also makes every run after the first much faster.
+
+Days that were gone before that are filled in from Claude Code's own count in `~/.claude/stats-cache.json`: agentmon counts what the logs hold, adds only what Claude Code reports beyond it for each day and model, and says how much that is. It cannot check that part, and Claude Code's release notes say old days may be too high. Reported tokens have no price, project, session or hour, so cost, projects and habits are from logs alone. agentmon never writes to that file. The ledger keeps what it said, in case Claude Code drops a day later.
+
+To lose nothing even if you forget, `agentmon ledger daily` prints a line that makes your computer read new logs every day. It sets nothing up itself.
 
 The ledger holds token counts, times, project folders, session titles, and the names of models, tools, skills, agents and branches. It never holds a prompt, a reply or code, and only your user account can read it. `agentmon ledger off` stops it and `agentmon ledger delete` removes it.
 

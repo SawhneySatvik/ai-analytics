@@ -3,8 +3,8 @@
 import type { TokenYear } from "../tokenYear/types";
 import { roastLines } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
-import { PALETTES } from "./palette";
-import { block, factsLine, GRID, strip } from "./parts";
+import { paletteOf } from "./palette";
+import { block, GRID, strip, underLine } from "./parts";
 import type { SharedYear } from "./shared";
 import { measure, wrap } from "./type";
 
@@ -30,7 +30,7 @@ export function roastAlt(r: Roast, s: SharedYear): string {
 export function roast(y: TokenYear, s: SharedYear, size: Size, command: string, written?: Roast): string {
   const G = GRID[size];
   const L = LAYOUT[size];
-  const p = PALETTES[s.type];
+  const p = paletteOf(s.type);
   const r = written ?? { lines: roastLines(y), by: null };
 
   // The first line is the joke; the rest follow at half its size.
@@ -57,6 +57,6 @@ export function roast(y: TokenYear, s: SharedYear, size: Size, command: string, 
     out += b.svg;
     at = b.bottom + sizes(head)[1] * (i ? 0.95 : 1.15);
   });
-  out += strip(size, p, { line: `${s.handle ? `@${s.handle}` : "Me"}, ${signature(r.by)}`, facts: factsLine(s), command });
+  out += strip(size, p, { line: `${s.handle ? `@${s.handle}` : "Me"}, ${signature(r.by)}`, ...underLine(s), command });
   return card(size, p, roastAlt(r, s), out);
 }

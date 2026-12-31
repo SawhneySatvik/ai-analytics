@@ -5,15 +5,13 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import type { Checkup } from "../lib/doctor";
 import { RANGES, SECTIONS, SESSION_SORTS } from "../lib/explore";
 import { matching, type Place, type Places } from "../lib/find";
-import { fmtCompact } from "../lib/format";
-import { DELETED_EARLIER, gapsIn, NOTHING_MISSED, type Check } from "../lib/gaps";
+import { allTokens, deletedEarlier, gapsIn, includedIn, NOTHING_MISSED, tokensLine, type Check } from "../lib/gaps";
 import { sourceLabel } from "../lib/models";
 import { byName, projectNames, sessionName, shortDay } from "../lib/phrases";
 import { periodsIn } from "../lib/tokenYear/build";
 import { called } from "../lib/tokenYear/period";
 import { fmtDate, plural } from "../lib/tokenYear/words";
 import type { Snapshot } from "../lib/types";
-import { totalTokens } from "../lib/usage";
 import { look } from "../lib/view";
 import { dateKey } from "../lib/aggregate";
 import { codeOf, NO_FILTERS, type Address } from "./address";
@@ -120,15 +118,16 @@ export function Finder({ snap, readAgain, onClose }: { snap: Snapshot; readAgain
 /** In a browser there is no command to ask, so this is worked out from what it was given. */
 function checkupHere(snap: Snapshot): Checkup {
   const days = snap.messages.reduce<[number, number]>(([a, b], m) => (m.ts ? [Math.min(a, m.ts), Math.max(b, m.ts)] : [a, b]), [Infinity, 0]);
-  const sources = [...new Set(snap.messages.map((m) => m.source))];
+  const sources = [...new Set([...snap.messages.map((m) => m.source), ...(snap.reported?.days.length ? (["claude"] as const) : [])])];
   const gaps = gapsIn(snap);
   return {
-    tokens: snap.messages.reduce((n, m) => n + totalTokens(m.usage), 0),
+    tokens: allTokens(snap),
+    includes: includedIn(snap),
     replies: snap.messages.length,
     span: days[1] ? `${fmtDate(dateKey(days[0]))} to ${fmtDate(dateKey(days[1]))}` : null,
     groups: [
       { title: "What was read", checks: sources.map((s): Check => ({ state: "ok", label: sourceLabel(s), text: `${plural(snap.messages.filter((m) => m.source === s).length, "reply", "replies")} counted.` })) },
-      { title: "What could be missing", checks: [...(gaps.length ? gaps : [NOTHING_MISSED]), DELETED_EARLIER, { state: "note", label: "OpenCode", text: "A browser cannot read its database.", detail: "npx agentmon@latest web counts it too." }] },
+      { title: "What could be missing", checks: [...(gaps.length ? gaps : [NOTHING_MISSED]), deletedEarlier(snap), { state: "note", label: "OpenCode", text: "A browser cannot read its database.", detail: "npx agentmon@latest web counts it too." }] },
     ],
   };
 }
@@ -147,10 +146,8 @@ export function Coverage() {
       {report ? (
         <>
           <p>
-            <b>
-              {fmtCompact(report.tokens)} tokens in {plural(report.replies, "reply", "replies")}
-            </b>
-            {report.span && `, ${report.span}`}
+            <b>{tokensLine(report)}</b>
+            {report.span && `, ${report.span}`}. {report.includes}
           </p>
           {report.groups.map((g) => (
             <section key={g.title}>

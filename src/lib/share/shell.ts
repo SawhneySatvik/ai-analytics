@@ -43,8 +43,8 @@ svg{display:block;width:100%;height:auto}
 h1{font-size:clamp(30px,4.4vw,54px);line-height:1.05;letter-spacing:-.018em;font-weight:700;margin:clamp(18px,3vh,32px) 0 0;text-wrap:balance;overflow-wrap:anywhere}
 p{margin:0;text-wrap:pretty}
 .facts{margin-top:8px}
-.keys{display:inline-block;white-space:nowrap;margin-left:.1em}
-.key+.key{margin-left:.8em}
+.keys{margin-left:.1em}
+.key{display:inline-block;white-space:nowrap;margin-right:.8em}
 .key i{display:inline-block;width:.5em;height:.95em;vertical-align:-.12em;margin-right:.4em}
 .do{margin-top:clamp(22px,3.4vh,36px);max-width:760px}
 .do>*+*{margin-top:12px}

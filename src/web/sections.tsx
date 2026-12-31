@@ -6,11 +6,11 @@ import { useMemo, useState, type ReactNode } from "react";
 import { GROUP_SORTS, GROUPINGS, PRIVATE_NAMES, PROJECT_SORTS, SESSION_SORTS, type Group } from "../lib/explore";
 import { fmtCompact, fmtNum, fmtUSD } from "../lib/format";
 import { sourceLabel } from "../lib/models";
-import { byName, capped, clock, groupNote, habitWords, NOUNS, price, priceWords, sessionLength, sessionName, sessionTimes, shortDay, spendWords, unpricedWords } from "../lib/phrases";
+import { byName, capped, chartNote, clock, goneWords, groupNote, groupSize, habitWords, holdsReported, LOGS_GONE, logsOnly, NOUNS, price, priceWords, rowsNote, sessionLength, sessionName, sessionTimes, shortDay, spendWords, unpricedWords } from "../lib/phrases";
 import { fmtDay, pct, plural } from "../lib/tokenYear/words";
 import type { ProjectRecord, SessionRecord, Source } from "../lib/types";
 import { totalTokens } from "../lib/usage";
-import type { Cut } from "../lib/view";
+import { chartSpan, hasUse, type Cut } from "../lib/view";
 import { codeOf, isFiltered, NO_FILTERS, type Address } from "./address";
 import { Bars, Calendar, HeatKey, Hours, Ranking, Replies, type RankRow } from "./charts";
 import { List, useRows } from "./List";
@@ -33,13 +33,14 @@ function stressed(fact: string): ReactNode {
   );
 }
 
-/** The figure the page is about, and the facts beside it. */
-export function Headline({ lead, note, facts }: { lead: string; note?: ReactNode; facts?: ReactNode[] }) {
+/** The figure the page is about, what it is made of, and the facts beside it. */
+export function Headline({ lead, note, madeOf, facts }: { lead: string; note?: ReactNode; madeOf?: string | null; facts?: ReactNode[] }) {
   return (
     <div className="headline">
       <h1>
         <b>{lead}</b> {note}
       </h1>
+      {madeOf && <p className="includes">{madeOf}</p>}
       {!!facts?.length && (
         <ul>
           {facts.filter(Boolean).map((f, i) => (
@@ -60,11 +61,19 @@ const Unpriced = ({ tokens }: { tokens: number }) => (
 
 /** Nothing to show, and the way out. */
 export function Nothing() {
-  const { snap, address } = useShown();
+  const { snap, address, view } = useShown();
   return (
     <div className="empty tall">
       <Mascot />
-      {snap.messages.length ? (
+      {view.reported().days.length > 0 && address.section !== "year" ? (
+        <>
+          <h1>{LOGS_GONE}</h1>
+          <p>{goneWords(view)}</p>
+          <To className="button main" to={{ section: "spend", by: "model" }}>
+            See them in Spend
+          </To>
+        </>
+      ) : hasUse(snap) ? (
         <>
           <h1>Nothing was used in this view</h1>
           <p>Look at a longer period, or count everything again.</p>
@@ -88,7 +97,7 @@ export function Nothing() {
 // ── what a set of replies was made of ────────────────────────────────────────
 
 
-function Parts({ title, rows, most }: { title: string; rows: { name: string; cost: number; tokens: number; unpriced: number }[]; most: number }) {
+function Parts({ title, rows, most }: { title: string; rows: { name: string; cost: number; tokens: number; unpriced: number; reported?: number }[]; most: number }) {
   const { address } = useShown();
   const list = capped(rows, most).map((r, i): RankRow => ({ id: `${i} ${r.name}`, name: r.name, value: r[address.measure], figures: [fmtCompact(r.tokens), price(r, r.tokens)], rest: r.rest }));
   return <Ranking title={title} heads={["Tokens", "List price"]} by={address.measure === "cost" ? 1 : 0} rows={list} />;
@@ -111,7 +120,7 @@ const Helpers = ({ cut, most }: { cut: Cut; most: number }) => (
   <Ranking title="Subagents" heads={["Tokens"]} rows={cut.subagents().slice(0, most).map((h) => ({ id: h.agentType, name: h.agentType, value: h.tokens, figures: [fmtCompact(h.tokens)] }))} />
 );
 
-function Priced({ of, tokens, whole }: { of: { cost: number; unpriced: number }; tokens: number; whole?: number }) {
+function Priced({ of, tokens, whole }: { of: { cost: number; unpriced: number; reported?: number }; tokens: number; whole?: number }) {
   const [strong, rest, share] = priceWords(of, tokens, whole);
   return (
     <p>
@@ -148,11 +157,7 @@ function GroupPage({ g }: { g: Group }) {
       <header>
         <h2>{g.label}</h2>
         <Priced of={g} tokens={g.tokens} whole={view.summary().cost} />
-        {g.key !== "search" && g.key !== "whole" && (
-          <p>
-            {fmtCompact(g.tokens)} tokens in {plural(g.replies, "reply", "replies")} and {plural(g.sessions, "session")}
-          </p>
-        )}
+        {g.key !== "search" && g.key !== "whole" && <p>{groupSize(g)}</p>}
         {g.unpriced > 0 && g.unpriced < g.tokens && <Unpriced tokens={g.unpriced} />}
       </header>
       {note && <p className="quiet">{note}</p>}
@@ -172,18 +177,21 @@ export function Spend() {
   const { address, view, period, span } = useShown();
   const groups = view.groups(address.by);
   const s = view.summary();
-  const said = useMemo(() => spendWords(view, period), [view, period]);
+  const said = useMemo(() => spendWords(view, period, address.measure), [view, period, address.measure]);
   // An address is for pasting, so a name that is somebody's own goes into it as a code.
   const list = { rows: groups, sorts: GROUP_SORTS, keyOf: (g: Group) => (g.rest || PRIVATE_NAMES.has(address.by) ? codeOf(g.key) : g.key), fields: (g: Group) => [g.label], rest: (g: Group) => g.rest };
   const { chosen } = useRows(address, list);
   if (!span) return <Nothing />;
-  const total = address.measure === "cost" ? s.cost : s.totalTokens;
+  const total = address.measure === "cost" ? s.cost : holdsReported(address.by) ? view.tokens() : s.totalTokens;
+  const note = rowsNote(view, address.by);
   const most = Math.max(...groups.map((g) => (g.rest ? 0 : g[address.measure])), 0);
   return (
     <>
-      <Headline lead={said.cost} note={said.note} facts={[...said.facts, said.uncached, <To key="covers" to={{ over: "coverage" }}>What this covers</To>]} />
+      <Headline lead={said.lead} note={said.note} madeOf={address.measure === "tokens" ? said.includes : null} facts={[...said.facts, said.uncached, <To key="covers" to={{ over: "coverage" }}>What this covers</To>]} />
+      {address.measure === "cost" && said.includes && <p className="includes">{said.includes}</p>}
       {said.unpriced > 0 && <Unpriced tokens={said.unpriced} />}
-      <Bars name={address.measure === "cost" ? "List price" : "Tokens"} days={view.days()} pick={chosen && groups.length > 1 ? { days: chosen.days, name: chosen.label, others: groups.length === 2 ? groups.find((g) => g !== chosen)!.label : "the rest" } : undefined} first={span[0]} last={span[1]} measure={address.measure} onPick={pickDays} />
+      <Bars note={chartNote(view, address.measure)} name={address.measure === "cost" ? "List price" : "Tokens"} days={view.days()} pick={chosen && groups.length > 1 ? { days: chosen.days, name: chosen.label, others: groups.length === 2 ? groups.find((g) => g !== chosen)!.label : "the rest" } : undefined} first={span[0]} last={span[1]} measure={address.measure} onPick={pickDays} />
+      {note && <p className="includes">{note}</p>}
       <List
         {...list}
         noun={NOUNS[address.by]}
@@ -193,7 +201,7 @@ export function Spend() {
           { head: address.by === "who" ? "Agent" : NOUNS[address.by][0].replace(/^./, (c) => c.toUpperCase()), cell: (g) => g.label, sort: "name" },
           { head: "", from: "mid", grow: true, cell: (g) => !g.rest && <i className="bar" style={{ width: `${most ? (g[address.measure] / most) * 100 : 0}%` }} /> },
           { head: "Share", right: true, from: "mid", quiet: true, cell: (g) => (total ? pct(g[address.measure] / total).replace("under ", "<") : "") },
-          { head: "Replies", right: true, from: "wide", quiet: true, cell: (g) => fmtNum(g.replies) },
+          { head: "Replies", right: true, from: "wide", quiet: true, cell: (g) => (g.replies || !g.reported ? fmtNum(g.replies) : "") },
           { head: "Tokens", right: true, cell: (g) => fmtCompact(g.tokens), sort: "tokens" },
           { head: "List price", right: true, cell: (g) => (g.key === "search" ? fmtUSD(g.cost) : price(g, g.tokens)), sort: "cost" },
         ]}
@@ -298,7 +306,7 @@ export function Sessions() {
   if (!rows.length) return <Nothing />;
   return (
     <>
-      <Headline lead={plural(rows.length, "session")} note={`in ${plural(view.projects().length, "project")}`} facts={[plural(s.messageCount, "reply", "replies"), `${fmtCompact(s.totalTokens)} tokens`, `${said.cost} at API list prices`]} />
+      <Headline lead={plural(rows.length, "session")} note={`in ${plural(view.projects().length, "project")}`} facts={[plural(s.messageCount, "reply", "replies"), logsOnly(view) ?? `${fmtCompact(s.totalTokens)} tokens`, `${said.cost} at API list prices`]} />
       <List
         rows={rows}
         sorts={SESSION_SORTS}
@@ -373,7 +381,7 @@ export function Projects() {
   const most = Math.max(...rows.map(size));
   return (
     <>
-      <Headline lead={plural(rows.length, "project")} facts={[plural(s.sessionCount, "session"), `${fmtCompact(s.totalTokens)} tokens`, `${said.cost} at API list prices`]} />
+      <Headline lead={plural(rows.length, "project")} facts={[plural(s.sessionCount, "session"), logsOnly(view) ?? `${fmtCompact(s.totalTokens)} tokens`, `${said.cost} at API list prices`]} />
       <List
         rows={rows}
         sorts={PROJECT_SORTS}
@@ -399,8 +407,12 @@ export function Projects() {
 // ── Habits ───────────────────────────────────────────────────────────────────
 
 export function Habits() {
-  const { address, view, span } = useShown();
+  const { address, view } = useShown();
   const h = view.habits();
+  // Days that are only reported have no hours or price, so they are marked and not measured.
+  const gone = new Map(view.reported().days.length ? [...view.days()].filter(([date, d]) => d.reported && !h.days.has(date)) : []);
+  const span = chartSpan(view, undefined, new Map([...h.days, ...gone]));
+  const left = logsOnly(view);
   if (!span || !h.busiest) return <Nothing />;
   const by = address.measure === "cost" ? "list price" : "tokens";
   const [first, ...rest] = habitWords(h, address.measure);
@@ -413,14 +425,15 @@ export function Habits() {
           {rest.map((parts, i) => (
             <li key={i}>{bold(parts)}</li>
           ))}
+          {left && <li>{left}.</li>}
         </ul>
       </div>
       <section className="block">
         <header className="block-top">
           <h2>Every day, by {by}</h2>
-          <HeatKey />
+          <HeatKey gone={gone.size > 0} />
         </header>
-        <Calendar days={h.days} first={span[0]} last={span[1]} measure={address.measure} onPick={(day) => go({ section: "sessions", days: [day, day] })} open={(day) => <To to={{ section: "sessions", days: [day, day], open: null }}>See the sessions of {fmtDay(day)}</To>} />
+        <Calendar days={h.days} gone={gone} first={span[0]} last={span[1]} measure={address.measure} onPick={(day) => go({ section: "sessions", days: [day, day] })} open={(day) => <To to={{ section: "sessions", days: [day, day], open: null }}>See the sessions of {fmtDay(day)}</To>} />
       </section>
       <div className="pair">
         <section className="block">

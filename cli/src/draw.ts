@@ -53,6 +53,12 @@ export function linkFor(year: TokenYear, handle: string | null, rival: SharedYea
 
 const folderFor = (year: TokenYear, dir: string | undefined) => (dir ? resolve(dir) : defaultFolder(year.period.id));
 
+/** Why nothing could be drawn. */
+export const noCards = (year: TokenYear) =>
+  year.totals.counted
+    ? "There is no receipt for this period, because none of its models has a public price."
+    : "That card is made from logs, and none are left for this period. The Poster needs only Claude Code's own count.";
+
 /** A story as it was written, with its placeholders, and as it reads today. */
 export interface Told extends Story {
   source: unknown;

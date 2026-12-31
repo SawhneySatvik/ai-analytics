@@ -25,7 +25,9 @@ replies or code. `npx agentmon ledger off` stops that.
 
 ## 2. Tell them what the logs miss
 
-If it lists anything under "Before you trust the total", pass that on in a sentence.
+If it lists anything under "Before you trust the total", pass that on in a sentence. If the total
+"includes" tokens reported by Claude Code, say so when you say the total: those are for days whose
+logs are gone, and nobody can check them.
 Do not change any setting unless they ask you to.
 
 ## 3. Write the story

@@ -11,6 +11,7 @@ import { AGENTMON_HOME } from "../paths";
 import { openDatabase, type Database } from "../sources/sqlite";
 import type { ParsedFile, Place } from "../sources/types";
 import type { Source } from "../types";
+import { isLife, type Row } from "../reported";
 import { decode, encode } from "./codec";
 
 /** Raise this when a parser starts to read something differently. Logs still on disk are then read again. */
@@ -90,6 +91,9 @@ async function connect(): Promise<{ db: Database; created: boolean }> {
         PRAGMA user_version = ${SCHEMA};
         COMMIT`);
     }
+    // Added in 0.4.0. Versions before it pass over a table they do not know, so the number
+    // above stays as it is and both can use one ledger.
+    db.exec("CREATE TABLE IF NOT EXISTS reported (source TEXT, root TEXT, day TEXT, at INTEGER, format TEXT, body TEXT, PRIMARY KEY (source, root, day, at))");
     return { db, created };
   } catch (e) {
     db.close();
@@ -158,6 +162,31 @@ export class Ledger {
   place(source: Source, root: string, key: string): Place | null {
     const [r] = this.db.prepare("SELECT at, mark, state FROM places WHERE source = ? AND root = ? AND key = ? AND reader = ?").all(source, root, key, READER);
     return r ? { at: r.at as number, mark: r.mark as string, state: r.state as Uint8Array } : null;
+  }
+
+  /** A tool's own figures, every reading that differed from the one before it. */
+  reported(source: Source, root: string): Row[] {
+    return this.db.prepare("SELECT day, at, format, body FROM reported WHERE source = ? AND root = ? ORDER BY at").all(source, root) as unknown as Row[];
+  }
+
+  /** Keep what is new. A day that changed keeps its earlier figure too; of lifetime totals the latest is enough. */
+  report(source: Source, root: string, rows: Row[]): void {
+    const last = new Map(this.reported(source, root).map((r) => [r.day, r.body]));
+    const fresh = rows.filter((r) => last.get(r.day) !== r.body);
+    if (!fresh.length) return;
+    const drop = this.db.prepare("DELETE FROM reported WHERE source = ? AND root = ? AND day = ?");
+    const add = this.db.prepare("INSERT OR REPLACE INTO reported (source, root, day, at, format, body) VALUES (?, ?, ?, ?, ?, ?)");
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const r of fresh) {
+        if (isLife(r)) drop.run(source, root, r.day);
+        add.run(source, root, r.day, r.at, r.format, r.body);
+      }
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
   }
 
   save(source: Source, root: string, entries: Entry[], places: Map<string, Place | null>): void {

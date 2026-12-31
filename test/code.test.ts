@@ -71,6 +71,13 @@ describe("a year in a link", () => {
     expect(leaks(Buffer.from(code, "base64url").toString("latin1"))).toEqual([]);
     // Everything but the version, check and days: the fields listed at the top of code.ts.
     expect(code.length).toBe(1 + 2 + 24 + "ana".length + toShared(y)!.days.length);
+
+    const more = toShared(buildTokenYear(hostileSnapshot(true), y.period), "ana")!;
+    const longer = encodeYear(more)!;
+    expect(leaks(longer)).toEqual([]);
+    expect(leaks(Buffer.from(longer, "base64url").toString("latin1"))).toEqual([]);
+    // And two figures, how far in the first day is, and one character for every six days.
+    expect(longer.length).toBe(1 + 2 + 24 + "ana".length + 7 + Math.ceil(more.days.length / 6) + more.days.length);
   });
 });
 

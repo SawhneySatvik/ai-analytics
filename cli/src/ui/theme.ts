@@ -25,11 +25,13 @@ export interface Theme {
   /** Bars: the chosen part, and the rest. */
   pick: Style;
   rest: Style;
+  /** Bars of what was reported and not counted. */
+  gone: Style;
   /** From a day with nothing to the fullest one. */
   heat: { style: Style; glyph: string }[];
 }
 
-const colored = (mode: Mode, c: { muted: string; faint: string; accent: string; warn: string; bad: string; good: string; chosen: [string, string]; rest: string; heat: string[] }): Theme => ({
+const colored = (mode: Mode, c: { muted: string; faint: string; accent: string; warn: string; bad: string; good: string; chosen: [string, string]; rest: string; gone: string; heat: string[] }): Theme => ({
   mode,
   strong: { bold: true },
   muted: { color: c.muted },
@@ -42,16 +44,17 @@ const colored = (mode: Mode, c: { muted: string; faint: string; accent: string; 
   key: { color: c.accent },
   pick: { color: c.accent },
   rest: { color: c.rest },
+  gone: { color: c.gone },
   heat: c.heat.map((color) => ({ style: { color }, glyph: "■" })),
 });
 
 const dark = colored("dark", {
   muted: "#9aa1ae", faint: "#4a5160", accent: "#7fb0ff", warn: "#f0b03f", bad: "#ff7b72", good: "#46c98f",
-  chosen: ["#26406b", "#ffffff"], rest: "#59657a", heat: ["#2f3541", "#2f4f85", "#4272bd", "#619bf0", "#b3d0ff"],
+  chosen: ["#26406b", "#ffffff"], rest: "#59657a", gone: "#b48cd6", heat: ["#2f3541", "#2f4f85", "#4272bd", "#619bf0", "#b3d0ff"],
 });
 const light = colored("light", {
   muted: "#5b6270", faint: "#c2c8d2", accent: "#1a56c4", warn: "#8a5200", bad: "#b3261e", good: "#0f7048",
-  chosen: ["#d3e2ff", "#0d1f3f"], rest: "#a6b1c4", heat: ["#dde1e8", "#a9c6f7", "#6f9fee", "#2f6bd8", "#0f3a8c"],
+  chosen: ["#d3e2ff", "#0d1f3f"], rest: "#a6b1c4", gone: "#8a4fb3", heat: ["#dde1e8", "#a9c6f7", "#6f9fee", "#2f6bd8", "#0f3a8c"],
 });
 const none: Theme = {
   mode: "none",
@@ -66,6 +69,7 @@ const none: Theme = {
   key: { bold: true },
   pick: {},
   rest: {},
+  gone: {},
   heat: ["·", "░", "▒", "▓", "█"].map((glyph) => ({ style: {}, glyph })),
 };
 const ALL: Record<Mode, Theme> = { dark, light, none };

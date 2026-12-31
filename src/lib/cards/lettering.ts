@@ -125,6 +125,8 @@ export interface Mark {
   /** 0 for quiet, up to 31 for the busiest. */
   level: number;
   late: boolean;
+  /** Most of it is only reported, so its hours are not known. */
+  gone?: boolean;
 }
 export const TOP_LEVEL = 31;
 
@@ -151,6 +153,7 @@ export interface Drawing {
   letters: string;
   days: string;
   nights: string;
+  gones: string;
   /** Centre and outer end of each bar. */
   tips: { x: number; y: number }[];
   dayWidth: number;
@@ -240,6 +243,7 @@ export function drawSwell(text: string, days: Mark[], s: Shape): Drawing {
   const rest = Math.min(5, 2 + dayWidth * 0.12);
   let daysPath = "";
   let nights = "";
+  let gones = "";
   const tips = days.map((d, i) => {
     const x = s.x + i * dayWidth;
     const head = heads.find((q) => x < q.to + rest && x + dayWidth - gap > q.from - rest);
@@ -251,10 +255,11 @@ export function drawSwell(text: string, days: Mark[], s: Shape): Drawing {
       // Bars sit flush on the slope below them.
       const x2 = x + dayWidth - gap;
       const bar = `M${n2(x)} ${y(foot + len)}H${n2(x2)}V${y(heightAt(x2) + clear)}L${n2(x)} ${y(heightAt(x) + clear)}z`;
-      if (d.late) nights += bar;
+      if (d.gone) gones += bar;
+      else if (d.late) nights += bar;
       else daysPath += bar;
     }
     return { x: x + (dayWidth - gap) / 2, y: s.base - (foot + len) * up };
   });
-  return { letters, days: daysPath, nights, tips, dayWidth };
+  return { letters, days: daysPath, nights, gones, tips, dayWidth };
 }

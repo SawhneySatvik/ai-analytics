@@ -11,12 +11,14 @@ import type { Source } from "../types";
 import type { Period } from "./period";
 
 /** Raised when a field is removed or changes meaning. */
-export const TOKEN_YEAR_VERSION = 1;
+export const TOKEN_YEAR_VERSION = 2;
 
 export interface YearDay {
   date: string;
   tokens: number;
-  /** The part of `tokens` used between 8pm and 5am, local time. */
+  /** The part of `tokens` that only Claude Code reports, because the logs are gone. */
+  reported: number;
+  /** The part of the other tokens that was used between 8pm and 5am, local time. */
   late: number;
   replies: number;
   prompts: number;
@@ -28,8 +30,9 @@ export interface YearModel {
   key: string;
   label: string;
   tokens: number;
+  reported: number;
   replies: number;
-  /** USD at API list prices; null when the model has no public price. */
+  /** USD at API list prices, for the tokens in logs; null when the model has no public price. */
   listPrice: number | null;
   /** Share of all tokens, 0 to 1. */
   share: number;
@@ -39,10 +42,11 @@ export interface YearTool {
   source: Source;
   label: string;
   tokens: number;
+  reported: number;
   replies: number;
   listPrice: number;
   share: number;
-  /** First and last day this tool's logs show, inside the period. */
+  /** First and last day this tool is known to have been used, inside the period. */
   first: string;
   last: string;
 }
@@ -51,12 +55,18 @@ export interface Coverage {
   /** First and last day with any activity, inside the period. */
   first: string | null;
   last: string | null;
-  /** False when the logs start well after the period does. */
+  /** False when what is known starts well after the period does. */
   complete: boolean;
-  /** Prompts from inside the period whose session logs no longer exist. */
+  /** Prompts from inside the period whose session logs no longer exist, and whose tokens nobody reports. */
   lostPrompts: number;
-  /** So many logs are missing after `first` that shares of the whole mean little. */
+  /** So much is missing after `first` that shares of the whole mean little. */
   gaps: boolean;
+  /** Days that were active, but nobody knows how much was used on them. */
+  blankDays: number;
+  /** Where the reported tokens come from: the day Claude Code's figures were read, and why its file is not used now. */
+  reported: { asOf: string; problem: string | null } | null;
+  /** Reported tokens without a date that are not proven to be from this period, and so are not in it. */
+  undatedElsewhere: number;
   unreadFiles: number;
   unpriced: { label: string; tokens: number }[];
 }
@@ -116,7 +126,15 @@ export interface TokenYear {
   period: Period;
   coverage: Coverage;
   totals: {
+    /** Counted and reported together: `counted` + `reported`. */
     tokens: number;
+    /** In logs that agentmon has read. */
+    counted: number;
+    /** What Claude Code reports beyond that. No price, project, session or hour is known for it. */
+    reported: number;
+    /** The part of `reported` that has no date, and so is in none of `days`. */
+    undated: number;
+    /** From here on, everything comes from the logs alone, but for `activeDays`. */
     input: number;
     output: number;
     cacheRead: number;

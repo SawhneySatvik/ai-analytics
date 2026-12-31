@@ -3,9 +3,9 @@
 
 import { barsOf, heatLevel, runName, sumDays, type Days } from "@core/explore";
 import { dateRange } from "@core/aggregate";
-import { amountText, type Measure } from "@core/phrases";
+import { amountText, mostlyReported, reportedPart, type Measure } from "@core/phrases";
 import { fmtDay, fmtHour, MONTH_SHORT } from "@core/tokenYear/words";
-import { clip, fit, line, lineWidth, pad, span, widthOf, type Line, type Style } from "./line.js";
+import { clip, fit, line, lineWidth, pad, span, widthOf, wrap, type Line, type Style } from "./line.js";
 import type { Theme } from "./theme.js";
 
 
@@ -21,6 +21,8 @@ export interface DayBars {
   /** Rows of bars. The dates below and the words above or beside them come on top. */
   height: number;
   measure: Measure;
+  /** What the bars leave out. */
+  note?: string | null;
 }
 
 /** Where the bars stand in time: the first day, the last, and each month that has room. */
@@ -53,7 +55,7 @@ export function dayBars(theme: Theme, o: DayBars): Line[] {
   const pick = theme.mode === "none" ? undefined : o.pick;
   const cells = bars.map((b, i) => {
     const whole = units(all[i][o.measure]);
-    return { whole, pick: pick ? Math.min(whole, units(sumDays(pick.days, b.dates)[o.measure])) : whole };
+    return { whole, pick: pick ? Math.min(whole, units(sumDays(pick.days, b.dates)[o.measure])) : whole, gone: o.measure === "tokens" && mostlyReported(all[i]) };
   });
   const rows: Line[] = [];
   for (let r = o.height - 1; r >= 0; r--) {
@@ -62,9 +64,10 @@ export function dayBars(theme: Theme, o: DayBars): Line[] {
       const [w, p] = [Math.min(8, Math.max(0, c.whole - r * 8)), Math.min(8, Math.max(0, c.pick - r * 8))];
       let text = UP[w];
       let style: Style | undefined = theme.rest;
+      const picked = c.gone ? theme.gone : theme.pick;
       if (p) {
         text = UP[p];
-        style = p < w && (w === 8 || w - p >= 4) && theme.rest.color ? { ...theme.pick, backgroundColor: theme.rest.color } : theme.pick;
+        style = p < w && (w === 8 || w - p >= 4) && theme.rest.color ? { ...picked, backgroundColor: theme.rest.color } : picked;
       }
       row.push({ text: text.repeat(wide), style: w ? style : undefined });
       if (slot > wide) row.push({ text: " " });
@@ -75,20 +78,25 @@ export function dayBars(theme: Theme, o: DayBars): Line[] {
 
   const peak = all.reduce((best, a, i) => (a[o.measure] > all[best][o.measure] ? i : best), 0);
   const when = each === 1 ? fmtDay(bars[peak].from) : `the ${each === 7 ? "week" : runName(each)} to ${fmtDay(bars[peak].to)}`;
-  const amount = amountText(o.measure, all[peak]);
+  const told = o.measure === "tokens" && reportedPart(all[peak]);
+  const amount = `${amountText(o.measure, all[peak])}${told && theme.mode === "none" ? `, ${told}` : ""}`;
   const parts = pick && cells.some((c) => c.pick < c.whole) ? [line(span("■ ", theme.pick), clip(pick.name, 22)), line(span("■ ", theme.rest), "the rest")] : [];
+  // The colour is of the picked part, or of the whole bar where nothing is picked.
+  if (theme.mode !== "none" && cells.some((c) => c.gone && c.pick)) parts.push(line(span("■ ", theme.gone), "by Claude Code's count"));
   const free = o.width - bars.length * slot - 3;
   // Beside the bars when they leave that much room, and above them otherwise.
   const words = [...(each === 1 ? [] : [`Each bar is ${runName(each)}`]), `Most: ${amount}`, when];
   if (free >= Math.max(...words.map(widthOf), 26) && rows.length >= words.length + parts.length) {
     const side = [...words.map((w) => line(span(w, theme.muted))), ...parts];
-    return rows.map((r, i) => (side[i] ? [...fit(r, bars.length * slot), { text: "   " }, ...side[i]] : r));
+    const note = o.note ? wrap(line(span(o.note, theme.muted)), o.width) : [];
+    return [...rows, ...note].map((r, i) => (side[i] && i < rows.length ? [...fit(r, bars.length * slot), { text: "   " }, ...side[i]] : r));
   }
   const legend = parts.flatMap((p) => [{ text: "   " }, ...p]);
   const says = [`${each === 1 ? "" : `Each bar is ${runName(each)}. `}Most: ${amount}, ${when}`, `${each === 1 ? "" : `A bar is ${runName(each)}. `}Most: ${amount}`, each === 1 ? "" : `A bar is ${runName(each)}`];
   const said = says.find((x) => widthOf(x) + lineWidth(legend) <= o.width) ?? "";
   const above = said ? line(span(said, theme.muted), ...legend) : legend.slice(1);
-  return above.length ? [fit(above, o.width), ...rows] : rows;
+  const note = o.note ? wrap(line(span(o.note, theme.muted)), o.width) : [];
+  return above.length ? [fit(above, o.width), ...rows, ...note] : [...rows, ...note];
 }
 
 /** A bar along a row, thin enough to stay apart from the one below. Anything above zero shows. */
@@ -108,8 +116,8 @@ export function spark(values: number[], width: number): string {
   }).join("");
 }
 
-/** Every day as a square, a column to a week, Sunday first. */
-export function calendar(theme: Theme, days: Days, first: string, last: string, width: number, measure: Measure): Line[] {
+/** Every day as a square, a column to a week, Sunday first. `gone`: the days with use but no logs. */
+export function calendar(theme: Theme, days: Days, gone: Days, first: string, last: string, width: number, measure: Measure): Line[] {
   const weekday = (date: string) => new Date(`${date}T12:00:00`).getDay();
   const weeks = Math.max(1, Math.floor((width - 4) / 2));
   const dates = dateRange(first, last);
@@ -135,7 +143,7 @@ export function calendar(theme: Theme, days: Days, first: string, last: string, 
     const row: Line = [span(wd % 2 ? `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][wd]} ` : "    ", theme.muted)];
     for (let w = 0; w < cols; w++) {
       const date = shown[w * 7 + wd - lead];
-      const h = date ? theme.heat[heatLevel(days.get(date)?.[measure] ?? 0, top)] : null;
+      const h = date ? (gone.has(date) ? { glyph: "□", style: theme.muted } : theme.heat[heatLevel(days.get(date)?.[measure] ?? 0, top)]) : null;
       row.push(h ? span(`${h.glyph} `, h.style) : { text: "  " });
     }
     rows.push(row);
@@ -161,8 +169,8 @@ export function hours(theme: Theme, grid: number[][], width: number): Line[] {
   ];
 }
 
-export function legend(theme: Theme): Line {
-  return line("    ", span("Less ", theme.muted), ...theme.heat.map((h) => span(`${h.glyph} `, h.style)), span("More", theme.muted));
+export function legend(theme: Theme, gone = false): Line {
+  return line("    ", span("Less ", theme.muted), ...theme.heat.map((h) => span(`${h.glyph} `, h.style)), span(`More${gone ? "   □ Logs gone" : ""}`, theme.muted));
 }
 
 export interface Ranked {

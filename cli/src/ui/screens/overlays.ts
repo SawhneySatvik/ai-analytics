@@ -3,13 +3,14 @@
 import type { Checkup } from "@core/doctor";
 import { RANGES, SECTIONS, SESSION_SORTS } from "@core/explore";
 import type { Place, Places } from "@core/find";
-import { fmtCompact, fmtNum } from "@core/format";
+import { tokensLine } from "@core/gaps";
 import { SOURCE_ORDER, sourceLabel } from "@core/models";
 import { byName, projectNames, sessionName, shortDay } from "@core/phrases";
 import { periodsIn } from "@core/tokenYear/build";
 import { called } from "@core/tokenYear/period";
 import { plural } from "@core/tokenYear/words";
 import { LINK_PRIVACY, linkContents, NOT_IN_LINK } from "@core/share/contents";
+import type { Snapshot } from "@core/types";
 import type { View } from "../../data.js";
 import { CREDIT_LINE, STAR_LINE } from "../../meta.js";
 import { BLANK, clean, ends, fit, line, pad, span, widthOf, wrap, type Line } from "../line.js";
@@ -56,7 +57,8 @@ export function health(p: Page, checkup: Checkup | null): Screen {
   const mark = { ok: span("✓ ", p.theme.good), note: span("i ", p.theme.accent), problem: span("! ", p.theme.warn) };
   const label = Math.max(...checkup.groups.flatMap((g) => g.checks.map((c) => c.label.length))) + 2;
   const body = [
-    ...wrap(line(span(`${fmtCompact(checkup.tokens)} tokens in ${fmtNum(checkup.replies)} replies`, p.theme.strong), checkup.span && span(`, ${checkup.span}`, p.theme.muted)), p.width - 2),
+    ...wrap(line(span(tokensLine(checkup), p.theme.strong), checkup.span && span(`, ${checkup.span}`, p.theme.muted)), p.width - 2),
+    ...(checkup.includes ? wrap(line(span(checkup.includes, p.theme.muted)), p.width - 2) : []),
     ...checkup.groups.flatMap((g): Line[] => [
       BLANK,
       line(span(g.title, p.theme.muted)),
@@ -82,7 +84,7 @@ export function link(p: Page, url: string | null): Screen {
 // ── jump to anything ─────────────────────────────────────────────────────────
 
 /** Every place and setting there is. Before anything is typed only the first ones show. */
-export function places(all: View): Places<Message> {
+export function places(all: View, snap: Snapshot): Places<Message> {
   const always: Place<Message>[] = [
     ...SECTIONS.map((s): Place<Message> => ({ kind: "Section", name: s.name, note: s.about, go: { do: "section", id: s.id } })),
     { kind: "Page", name: "What the numbers cover", note: "health, prices, the ledger", go: { do: "overlay", id: "health" } },
@@ -94,7 +96,7 @@ export function places(all: View): Places<Message> {
   ];
   const names = projectNames(all.projects());
   const rest: Place<Message>[] = [
-    ...periodsIn(all).map((id): Place<Message> => ({ kind: "Cards", name: called(id).heading, go: { do: "recap", id } })),
+    ...periodsIn(snap).map((id): Place<Message> => ({ kind: "Cards", name: called(id).heading, go: { do: "recap", id } })),
     ...RANGES.map((r): Place<Message> => ({ kind: "Period", name: r.label, go: { do: "range", id: r.id } })),
     ...SOURCE_ORDER.map((s): Place<Message> => ({ kind: "Agent", name: sourceLabel(s), go: { do: "source", id: s } })),
     { kind: "Agent", name: "All agents", go: { do: "source", id: null } },

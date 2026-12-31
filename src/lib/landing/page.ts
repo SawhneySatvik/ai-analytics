@@ -161,7 +161,7 @@ ${action("Copy the line that makes yours", PASTE_PROMPT)}
 <div><dt>It reads</dt><dd>The logs that Claude Code, Codex and OpenCode keep on your computer: when you worked, which model answered, how many tokens it took. Your messages are in those files too, but they stay there. No card or link has any of them.</dd></div>
 <div><dt>It uploads nothing</dt><dd>The cards are drawn on your computer. agentmon also keeps a small record there, in <code>~/.agentmon</code>, so your totals outlive the logs; it holds none of your messages. If your agent runs it, the totals it prints become part of that conversation, so they go to the company behind your agent, like anything else it reads.</dd></div>
 <div><dt>A link is up to you</dt><dd>Ask for one and you get an address that holds your days, your totals and a name if you gave one. Whoever opens it sees your year and can put theirs next to it. No account, no database.</dd></div>
-<div><dt>The figures are counted</dt><dd>Your agent writes the jokes. Every number is filled in by the tool, from your logs, with the dates it counted from. Totals include tokens read again from cache, usually most of them. Claude Code deletes logs after 30 days by default, so a card says when yours begin.</dd></div>
+<div><dt>The figures are counted</dt><dd>Your agent writes the jokes. Every number is filled in by the tool, with the dates it counted from. Totals include tokens read again from cache, usually most of them. Claude Code deletes logs after 30 days by default. For days that are gone, agentmon adds what Claude Code itself reports, and the card says how much that is.</dd></div>
 </dl>
 </section>
 <section>

@@ -2,6 +2,7 @@
 // makes parsing easy to run in a worker, and easy to cache per file); merge.ts
 // then combines files, counting every response once.
 
+import type { StatsRecord } from "../reported";
 import type { HistoryEntry, KeptLogs, MessageRecord, PromptRecord, SessionMeta, Source } from "../types";
 
 /** A message before its cost is known. `recordedCost` is what the tool itself logged. */
@@ -85,6 +86,8 @@ export interface LoaderResult {
   unread: UnreadFile[];
   /** logs counted from the ledger; none without one */
   kept?: KeptLogs | null;
+  /** what the tool says it used, where it keeps a count of its own */
+  stats?: StatsRecord | null;
   diagnostics: LoaderDiagnostics;
 }
 

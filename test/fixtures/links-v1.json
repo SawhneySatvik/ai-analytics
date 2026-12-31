@@ -1,0 +1,160 @@
+[
+ {
+  "code": "1tGABIAn8ABynBynBNATACAatEDZPJ_",
+  "year": {
+   "handle": "ZPJ",
+   "period": "2026",
+   "start": "2026-12-31",
+   "days": "-31",
+   "first": "2026-12-31",
+   "last": "2026-12-31",
+   "activeDays": 1,
+   "streak": 1,
+   "complete": false,
+   "gaps": false,
+   "tokens": 4580000000,
+   "busiestTokens": 4580000000,
+   "type": "editor",
+   "lateShare": 0.77,
+   "cacheHitRate": 0.19,
+   "models": 2,
+   "longestRun": 1709,
+   "tools": [
+    "codex",
+    "claude"
+   ]
+  }
+ },
+ {
+  "code": "1MpABIAmGHAkQAAgAHBUALAUIEAkbfAnyMAiAAOnCAA5DGAc9ewacrqbHWAAxAGtPAAB00AeA9QNAuOqSAAAGAq8ZNRAq8AkAVMAVAmbBAhAEwQAzAZ0kABn9QCr47t-AAAuH40KFNAARDvA1A",
+  "year": {
+   "handle": null,
+   "period": "2026",
+   "start": "2026-09-04",
+   "days": "-4 27 31 0 -7 -18 12 0 -2 0 0 14 -7 2 0 0 -25 3 6 0 28 -29 30 -16 26 28 -11 -10 27 7 22 0 0 -17 0 6 -13 15 0 0 1 -20 -20 0 30 0 -29 16 13 0 -14 14 -10 18 0 0 0 6 0 -10 -28 25 13 17 0 -10 -28 0 -4 0 21 12 0 21 0 -6 27 1 0 -1 0 4 -16 16 0 -19 0 25 -20 -4 0 1 -7 -29 16 2 -11 -24 -27 -13 -30 0 0 0 -14 7 -24 -20 10 5 13 0 0 17 3 -15 0 -21 0",
+   "first": "2026-09-04",
+   "last": "2026-12-30",
+   "activeDays": 83,
+   "streak": 11,
+   "complete": false,
+   "gaps": false,
+   "tokens": 145,
+   "busiestTokens": 2,
+   "type": "storm",
+   "lateShare": 0.07,
+   "cacheHitRate": 0.84,
+   "models": 11,
+   "longestRun": 1288,
+   "tools": [
+    "codex",
+    "claude"
+   ]
+  }
+ },
+ {
+  "code": "1PvABIAnuFAwHApmBfAGADAhmNIjw1pXrsdyvfmPKAQBd22AaY",
+  "year": {
+   "handle": "jw1pXrsd",
+   "period": "2026",
+   "start": "2026-12-17",
+   "days": "-18 -15 31 -6 15 10 0 16 1 29 -22 -22 0 26 24",
+   "first": "2026-12-17",
+   "last": "2026-12-31",
+   "activeDays": 13,
+   "streak": 6,
+   "complete": false,
+   "gaps": false,
+   "tokens": 1920000000,
+   "busiestTokens": 166000000,
+   "type": "lighthouse",
+   "lateShare": 0.95,
+   "cacheHitRate": 0.06,
+   "models": 3,
+   "longestRun": 2150,
+   "tools": [
+    "opencode",
+    "claude",
+    "codex"
+   ]
+  }
+ },
+ {
+  "code": "1LqABIAjiFArwABQAYBYATAr8AGLCvOY9mDfAXAKA2AnA-AqpAWZAyzroJA3jwCJaWAAllZjKEzt8CA5kIAA0ChLSpAAAuyYAApBpZ1mvuwAQIA1ADksVndAvAeAAHy8PKpAAPQAAQt-AbuKC9ASAMssMnJEFW6AAAANAFtAMqbTAyh87AJCYwYFAAev9A77YppHA5AAA8rvAAAAn9aRHAAAAC2tW2J9420NYAF-APAYUOe90syAA2AQjGvA5AFAn42wFFnACXvTAAFB-ABbAAM1QAAqV4mel1wyAABABGojAdAAVAXDDo2usAcc",
+  "year": {
+   "handle": "LCvOY9",
+   "period": "2026",
+   "start": "2026-03-24",
+   "days": "-6 3 31 0 23 0 10 0 -22 0 -7 0 -30 0 -10 -9 0 22 25 0 -18 -19 -11 -8 9 0 -23 -3 -16 2 9 26 22 0 0 -5 -5 25 -3 10 4 -19 -13 -28 2 0 -25 -4 8 0 0 -20 2 -1 11 18 -9 0 0 0 -14 -18 24 0 0 -9 1 -9 25 -21 -6 -15 -14 -16 0 16 8 0 -21 0 3 -4 -12 21 -7 29 0 -15 0 30 0 0 7 -18 -28 15 10 -9 0 0 15 16 0 0 16 -13 -30 0 27 -14 10 2 -29 0 18 0 12 -12 -12 12 -7 9 4 5 22 -26 0 0 0 0 13 0 5 -13 0 12 -10 27 19 0 -18 -1 -28 -27 0 9 2 24 -16 24 5 0 0 30 -15 -29 0 -27 -27 24 -9 -9 7 0 -25 0 0 0 -28 -11 -15 0 0 0 0 -7 -29 26 17 7 0 0 0 0 2 -22 -13 22 -22 9 -29 -24 -22 -20 13 24 0 5 -30 0 15 0 24 20 14 30 -29 -20 -12 -18 0 0 -22 0 16 -3 6 -15 0 -25 0 5 0 -7 -24 -22 -16 5 5 -7 0 2 23 -15 19 0 0 5 1 -30 0 1 27 0 0 12 -21 16 0 0 -10 21 -24 -6 30 -5 -21 -16 -18 0 0 1 0 1 6 -8 -3 0 29 0 0 21 0 23 3 3 -8 -22 -14 -12 0 28 28",
+   "first": "2026-03-24",
+   "last": "2026-12-31",
+   "activeDays": 202,
+   "streak": 12,
+   "complete": false,
+   "gaps": false,
+   "tokens": 175,
+   "busiestTokens": 5,
+   "type": "lighthouse",
+   "lateShare": 0.24,
+   "cacheHitRate": 0.88,
+   "models": 19,
+   "longestRun": 2812,
+   "tools": [
+    "claude"
+   ]
+  }
+ },
+ {
+  "code": "1aNABIAiQdAhICVlA3BDAlAgTNI17RBZIlffOHCAn1AAOiwEWVqAei-DmAA6ATuKAsbVDLxxQriKALAAA3OAAoHAAjzoRAa0AQA9lAohRhAA7cALUk9Ab1zYHAaXAx28AAAAAAVVBoABGQyb2FiA6tyAtC4Am5ksAA1ak4xbUAeQUAAlOtA1LAvAAAA6ZAkAQPlwpvuRwRAB6IRApAAmAAEQDAy6TOFA4AA5iNiANA3ANE4mAAEWWANY2V1Dx09dsNjAn57EAAAxlEukXAOSPAAAUBA-NA4AkGzNeHD5a2DbQolPNAQpxPCODAEA8ic66AWABAAmAAHZcjxAAdAWXpj70ATkkAAAAnc2nAL3AVu51AyAYx3bkhsJIiAAizAz7Ad5AAiAAAAmApsE",
+  "year": {
+   "handle": "17RBZIlf",
+   "period": "2026",
+   "start": "2026-01-01",
+   "days": "31 14 7 2 0 -7 -21 0 0 14 -2 -16 4 22 21 -10 0 30 -2 -30 3 -6 0 0 -26 0 19 -14 10 0 -12 27 21 3 11 -17 -17 16 -11 -2 10 0 11 0 0 0 -23 14 0 0 -8 7 0 0 -3 -19 -8 17 0 26 -20 0 16 0 -29 -5 0 -8 -1 17 -1 0 0 -27 28 0 11 20 -4 -29 0 27 -21 -19 24 7 0 26 23 0 -17 -22 -28 0 0 0 0 0 0 21 21 1 -8 0 1 6 16 -18 27 -22 5 -2 0 -26 -13 -18 0 -13 2 -24 0 -6 -25 -4 -12 0 0 -21 26 -4 -24 -17 27 20 0 30 16 20 0 0 -5 14 -13 0 -21 11 0 -15 0 0 0 0 -26 25 0 -4 0 16 15 -5 -16 -9 -15 -14 17 -16 17 0 1 -26 8 17 0 -9 0 0 -6 0 0 4 16 3 0 -18 -26 19 14 5 0 -24 0 0 -25 -2 13 -2 0 13 0 -23 0 13 4 -24 -6 0 0 4 22 22 0 13 24 -22 21 -21 3 -17 -20 -29 29 -12 13 -3 0 -7 -25 -27 4 0 0 0 -17 -5 4 -14 -4 23 0 14 18 15 0 0 0 20 1 0 -30 13 0 -24 0 -4 6 -19 13 30 7 3 -25 26 -22 3 27 16 -8 -5 15 13 0 16 -9 -17 15 2 14 3 0 4 0 -28 -2 28 -26 -26 0 22 0 1 0 0 -6 0 0 7 25 28 -3 -17 0 0 29 0 22 23 -9 -3 -27 -20 0 19 -4 -4 0 0 0 0 -7 28 -22 -7 0 11 -23 0 21 -14 -25 -21 0 -18 0 24 -17 -23 27 -4 -1 -12 9 8 -2 0 0 -2 -19 0 -19 -27 0 29 -25 0 0 -2 0 0 0 0 -6 0 -9 -12 4",
+   "first": "2026-01-01",
+   "last": "2026-12-31",
+   "activeDays": 257,
+   "streak": 17,
+   "complete": true,
+   "gaps": true,
+   "tokens": 13200000000,
+   "busiestTokens": 59800000,
+   "type": "lighthouse",
+   "lateShare": 0.55,
+   "cacheHitRate": 0.67,
+   "models": 37,
+   "longestRun": 2067,
+   "tools": [
+    "opencode",
+    "claude",
+    "codex"
+   ]
+  }
+ },
+ {
+  "code": "1QvABIAl5HBS2B10AMAjAUAe4NALA_AAR3ALE0AtiALAJAjkAklAeACAAAZNUcRAntAELlAqA3dAAHa73AAlADe5A4TA3w4LA9Wk0ByAbIA0AQA2AArPLhJAhprpAbbAkodjAe0KARo7AEuAIqAZlDOvAAA3AAO",
+  "year": {
+   "handle": null,
+   "period": "2026",
+   "start": "2026-08-22",
+   "days": "11 0 -31 0 0 17 -23 0 11 4 -20 0 -13 -2 0 11 0 9 0 -3 -4 0 -4 -5 0 30 0 2 0 0 0 25 13 20 28 17 0 -7 -13 0 4 11 -5 0 -10 0 -23 29 0 0 7 26 -27 -23 0 0 -5 0 3 30 -25 0 -24 19 0 -23 -16 -24 11 0 -29 22 -4 -20 1 -18 0 27 8 0 -20 0 16 0 -22 0 0 -11 15 11 -1 9 0 -1 -9 -11 -9 0 27 27 0 -4 -8 29 -3 0 30 -20 10 0 17 -8 -27 0 4 -14 0 8 -10 0 25 -5 3 14 -15 0 0 0 -23 0 0 14",
+   "first": "2026-08-22",
+   "last": "2026-12-31",
+   "activeDays": 87,
+   "streak": 6,
+   "complete": false,
+   "gaps": false,
+   "tokens": 331000000,
+   "busiestTokens": 4710000,
+   "type": "storm",
+   "lateShare": 0.12,
+   "cacheHitRate": 0.35,
+   "models": 20,
+   "longestRun": 1976,
+   "tools": [
+    "opencode",
+    "claude",
+    "codex"
+   ]
+  }
+ }
+]

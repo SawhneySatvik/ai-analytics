@@ -1,8 +1,7 @@
 // agentmon doctor: what was read, what is missing and why.
 
 import { checkup } from "@core/doctor";
-import type { Check } from "@core/gaps";
-import { fmtCompact, fmtNum } from "@core/format";
+import { tokensLine, type Check } from "@core/gaps";
 import { describeOptions, parse, UsageError, type Options } from "../args.js";
 import { loadSnapshot } from "../data.js";
 import { VERSION } from "../meta.js";
@@ -48,7 +47,7 @@ export async function doctor(argv: string[]): Promise<number> {
   const columns = Math.min(process.stdout.columns ?? 100, 100);
   const label = Math.max(...checks.map((k) => k.label.length)) + 2;
   const indent = 6 + label;
-  const out = [paint("1", c.span ? `${fmtCompact(c.tokens)} tokens in ${fmtNum(c.replies)} replies, ${c.span}` : "No history was found on this machine."), ""];
+  const out = [paint("1", c.span ? `${tokensLine(c)}, ${c.span}` : c.tokens ? tokensLine(c) : "No history was found on this machine."), ...(c.includes ? wrapText(c.includes, columns) : []), ""];
   for (const g of c.groups) {
     out.push(paint("1", g.title));
     for (const k of g.checks) {

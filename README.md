@@ -34,7 +34,7 @@ npx agentmon@latest year --share        # lists what a link would hold, asks, th
 npx agentmon@latest year --vs '<link>'  # your year next to theirs, and a link to send back
 ```
 
-The link is the data: the days, the totals and a name if you gave one, up to about 450
+The link is the data: the days, the totals and a name if you gave one, up to about 520
 characters. There is no database and no account. Anyone who has the link can read it, and
 opening it passes it through the site's host, Vercel, which draws the page and the preview
 picture from the address. Prompts, code, project names, model names and cost are never in
@@ -103,7 +103,8 @@ It needs a window of at least 60 by 16. Keys and options are in [`cli/README.md`
   ones, and they run in worker threads on a computer. Then `merge.ts` counts every response
   once, by its id, however many files a resumed, forked or copied session left it in.
   - **Claude Code**: `~/.claude/projects/**/*.jsonl`, subagents included. One response is
-    logged on several lines that repeat its usage; it is counted once.
+    logged on several lines that repeat its usage; it is counted once. Its own daily count,
+    `~/.claude/stats-cache.json`, fills in days whose logs are gone; see "The total" below.
   - **Codex**: `~/.codex/sessions` and `archived_sessions`, compressed ones too. Usage comes
     from the record of each response, or from the running total in versions without one.
   - **OpenCode**: its SQLite database, through Node's built-in `node:sqlite`. A cost it
@@ -113,7 +114,15 @@ It needs a window of at least 60 by 16. Keys and options are in [`cli/README.md`
   where it stopped, and one that was deleted still counts. Coding agents delete old logs, so
   without it your totals shrink. It holds token counts, times, folders, session titles and
   the names of models, tools, skills, agents and branches; never a prompt, a reply or code.
+  It also keeps Claude Code's daily and lifetime counts, with the time they were read.
   If it cannot be used, the logs are read in full. `agentmon ledger off` turns it off.
+- **The total** (`src/lib/reported.ts`) is what the logs hold plus what Claude Code reports
+  beyond them. Claude Code deletes logs after 30 days by default but keeps a count for each
+  day and model. For each, agentmon counts the logs and adds only what that count has on top,
+  so nothing is in twice. The total says how much of it is reported, everywhere it is shown.
+  agentmon cannot check that part, and Claude Code's release notes say its old days may be too
+  high. It has no price, project, session or hour, so cost, projects and habits are from logs
+  alone. Tokens it has no date for join a year only when they must all be from that year.
 - **Checking** (`src/lib/doctor.ts`): `agentmon doctor` says what was read, what is missing
   and why, and whether next year's history is safe.
 - **Aggregation** (`src/lib/aggregate.ts`, `explore.ts`, `view.ts`) works out every total and row
@@ -166,8 +175,8 @@ site and for the command.
 
 ## Notes
 
-- Totals can be checked with `python3 scripts/independent-count.py`, which shares no code
-  with agentmon.
+- What is counted from logs can be checked with `python3 scripts/independent-count.py`, which
+  shares no code with agentmon.
 - Day buckets use the machine's (or visitor's) local timezone.
 - Honors `prefers-reduced-motion`.
 

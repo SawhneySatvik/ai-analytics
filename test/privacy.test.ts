@@ -40,6 +40,15 @@ describe("a Token Year", () => {
     expect(shape(rest)).toMatchSnapshot();
   });
 
+  it("repeats no name that Claude Code's own count holds either", () => {
+    const more = hostileSnapshot(true);
+    expect(leaks(more.reported)).toEqual(expect.arrayContaining(["zebra-model", "jane.doe"]));
+    const y = buildTokenYear(more, year.period);
+    expect(y.totals).toMatchObject({ reported: 95_000_000, undated: 5_000_000 });
+    expect(leaks([y, ...coverageNotes(y), ...y.twists.map((t) => twistWords(t))])).toEqual([]);
+    expect(y.models.map((m) => m.label).sort()).toEqual(["Opus 5.6", "Other models"]);
+  });
+
   it("writes no names in its sentences either", () => {
     expect(leaks([...coverageNotes(year), ...year.twists.flatMap((t) => Object.values(twistWords(t)))])).toEqual([]);
   });

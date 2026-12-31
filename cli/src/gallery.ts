@@ -6,10 +6,10 @@ import { basename, join } from "node:path";
 
 import { SIZES, type Size } from "@core/cards";
 import { escapeXml as esc } from "@core/cards/frame";
-import { PALETTES } from "@core/cards/palette";
+import { paletteOf } from "@core/cards/palette";
 import { LINK_PRIVACY, linkContents, NOT_IN_LINK } from "@core/share/contents";
 import { called } from "@core/tokenYear/period";
-import { coverageDates } from "@core/tokenYear/words";
+import { coverageDates, includesLine } from "@core/tokenYear/words";
 import type { TokenYear } from "@core/tokenYear/types";
 import type { MadeCard } from "./cards.js";
 
@@ -23,7 +23,7 @@ export interface GalleryExtras {
 }
 
 export async function writeGallery(year: TokenYear, cards: MadeCard[], dir: string, { summary, link, versus }: GalleryExtras): Promise<string> {
-  const p = PALETTES[year.type!.id];
+  const p = paletteOf(year.type?.id ?? null);
   const image = (c: MadeCard) => {
     const size = (["wide", "tall", "story"] as const).find((s) => c.files[s])!;
     const { w, h } = SIZES[size];
@@ -80,7 +80,7 @@ footer { font-size: 15px; max-width: 70ch; }
 ${section(cards[0], 0)}
 ${summary ? `<p class="said">${esc(summary)}</p>` : ""}
 ${cards.slice(1).map((c, i) => section(c, i + 1)).join("\n")}
-<footer>Drag a card into your post, or find the files next to this page. Nothing here has been uploaded, and this page makes no network requests. Counted from logs dated ${esc(coverageDates(year))}.</footer>
+<footer>Drag a card into your post, or find the files next to this page. Nothing here has been uploaded, and this page makes no network requests. ${esc(year.totals.reported ? `${coverageDates(year)}. ${includesLine(year.totals)}` : `Counted from logs dated ${coverageDates(year)}.`)}</footer>
 </main>
 <script>
 document.addEventListener("click", async (e) => {

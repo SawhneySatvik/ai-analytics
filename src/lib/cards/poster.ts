@@ -1,11 +1,11 @@
 // The Poster: the total, bent into shape by the days that made it.
 
 import { fmtCompact } from "../format";
-import { fmtDay, plural } from "../tokenYear/words";
+import { fmtDay, includesLine, plural } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { drawSwell, type Drawing } from "./lettering";
-import { PALETTES, type Palette } from "./palette";
-import { countedLine, dates, dayKeys, drawKeys, EACH_DAY, GRID, keysWidth, strip, totalLine, whoLine } from "./parts";
+import { paletteOf, type Palette } from "./palette";
+import { cardFacts, dates, dayKeys, drawKeys, EACH_DAY, GRID, keysWidth, strip, totalLine, whoLine } from "./parts";
 import { busiestIndex, dayAt, type SharedYear } from "./shared";
 import { drawText, measure } from "./type";
 
@@ -17,7 +17,7 @@ export function stature(tokens: number): number {
 
 export function posterAlt(s: SharedYear): string {
   const who = s.handle ? `@${s.handle}: ` : "";
-  return `${who}${totalLine(s)}, over ${plural(s.activeDays, "active day")}. Every day is a bar on top of the number; the busiest was ${fmtDay(dayAt(s, busiestIndex(s)))} with ${fmtCompact(s.busiestTokens)}.`;
+  return `${who}${totalLine(s)}, over ${s.undated ? "at least " : ""}${plural(s.activeDays, "active day")}.${s.reported ? ` ${includesLine(s)}` : ""} Every day is a bar on top of the number; the busiest was ${fmtDay(dayAt(s, busiestIndex(s)))} with ${fmtCompact(s.busiestTokens)}.`;
 }
 
 /** Where a year is drawn: its margins, the line the letters stand on, and the size of the notes. */
@@ -84,7 +84,7 @@ export function playable(s: SharedYear, g: Stage, p: Palette): Pick<YearArt, "bu
   const { year: a } = start;
   const { year: b } = end;
   return {
-    svg: `${drawn(b.days, a.days, p.day)}${drawn(b.nights, a.nights, p.night)}${drawn(b.letters, a.letters, p.ink)}<g data-lift="${(start.mascot.y - end.mascot.y).toFixed(1)}" data-x="${x}">${mascot(end.mascot.x, end.mascot.y, g.pixel, p.ink)}</g><g data-note data-x="${x}">${end.note}</g>${end.dates}`,
+    svg: `${drawn(b.days, a.days, p.day)}${drawn(b.nights, a.nights, p.night)}${drawn(b.gones, a.gones, p.gone)}${drawn(b.letters, a.letters, p.ink)}<g data-lift="${(start.mascot.y - end.mascot.y).toFixed(1)}" data-x="${x}">${mascot(end.mascot.x, end.mascot.y, g.pixel, p.ink)}</g><g data-note data-x="${x}">${end.note}</g>${end.dates}`,
     top: end.top,
     busy: end.busy,
   };
@@ -92,20 +92,20 @@ export function playable(s: SharedYear, g: Stage, p: Palette): Pick<YearArt, "bu
 
 export function poster(s: SharedYear, size: Size, command: string, plays = false): string {
   const L = GRID[size];
-  const p = PALETTES[s.type];
+  const p = paletteOf(s.type);
   const stage = { left: L.m, right: SIZES[size].w - L.m, sky: L.sky, base: L.base, pixel: L.pixel, month: L.month };
   const still = () => {
     const art = drawYear(s, stage, p.ink);
-    const svg = `<path d="${art.year.days}" fill="${p.day}"/><path d="${art.year.nights}" fill="${p.night}"/><path d="${art.year.letters}" fill="${p.ink}"/>${mascot(art.mascot.x, art.mascot.y, L.pixel, p.ink)}${art.note}${art.dates}`;
+    const svg = `<path d="${art.year.days}" fill="${p.day}"/><path d="${art.year.nights}" fill="${p.night}"/>${art.year.gones && `<path d="${art.year.gones}" fill="${p.gone}"/>`}<path d="${art.year.letters}" fill="${p.ink}"/>${mascot(art.mascot.x, art.mascot.y, L.pixel, p.ink)}${art.note}${art.dates}`;
     return { svg, busy: art.busy, top: art.top };
   };
   const art = plays ? playable(s, stage, p) : still();
-  const keys = dayKeys(p);
+  const keys = dayKeys(p, s.days);
   // On the wide card the key is up by the bars, in the corner away from the mascot, and leaves the last line to what was counted.
   const corner = size === "wide";
   const over = art.top > L.m + L.month * 0.4; // nothing else is that high up
   const [before, after] = over ? [stage.right, 0] : [art.busy[0] - stage.left, stage.right - art.busy[1]];
   const lead = keysWidth(keys, L.month, EACH_DAY) + L.month < Math.max(before, after) ? EACH_DAY : "";
   const key = corner ? drawKeys(keys, before > after ? stage.left : stage.right - keysWidth(keys, L.month, lead), L.m, L.month, p.ink, lead) : "";
-  return card(size, p, posterAlt(s), art.svg + key + strip(size, p, { line: whoLine(s), facts: countedLine(s), command, ...(corner ? {} : { keys, lead: EACH_DAY }) }));
+  return card(size, p, posterAlt(s), art.svg + key + strip(size, p, { line: whoLine(s), ...cardFacts(s), command, ...(corner ? {} : { keys, lead: EACH_DAY }) }));
 }

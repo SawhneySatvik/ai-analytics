@@ -13,6 +13,7 @@ import { called, isMonth, parsePeriod } from "../lib/tokenYear/period";
 import { PASTE_PROMPT } from "../lib/tokenYear/prompt";
 import { caveats, highlights } from "../lib/tokenYear/report";
 import type { Snapshot } from "../lib/types";
+import { hasUse } from "../lib/view";
 import { readWords, useData } from "./data";
 import { go, leave, useAddress } from "./nav";
 import { Dialog, Icon, Mascot, Segmented, Select, type IconName } from "./parts";
@@ -193,7 +194,7 @@ export default function Year() {
         <Select name="Year or month" value={period} options={periods} onChange={(y) => go({ year: y })} />
       </label>
     ) : null;
-  if (!snap.messages.length) return <Nothing />;
+  if (!hasUse(snap)) return <Nothing />;
   if (!h)
     return (
       <div className="empty tall">
@@ -323,7 +324,7 @@ export default function Year() {
         <section className="block">
           <h2>In words</h2>
           <p>
-            {h.title}, {countedLine(shared!)}.
+            {h.title}, {countedLine(shared!)}. {h.includes}
           </p>
           <dl className="facts">
             {h.rows.map((r) => (

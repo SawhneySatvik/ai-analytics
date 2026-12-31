@@ -1,8 +1,8 @@
 import { GROUP_SORTS, PROJECT_SORTS, type Group } from "@core/explore";
 import { fmtCompact, fmtNum, fmtUSD } from "@core/format";
-import { groupNote, NOUNS, price, spendWords } from "@core/phrases";
-import { pct, plural } from "@core/tokenYear/words";
-import { chartSpan } from "@core/view";
+import { chartNote, goneWords, groupNote, groupSize, holdsReported, LOGS_GONE, logsOnly, NOUNS, price, rowsNote, spendWords } from "@core/phrases";
+import { pct } from "@core/tokenYear/words";
+import { chartSpan, hasUse } from "@core/view";
 import type { Cut } from "../../data.js";
 import { tok } from "../../data.js";
 import { bar, dayBars, ranking } from "../charts.js";
@@ -26,7 +26,7 @@ function detail(p: Props, g: Group, width: number): Line[] {
   const { theme, view, state } = p;
   const by = state.grouping;
   const lead = [heading(theme, clean(g.label)), ...wrap(priceLine(theme, g, g.tokens, view.summary().cost), width)];
-  if (g.key !== "search" && g.key !== "whole") lead.push(...wrap(line(`${fmtCompact(g.tokens)} tokens in ${plural(g.replies, "reply", "replies")} and ${plural(g.sessions, "session")}`), width));
+  if (g.key !== "search" && g.key !== "whole") lead.push(...wrap(line(groupSize(g)), width));
   if (g.unpriced && g.unpriced < g.tokens) lead.push(...wrap(unpricedNote(theme, g.unpriced), width, 2));
   const note = groupNote(by, g);
   const about = note ? wrap(line(span(note, theme.muted)), width) : [];
@@ -44,13 +44,13 @@ export function spend(p: Props): Screen {
   const dates = chartSpan(p.view);
   if (!dates) return { lines: nothing(p), stage: {} };
   const groups = view.groups(state.grouping);
-  const said = spendWords(view, p.period);
+  const said = spendWords(view, p.period, state.measure);
 
-  const head: Line[] = facts(
-    theme,
-    [span(`${said.cost} ${said.note}`, theme.strong), ...said.facts, said.uncached && span(said.uncached, theme.muted)],
-    width,
-  );
+  // What the tokens are made of goes under the tokens, whichever measure they come with.
+  const lead = span(`${said.lead} ${said.note}`, theme.strong);
+  const others = [...said.facts, said.uncached && span(said.uncached, theme.muted)];
+  const madeOf = said.includes ? wrap(line(span(said.includes, theme.muted)), width) : [];
+  const head: Line[] = madeOf.length && state.measure === "tokens" ? [...facts(theme, [lead], width), ...madeOf, ...facts(theme, others, width)] : [...facts(theme, [lead, ...others], width), ...madeOf];
   if (said.unpriced) head.push(...wrap(unpricedNote(theme, said.unpriced), width, 2));
 
   const ways: Line[] = [[]];
@@ -68,18 +68,20 @@ export function spend(p: Props): Screen {
   const chosen = sorted.find((g) => g.key === list.row) ?? sorted[0];
   if (tall >= 2 && !list.open) {
     if (height >= 18) head.push(BLANK);
-    head.push(...dayBars(theme, { days: view.days(), pick: groups.length > 1 ? { days: chosen.days, name: clean(chosen.label) } : undefined, first: dates[0], last: dates[1], width, height: tall, measure: state.measure }));
+    head.push(...dayBars(theme, { days: view.days(), pick: groups.length > 1 ? { days: chosen.days, name: clean(chosen.label) } : undefined, first: dates[0], last: dates[1], width, height: tall, measure: state.measure, note: height >= 24 ? chartNote(view, state.measure) : null }));
   }
   if (height >= 18) head.push(BLANK);
   head.push(...ways.map((w, i) => line(span(i ? "    " : "By  ", theme.muted), ...w)));
+  const note = rowsNote(view, state.grouping);
+  if (note) head.push(...wrap(line(span(note, theme.muted)), width));
 
-  const total = state.measure === "cost" ? s.cost : s.totalTokens;
+  const total = state.measure === "cost" ? s.cost : holdsReported(state.grouping) ? view.tokens() : s.totalTokens;
   const most = Math.max(...groups.map((g) => (g.rest ? 0 : g[state.measure])), 0);
   const columns: Column<Group>[] = [
     { head: state.grouping === "who" ? "Agent" : NOUNS[state.grouping][0].replace(/^./, (c) => c.toUpperCase()), width: nameWidth(groups.map((g) => clean(g.label)), 24), cell: (g) => clean(g.label), sorts: ["name"] },
     { head: "", width: 8, grow: true, drop: 1, cell: () => "", draw: (g, w) => (g.rest ? [{ text: " ".repeat(w) }] : bar(theme, most ? g[state.measure] / most : 0, Math.min(w, 40), false)) },
     { head: "Share", width: 5, right: true, drop: 3, cell: (g) => (total ? pct(g[state.measure] / total).replace("under ", "<") : ""), style: () => theme.muted },
-    { head: "Replies", width: 8, right: true, drop: 2, cell: (g) => fmtNum(g.replies), style: () => theme.muted },
+    { head: "Replies", width: 8, right: true, drop: 2, cell: (g) => (g.replies || !g.reported ? fmtNum(g.replies) : ""), style: () => theme.muted },
     { head: "Tokens", width: 8, right: true, cell: (g) => fmtCompact(g.tokens), sorts: ["tokens"] },
     { head: "List price", width: 12, right: true, cell: (g) => (g.key === "search" ? fmtUSD(g.cost) : price(g, g.tokens)), sorts: ["cost"] },
   ];
@@ -106,8 +108,14 @@ function onlyGroup(p: Props, g: Group): Message | null {
   return null;
 }
 
+/** Said over the lists that only logs can fill, when not all of them are left. */
+export function onlyLogs(p: Props): Line[] {
+  const said = logsOnly(p.view);
+  return said ? wrap(line(span(`${said}.`, p.theme.muted)), p.width) : [];
+}
+
 export function nothing(p: Props): Line[] {
-  const any = p.snap.messages.length > 0;
-  if (!any) return [line("No Claude Code, Codex or OpenCode history was found on this computer."), ...wrap(line(span("Use one of them and come back, or press ! to see where agentmon looked.", p.theme.muted)), p.width)];
+  if (p.view.reported().days.length) return [line(`${LOGS_GONE}.`), ...wrap(line(span(goneWords(p.view), p.theme.muted)), p.width)];
+  if (!hasUse(p.snap)) return [line("No Claude Code, Codex or OpenCode history was found on this computer."), ...wrap(line(span("Use one of them and come back, or press ! to see where agentmon looked.", p.theme.muted)), p.width)];
   return [line("Nothing was used in this view."), ...wrap(line(span("Press d for a longer period, or x to clear the other filters.", p.theme.muted)), p.width)];
 }

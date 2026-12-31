@@ -16,6 +16,8 @@ export const CLAUDE_HOME = envDir("CLAUDE_HOME", path.join(os.homedir(), ".claud
 
 export const PROJECTS_DIR = path.join(CLAUDE_HOME, "projects");
 export const HISTORY_FILE = path.join(CLAUDE_HOME, "history.jsonl");
+/** Claude Code's own count of what it used. Read, and never written to. */
+export const STATS_FILE = path.join(CLAUDE_HOME, "stats-cache.json");
 
 /**
  * OpenAI Codex CLI data dir (override with CODEX_HOME). Sessions are JSONL

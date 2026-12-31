@@ -7,8 +7,8 @@ import path from "node:path";
 
 import { dateKey } from "./aggregate";
 import { getSnapshot } from "./cache";
-import { DELETED_EARLIER, gapsIn, NOTHING_MISSED, type Check } from "./gaps";
-import { fmtBytes, fmtCompact, fmtNum } from "./format";
+import { allTokens, deletedEarlier, gapsIn, includedIn, NOTHING_MISSED, type Check } from "./gaps";
+import { fmtBytes, fmtNum } from "./format";
 import { ledgerBytes, ledgerContents, ledgerSetting, ledgerStatus, LEDGER_FILE } from "./ledger/store";
 import { SOURCE_ORDER, sourceLabel } from "./models";
 import { CLAUDE_HOME, CODEX_HOME, enabledSources, OPENCODE_DATA_DIR } from "./paths";
@@ -16,10 +16,12 @@ import { PRICES_AS_OF } from "./pricing";
 import { getEnabledLoaders } from "./sources";
 import { fmtDate, fmtDay, plural } from "./tokenYear/words";
 import type { Snapshot, Source } from "./types";
-import { totalTokens } from "./usage";
 
 export interface Checkup {
+  /** Counted and reported together. */
   tokens: number;
+  /** What Claude Code reports of them, in a sentence. */
+  includes: string | null;
   replies: number;
   /** the days covered, in words */
   span: string | null;
@@ -30,15 +32,6 @@ const HOMES: Record<Source, string> = { claude: CLAUDE_HOME, codex: CODEX_HOME, 
 const tilde = (p: string) => (p === homedir() || p.startsWith(homedir() + path.sep) ? `~${p.slice(homedir().length)}` : p);
 
 const json = (file: string): Promise<Record<string, unknown> | null> => readFile(file, "utf8").then((t) => JSON.parse(t), () => null);
-
-/** Daily totals from Claude Code's own statistics file. It has overcounted, so they never join a total. */
-async function claudeStats(): Promise<{ days: number; from: string; tokens: number } | null> {
-  const stats = await json(path.join(CLAUDE_HOME, "stats-cache.json"));
-  const days = (Array.isArray(stats?.dailyModelTokens) ? stats.dailyModelTokens : []) as { date?: unknown; tokensByModel?: Record<string, unknown> }[];
-  const known = days.filter((d) => typeof d?.date === "string" && /^\d{4}-\d\d-\d\d$/.test(d.date) && d.tokensByModel);
-  const tokens = known.reduce((n, d) => n + Object.values(d.tokensByModel!).reduce<number>((a, t) => a + (Number(t) || 0), 0), 0);
-  return tokens > 0 ? { days: known.length, from: known.map((d) => d.date as string).sort()[0], tokens } : null;
-}
 
 /** Days Claude Code keeps session logs, and whether someone chose that. */
 async function claudeKeeps(): Promise<{ days: number; chosen: boolean }> {
@@ -75,18 +68,9 @@ async function logChecks(snap: Snapshot): Promise<Check[]> {
   });
 }
 
-async function gapChecks(snap: Snapshot): Promise<Check[]> {
+function gapChecks(snap: Snapshot): Check[] {
   const out = gapsIn(snap);
-  const stats = await claudeStats();
-  if (stats && enabledSources().includes("claude")) {
-    out.push({
-      state: "note",
-      label: "Claude Code's count",
-      text: `${fmtCompact(stats.tokens)} tokens on ${plural(stats.days, "day")} since ${fmtDate(stats.from)} (reported by Claude Code, unverified).`,
-      detail: "Before version 2.1.354 it was reported to count some replies more than once, so it is not in any agentmon total.",
-    });
-  }
-  return [...(out.length ? out : [NOTHING_MISSED]), DELETED_EARLIER];
+  return [...(out.length ? out : [NOTHING_MISSED]), deletedEarlier(snap)];
 }
 
 async function keepChecks(snap: Snapshot): Promise<Check[]> {
@@ -117,6 +101,7 @@ async function keepChecks(snap: Snapshot): Promise<Check[]> {
       ? `agentmon remembers what it has read, so run it at least every ${keeps.days < 28 ? plural(Math.max(1, keeps.days), "day") : "4 weeks"}, or set "cleanupPeriodDays": 400 in ${tilde(path.join(CLAUDE_HOME, "settings.json"))}.`
       : `To keep a year, set "cleanupPeriodDays": 400 in ${tilde(path.join(CLAUDE_HOME, "settings.json"))}.`;
     out.push({ state: keeps.days >= 365 ? "ok" : "note", label: "Claude Code", text: what, detail: often });
+    if (setting.on && keeps.days < 365) out.push({ state: "note", label: "Every day", text: "Your computer can read new logs by itself, so that none are lost. It is not set up for you.", detail: "To see how: agentmon ledger daily" });
   }
   return out;
 }
@@ -125,12 +110,13 @@ export async function checkup(): Promise<Checkup> {
   const snap = await getSnapshot();
   const dated = snap.messages.filter((m) => m.ts);
   return {
-    tokens: snap.messages.reduce((n, m) => n + totalTokens(m.usage), 0),
+    tokens: allTokens(snap),
+    includes: includedIn(snap),
     replies: snap.distinctMessageCount,
     span: dated.length ? span(dateKey(dated[0].ts), dateKey(dated.at(-1)!.ts)) : null,
     groups: [
       { title: "What was read", checks: await logChecks(snap) },
-      { title: "What could be missing", checks: await gapChecks(snap) },
+      { title: "What could be missing", checks: gapChecks(snap) },
       { title: "Keeping your history", checks: await keepChecks(snap) },
       { title: "This copy", checks: [{ state: "ok", label: "Prices", text: `API list prices as of ${fmtDate(PRICES_AS_OF)}. What you pay may differ.` }, { state: "ok", label: "Node", text: process.versions.node }] },
     ],

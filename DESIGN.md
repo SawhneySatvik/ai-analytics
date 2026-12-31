@@ -31,7 +31,8 @@ their weight while its height follows a smooth line through the days.
 The agent type picks the palette, so colour is measured too: people who work by
 day get light paper, people who work at night get deep paper. Each palette has one
 paper, one ink and two bar colours, `day` and `night`, which always mean before
-and after 8pm, except on Versus, where a person has one colour. Ink is at least 7:1 on paper and bars at least 3:1
+and after 8pm, except on Versus, where a person has one colour. A third, `gone`, is a grey
+from between paper and ink, for days whose logs are gone: they have a height but no hours. Ink is at least 7:1 on paper and bars at least 3:1
 (`test/cards.test.ts` checks all eight). No gradients, glows or shadows.
 
 ## Type
@@ -95,6 +96,9 @@ bars and the edges of fields at 3:1.
   row is chosen. On a phone the chosen row becomes a page of its own.
 - The mascot stands on the bar the words next to it are about. Point at another and it walks there.
 - A chart is drawn at its real size or not at all, so nothing slides into place while a page opens.
+- A bar that is mostly Claude Code's own count is striped in the color it would have had, and the key
+  says so. Stripes always mean that and nothing else. In a calendar the same days are dashed outlines.
+- What a total is made of stands right by it, in grey, in one line.
 - Models have no colors. The chosen one is accent, the rest are grey, and the name is on the row.
 
 ## The page that asks for a folder

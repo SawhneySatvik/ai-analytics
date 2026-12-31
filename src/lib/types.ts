@@ -172,6 +172,36 @@ export interface KeptLogs {
   olderReader: number;
 }
 
+export interface ReportedModel {
+  model: string; // the same keys as MessageRecord.model
+  label: string;
+  tokens: number;
+}
+
+/**
+ * What Claude Code's own statistics add to what was counted (see reported.ts). These
+ * tokens have a model and mostly a day. They have no price, project, session or hour.
+ */
+export interface Reported {
+  /** When the figures were read, and the last day they cover. */
+  at: number;
+  upto: string | null;
+  /** Why the file could not be read now, which leaves the figures saved earlier. */
+  problem: string | null;
+  days: (ReportedModel & { date: string })[];
+  /** Tokens without a date, and between which days each reading proves they were used. */
+  undated: { since: string; upto: string; models: ReportedModel[] }[];
+  /** Days the file has a figure for, and days it only lists as active. */
+  known: string[];
+  bare: string[];
+  /** Its lifetime total, as it is in the file. */
+  says: { total: number; since: string } | null;
+  /** Days on which the logs show more than the file does. */
+  more: number;
+  /** Days it has changed since they were first read, and what they came to before and after. */
+  corrected: { days: number; was: number; now: number } | null;
+}
+
 /** The full in-memory snapshot, cached and invalidated by file signature. */
 export interface Snapshot {
   builtAt: number;
@@ -182,6 +212,8 @@ export interface Snapshot {
   sessionMeta: Record<string, SessionMeta>;
   /** when each prompt was typed whose session log no longer exists */
   lostPrompts: number[];
+  /** Only Claude Code keeps such a count. Missing from snapshots saved before it was read. */
+  reported?: Reported | null;
   // Ingestion diagnostics
   fileCount: number;
   lineCount: number;

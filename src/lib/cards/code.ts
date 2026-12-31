@@ -1,6 +1,12 @@
 // A shared year as text short enough for a link, and back.
 //
 //   1 kk p vv sss f ttt bbb ll cc mm rrr a h… d…
+//   2 kk p vv sss f ttt bbb ll cc mm rrr a h… rrr uuu o g… d…
+//
+// The second form is for a year with tokens that only Claude Code reports: how many,
+// how many of them have no date, how far in the first day is, and which days are mostly
+// that, six to a character. A year without any is still written in the first form, so
+// every version of agentmon can open it.
 //
 // Every character is one of 64 that are safe in a URL. A day is one character: how
 // tall its bar is, and whether most of it was after 8pm. Nothing else is in a link:
@@ -13,10 +19,10 @@ import { fmtCompact } from "../format";
 import { parsePeriod } from "../tokenYear/period";
 import type { AgentTypeId } from "../tokenYear/types";
 import type { Source } from "../types";
-import { TOP_LEVEL } from "./lettering";
+import { TOP_LEVEL, type Mark } from "./lettering";
 import { dayAt, HANDLE, type SharedYear } from "./shared";
 
-const VERSION = "1";
+const [PLAIN, REPORTED] = ["1", "2"];
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const VALUE = new Map([...ALPHABET].map((c, i) => [c, i]));
 
@@ -32,6 +38,10 @@ const TOOLS: Source[][] = [
 export const MAX_DAYS = 366;
 /** Longest a valid code can be: the fixed part, a full handle and a leap year. */
 export const MAX_CODE = 27 + 15 + MAX_DAYS;
+/** The same for the second form. */
+export const MAX_REPORTED_CODE = MAX_CODE + 7 + MAX_DAYS / 6;
+/** Set in the flags when there is no type. Only in the second form. */
+const NO_TYPE = 32;
 const DAY_MS = 86_400_000;
 const EPOCH = Date.UTC(2020, 0, 1);
 const LATE = TOP_LEVEL + 1;
@@ -72,17 +82,20 @@ function periodOf(kind: number, value: number): string | null {
   return kind === 0 && value % 12 === 0 ? String(year) : null;
 }
 
+const daysTo = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+const sixes = (days: Mark[]) => Array.from({ length: Math.ceil(days.length / 6) }, (_, i) => days.slice(i * 6, i * 6 + 6));
+
 /** Null when the period is longer than a link can hold. */
 export function encodeYear(s: SharedYear): string | null {
   const period = periodCode(s.period);
   if (!period || s.days.length > MAX_DAYS || !s.days.length) return null;
   const start = Math.round((Date.parse(`${s.start}T00:00:00Z`) - EPOCH) / DAY_MS);
   const tools = TOOLS.findIndex((t) => t.join() === s.tools.join());
-  if (tools < 0) return null;
+  if (tools < 0 || (!s.type && !s.reported)) return null;
   const body = [
     period,
     chars(start, 3),
-    chars(TYPES.indexOf(s.type) + (s.complete ? 8 : 0) + (s.gaps ? 16 : 0), 1),
+    chars((s.type ? TYPES.indexOf(s.type) : NO_TYPE) + (s.complete ? 8 : 0) + (s.gaps ? 16 : 0), 1),
     figure(s.tokens),
     figure(s.busiestTokens),
     percent(s.lateShare),
@@ -92,14 +105,15 @@ export function encodeYear(s: SharedYear): string | null {
     chars(tools, 1),
     chars(s.handle?.length ?? 0, 1),
     s.handle ?? "",
+    ...(s.reported ? [figure(s.reported), figure(s.undated), chars(s.undated ? daysTo(s.start, s.first) : 0, 1), ...sixes(s.days).map((six) => chars(six.reduce((n, d, i) => n + (d.level && d.gone ? 2 ** i : 0), 0), 1))] : []),
     ...s.days.map((d) => chars(d.level + (d.level && d.late ? LATE : 0), 1)),
   ].join("");
-  return VERSION + check(body) + body;
+  return (s.reported ? REPORTED : PLAIN) + check(body) + body;
 }
 
 /** Null for anything that is not a link we could have made. */
 export function decodeYear(code: string): SharedYear | null {
-  if (typeof code !== "string" || code.length > MAX_CODE || code[0] !== VERSION) return null;
+  if (typeof code !== "string" || !(code[0] === PLAIN ? code.length <= MAX_CODE : code[0] === REPORTED && code.length <= MAX_REPORTED_CODE)) return null;
   if (!/^[A-Za-z0-9_-]+$/.test(code)) return null;
   const body = code.slice(3);
   if (check(body) !== code.slice(1, 3)) return null;
@@ -126,9 +140,14 @@ export function decodeYear(code: string): SharedYear | null {
   const [models, longestRun, tools, length] = [take(2), take(3), TOOLS[take(1)], take(1)];
   const handle = length ? body.slice(at, at + length) : null;
   at += length;
-  const days = [...body.slice(at)].map((c) => ({ level: VALUE.get(c)! % LATE, late: VALUE.get(c)! >= LATE }));
+  const more = code[0] === REPORTED;
+  const [reported, undated, lead] = more ? [number(), number(), take(1)] : [0, 0, 0];
+  // Six days share a character here and have one each after it.
+  const groups = more ? Math.ceil((body.length - at) / 7) : 0;
+  const gone = Array.from({ length: groups }, () => take(1));
+  const days = [...body.slice(at)].map((c, i): Mark => ({ level: VALUE.get(c)! % LATE, late: VALUE.get(c)! >= LATE, ...((gone[Math.floor(i / 6)] >> i % 6) & 1 ? { gone: true } : {}) }));
 
-  if (!period || !tools || Number.isNaN(length) || !(flags < 32) || !(start.getTime() < Date.UTC(2100, 0, 1))) return null;
+  if (!period || !tools || Number.isNaN(length) || !(flags < (more ? 64 : 32)) || !(start.getTime() < Date.UTC(2100, 0, 1))) return null;
   if (handle !== null && !HANDLE.test(handle)) return null;
   if (!days.length || days.length > MAX_DAYS || !days.some((d) => d.level === TOP_LEVEL)) return null;
   if (!(lateShare <= 1 && cacheHitRate <= 1 && models >= 1)) return null;
@@ -139,11 +158,14 @@ export function decodeYear(code: string): SharedYear | null {
     start: start.toISOString().slice(0, 10),
     days,
     ...fromDays(start.toISOString().slice(0, 10), days),
+    ...(undated ? { first: dayAt({ start: start.toISOString().slice(0, 10) }, lead) } : {}),
     complete: !!(flags & 8),
     gaps: !!(flags & 16),
     tokens,
+    reported,
+    undated,
     busiestTokens,
-    type: TYPES[flags & 7],
+    type: flags & NO_TYPE ? null : TYPES[flags & 7],
     lateShare,
     cacheHitRate,
     models,
@@ -151,7 +173,8 @@ export function decodeYear(code: string): SharedYear | null {
     tools,
   };
   // The total has to be possible given its busiest day, allowing for rounding.
-  if (!(busiestTokens > 0) || tokens < busiestTokens || tokens > busiestTokens * s.activeDays * 1.02) return null;
+  if (!(busiestTokens > 0) || tokens < busiestTokens || tokens > (busiestTokens * s.activeDays + undated) * 1.02) return null;
+  if (more && !(reported > 0 && reported <= tokens * 1.02 && undated <= reported * 1.02 && lead <= days.findIndex((d) => d.level))) return null;
   return fitsPeriod(s) && encodeYear(s) === code ? s : null;
 }
 

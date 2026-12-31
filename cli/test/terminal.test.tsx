@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { PROFILES, synthesize, writeHome } from "../../scripts/synth";
 import { summarize } from "@core/aggregate";
 import { fmtCompact, fmtUSD } from "@core/format";
+import { statsText } from "../../test/support/stats";
 import { newHome, remove } from "./home";
 import type { Shown } from "./support/screen";
 
@@ -126,6 +127,54 @@ describe("every section fits every window", () => {
     const s = await app.show({ cols: 100, rows: 30, depth: 4 });
     await s.until("Each bar is a week");
     expect(s.text()).not.toContain("▀");
+  });
+});
+
+describe("a total that Claude Code adds to", () => {
+  const LINE = "reported by Claude Code for days whose logs are gone.";
+  const days = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [new Date(Date.UTC(2026, 7, 1 + i)).toISOString().slice(0, 10), { "claude-opus-4-8": 1e8 + (i % 7) * 3e8 }]));
+  const stats = statsText({ days, undated: { "claude-opus-4-8": 5e9 }, since: "2026-06-20", upto: "2026-12-30" });
+  // The words alone, without the picture beside them.
+  const flat = (s: Shown) => s.text().replace(/[▀┃│]/g, " ").replace(/\s+/g, " ");
+
+  it.each(SIZES.flatMap(([c, r]) => [[c, r, "with logs"], [c, r, "without any"]] as const))("fits at %i by %i, %s", async (cols, rows, how) => {
+    const app = await at(new Map([...(how === "with logs" ? files("small") : []), [".claude/stats-cache.json", stats]]));
+    const s = await app.show({ cols, rows });
+    await s.until("tokens");
+    for (const key of ["1", "2", "\r", "\u001b", "3", "\r", "\u001b", "4", "\r", "\u001b", "5", "?", "\u001b", "!", "\u001b", "l", "\u001b", "1"]) {
+      await s.press(key);
+      expectWhole(s, cols, rows);
+      expect(s.text()).not.toMatch(/undefined|NaN|Infinity|\[object/);
+    }
+  });
+
+  it("is the same total in the dashboard as in the plain summary, and says what is in it", async () => {
+    const app = await at(new Map([...files("small"), [".claude/stats-cache.json", stats]]));
+    const counted = summarize((await app.getSnapshot()).messages);
+    const reported = 5e9 + Object.values(days).reduce((n, d) => n + d["claude-opus-4-8"], 0);
+    const s = await app.show({ cols: 150, rows: 42 });
+    await s.until("Plot twist");
+    expect(flat(s)).toContain(`${fmtCompact(counted.totalTokens + reported)} tokens`);
+    expect(flat(s)).toContain(`Includes ${fmtCompact(reported)} ${LINE}`);
+    await s.press("2", "m");
+    expect(flat(s)).toContain(`${fmtCompact(counted.totalTokens + reported)} tokens`);
+    expect(flat(s)).toContain(`Includes ${fmtCompact(reported)} ${LINE}`);
+    // The money is what it was.
+    expect(flat(s)).toContain(fmtUSD(counted.cost));
+    await s.press("5");
+    expect(flat(s)).toContain(`which hold ${fmtCompact(counted.totalTokens)} of the`);
+  });
+
+  it("says why there is nothing to see where only logs can tell", async () => {
+    const app = await at(new Map([[".claude/stats-cache.json", stats]]));
+    const s = await app.show({ cols: 100, rows: 30 });
+    await s.until(LINE.slice(0, 20));
+    // The Type and the Receipt need logs. The days alone can make a Poster and tell a twist.
+    expect(s.rows()[1]).toMatch(/Poster/);
+    expect(s.rows()[1]).not.toMatch(/Type|Receipt/);
+    await s.press("3");
+    expect(flat(s)).toMatch(/logs/);
+    expect(flat(s)).not.toContain("No Claude Code, Codex or OpenCode history was found");
   });
 });
 

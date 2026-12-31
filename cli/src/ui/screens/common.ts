@@ -34,7 +34,7 @@ export interface Screen {
 export const SPLIT_AT = 104;
 
 /** What something cost, as a sentence. */
-export function priceLine(theme: Theme, o: { cost: number; unpriced: number }, tokens: number, of?: number): Line {
+export function priceLine(theme: Theme, o: { cost: number; unpriced: number; reported?: number }, tokens: number, of?: number): Line {
   const [strong, rest, share] = priceWords(o, tokens, of);
   return line(span(strong, theme.strong), rest, share && span(share, theme.muted));
 }
@@ -51,14 +51,14 @@ export function stack(...blocks: Line[][]): Line[] {
 }
 
 /** What the bars on this screen measure, and the other figure after it. */
-export const figures = (p: Props, o: { cost: number; unpriced: number }, tokens: number): [string, string] => {
+export const figures = (p: Props, o: { cost: number; unpriced: number; reported?: number }, tokens: number): [string, string] => {
   const [cost, count] = [price(o, tokens), fmtCompact(tokens)];
   return p.state.measure === "cost" ? [cost, count] : [count, cost.length > 7 ? cost.replace(/\.\d+/, "") : cost];
 };
 export const figureHeads = (p: Props): [string, string] => (p.state.measure === "cost" ? ["List price", "Tokens"] : ["Tokens", "Price"]);
 
 /** The largest, and one row for all the others, so that a list always adds up. */
-export const capped = (p: Props, rows: { name: string; cost: number; tokens: number; unpriced: number }[], most: number): Ranked[] =>
+export const capped = (p: Props, rows: { name: string; cost: number; tokens: number; unpriced: number; reported?: number }[], most: number): Ranked[] =>
   largest(rows, most).map((r) => ({ name: r.name, value: r.rest ? 0 : r[p.state.measure], figures: figures(p, r, r.tokens), rest: r.rest }));
 
 /** Two blocks next to each other where there is room, so that a wide page is not half empty. */
