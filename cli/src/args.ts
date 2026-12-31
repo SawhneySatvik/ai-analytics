@@ -14,6 +14,9 @@ export interface Option {
 }
 export type Options = Record<string, Option>;
 
+/** Which part of the work to count: everything, the main agent, or its helpers. */
+export const SCOPES = ["all", "main", "subagent"] as const;
+
 export class UsageError extends Error {}
 
 export interface Parsed {

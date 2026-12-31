@@ -1,14 +1,12 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 
-import { CODEX_ARCHIVE_DIR, CODEX_HISTORY_FILE, CODEX_SESSIONS_DIR } from "../paths";
-import type { HistoryEntry } from "../types";
-import { parseCodexHistory } from "./codexParse";
-import { walk } from "./fsutil";
+import { readLogs } from "../ledger/readLogs";
+import { CODEX_ARCHIVE_DIR, CODEX_HISTORY_FILE, CODEX_HOME, CODEX_NAMES_FILE, CODEX_SESSIONS_DIR } from "../paths";
+import { parseCodexHistory, parseCodexNames } from "./codexParse";
+import { statAll, walk } from "./fsutil";
 import { mergeFiles } from "./merge";
-import type { ParseJob } from "./parseFile";
-import { parseAll } from "./pool";
-import type { DiscoverResult, LoaderResult, SourceLoader } from "./types";
+import type { DiscoverResult, LoaderResult, LogFile, SourceLoader } from "./types";
 
 // Codex writes sessions/YYYY/MM/DD/rollout-<time>-<thread>.jsonl, compresses old
 // ones to .jsonl.zst, and moves archived threads to archived_sessions/.
@@ -26,31 +24,26 @@ export function uniqueRollouts(paths: string[]): string[] {
   return [...byName.values()].sort();
 }
 
-async function listRollouts(): Promise<string[]> {
-  return uniqueRollouts([...(await walk(CODEX_SESSIONS_DIR)), ...(await walk(CODEX_ARCHIVE_DIR))]);
+async function listRollouts(): Promise<LogFile[]> {
+  return statAll(uniqueRollouts([...(await walk(CODEX_SESSIONS_DIR)), ...(await walk(CODEX_ARCHIVE_DIR))]));
 }
 
-async function load(discovered?: DiscoverResult): Promise<LoaderResult> {
-  const paths = discovered?.sigPaths ?? (await listRollouts());
-  const { files, unread } = await parseAll(
-    "codex",
-    paths.map((p): ParseJob => ({ kind: "codex", path: p, name: path.basename(p) })),
-  );
+/** The same name before and after a rollout is compressed or archived. */
+const keyOf = (l: LogFile) => path.basename(l.path).replace(/\.zst$/, "");
 
-  let history: HistoryEntry[] = [];
-  try {
-    history = parseCodexHistory(await fsp.readFile(CODEX_HISTORY_FILE, "utf8"));
-  } catch {
-    /* no history file: command counts stay empty */
-  }
-  return mergeFiles(files, { history, unread });
+async function load(discovered?: DiscoverResult): Promise<LoaderResult> {
+  const logs = discovered?.logs ?? (await listRollouts());
+  const { files, unread, kept } = await readLogs("codex", CODEX_HOME, logs.map((l) => ({ ...l, key: keyOf(l) })), ({ path: p }) => ({ kind: "codex", path: p, name: path.basename(p) }));
+
+  // Without them, command counts and names stay empty.
+  const [history, names] = await Promise.all([CODEX_HISTORY_FILE, CODEX_NAMES_FILE].map((f) => fsp.readFile(f, "utf8").catch(() => "")));
+  return mergeFiles(files, { history: parseCodexHistory(history), names: parseCodexNames(names), unread, kept });
 }
 
 export const codexLoader: SourceLoader = {
   source: "codex",
   async discover(): Promise<DiscoverResult> {
-    const sigPaths = await listRollouts();
-    return { source: "codex", present: sigPaths.length > 0, sigPaths, historyPaths: [CODEX_HISTORY_FILE] };
+    return { source: "codex", logs: await listRollouts(), extra: await statAll([CODEX_HISTORY_FILE, CODEX_NAMES_FILE]) };
   },
   load,
 };

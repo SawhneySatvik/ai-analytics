@@ -34,6 +34,21 @@ export interface TwistFacts {
 const rise = (x: number, lo: number, hi: number) => Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
 const total = (list: number[]) => list.reduce((a, b) => a + b, 0);
 
+/** The shortest run of clock hours, across midnight if need be, holding at least `share` of the total. */
+export function tightest(hours: number[], share: number): { hours: number; from: number; to: number; share: number } {
+  const all = total(hours);
+  for (let n = 1; n < 24; n++) {
+    let best = { from: 0, sum: -1 };
+    for (let from = 0; from < 24; from++) {
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += hours[(from + i) % 24];
+      if (sum > best.sum) best = { from, sum };
+    }
+    if (best.sum >= all * share) return { hours: n, from: best.from, to: (best.from + n) % 24, share: best.sum / all };
+  }
+  return { hours: 24, from: 0, to: 0, share: 1 };
+}
+
 export function findTwists(f: TwistFacts): Twist[] {
   const out: Twist[] = [];
   const add = (id: TwistId, score: number, values: Twist["values"]) => {
@@ -88,6 +103,10 @@ export function findTwists(f: TwistFacts): Twist[] {
 
     const weekend = (f.weekdays[0] + f.weekdays[6]) / total(f.weekdays);
     add("weekends", 0.7 * rise(weekend, 2 / 7, 0.5), { share: weekend });
+
+    // The fewest hours in a row that hold nearly every prompt. A working day is not news.
+    const w = tightest(f.hours, 0.95);
+    add("window", 0.75 * rise(1 - w.hours / 24, 0.55, 0.85), { ...w });
 
     const peak = Math.max(...f.hours);
     add("oneHour", 0.7 * rise(peak / typed, 0.13, 0.3), { share: peak / typed, hour: f.hours.indexOf(peak) });

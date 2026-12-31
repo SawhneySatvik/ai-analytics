@@ -1,18 +1,19 @@
 // The Plot twist: one true sentence, standing on the evidence for it.
 
 import { fmtNum } from "../format";
+import { called } from "../tokenYear/period";
 import type { TokenYear, Twist } from "../tokenYear/types";
-import { pct, plural, twistWords } from "../tokenYear/words";
+import { fmtDay, fmtHour, pct, twistWords } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { TOP_LEVEL } from "./lettering";
 import { PALETTES, type Palette } from "./palette";
-import { block, dates, factsLine, GRID, strip } from "./parts";
+import { block, dates, factsLine, GRID, hourKeys, strip, type Key } from "./parts";
 import { dayAt, type SharedYear } from "./shared";
-import { hourAxis, hourMarks } from "./typeCard";
+import { clockHour, hourAxis, hourMarks, isLate } from "./typeCard";
 import { capHeight, drawText, fitSize } from "./type";
 
 type Evidence =
-  | { kind: "bars"; axis: "days" | "hours"; levels: number[]; on: (i: number) => boolean; focus: number }
+  | { kind: "bars"; axis: "days" | "hours"; levels: number[]; on: (i: number) => boolean; focus: number; key: string }
   | { kind: "parts"; parts: { share: number; value: string; label: string; on: boolean }[] };
 
 /** What to draw under each claim. */
@@ -20,12 +21,13 @@ export function evidence(t: Twist, y: TokenYear, s: SharedYear): Evidence {
   const n = (k: string) => Number(t.values[k]);
   const at = (date: string) => s.days.findIndex((_, i) => dayAt(s, i) === date);
   const levels = s.days.map((d) => d.level);
-  const days = (on: (i: number) => boolean, focus: number): Evidence => ({ kind: "bars", axis: "days", levels, on, focus });
+  const days = (key: string, on: (i: number) => boolean, focus: number): Evidence => ({ kind: "bars", axis: "days", levels, on, focus, key });
   const peak = levels.indexOf(TOP_LEVEL);
-  const hours = (on: (i: number) => boolean): Evidence => {
+  const hours = (from: number, count: number): Evidence => {
     const list = hourMarks(y.hours).map((m) => m.level);
+    const on = (i: number) => (clockHour(i) - from + 24) % 24 < count;
     const best = list.reduce((b, l, i) => (on(i) && (b < 0 || l > list[b]) ? i : b), -1);
-    return { kind: "bars", axis: "hours", levels: list, on, focus: best };
+    return { kind: "bars", axis: "hours", levels: list, on, focus: best, key: `${from ? fmtHour(from) : "midnight"} to ${fmtHour((from + count) % 24)}` };
   };
   const split = (share: number, a: [string, string], b: [string, string]): Evidence => ({
     kind: "parts",
@@ -37,39 +39,41 @@ export function evidence(t: Twist, y: TokenYear, s: SharedYear): Evidence {
     case "longestRun":
     case "roundTheClock": {
       const i = at(String(t.values.date));
-      return days((j) => j === i, i);
+      return days(fmtDay(String(t.values.date)), (j) => j === i, i);
     }
     case "halfInDays": {
       const count = n("days");
       const kept = new Set([...y.days].sort((a, b) => b.tokens - a.tokens || (a.date < b.date ? -1 : 1)).slice(0, count).map((d) => d.date));
-      return days((i) => kept.has(dayAt(s, i)), peak);
+      return days("half of the tokens", (i) => kept.has(dayAt(s, i)), peak);
     }
     case "lateBloom": {
       const from = at(String(t.values.date));
-      return days((i) => i >= from, peak >= from ? peak : from);
+      return days("the second half", (i) => i >= from, peak >= from ? peak : from);
     }
     case "vanished": {
       const [from, back] = [at(String(t.values.from)), at(String(t.values.back))];
-      return days((i) => i > from && i < back, Math.round((from + back) / 2));
+      return days("gone", (i) => i > from && i < back, Math.round((from + back) / 2));
     }
     case "unbroken": {
       const [from, to] = [at(String(t.values.from)), at(String(t.values.to))];
-      return days((i) => i >= from && i <= to, levels.reduce((b, l, i) => (i >= from && i <= to && l > levels[b] ? i : b), from));
+      return days("the streak", (i) => i >= from && i <= to, levels.reduce((b, l, i) => (i >= from && i <= to && l > levels[b] ? i : b), from));
     }
     case "weekends": {
       const weekend = (i: number) => [0, 6].includes(new Date(`${dayAt(s, i)}T12:00:00`).getDay());
-      return days(weekend, levels.reduce((b, l, i) => (weekend(i) && (b < 0 || l > levels[b]) ? i : b), -1));
+      return days("weekends", weekend, levels.reduce((b, l, i) => (weekend(i) && (b < 0 || l > levels[b]) ? i : b), -1));
     }
     case "afterMidnight":
-      return hours((h) => h < 5);
+      return hours(0, 5);
+    case "window":
+      return hours(n("from"), n("hours"));
     case "oneHour":
-      return hours((h) => h === n("hour"));
+      return hours(n("hour"), 1);
     case "helpers":
       return split(n("share"), [pct(n("share")), "My agent's agents"], [pct(1 - n("share")), "My agent"]);
     case "bothSides": {
       const both = new Set(y.days.filter((d) => d.tools > 1).map((d) => d.date));
       const on = (i: number) => both.has(dayAt(s, i));
-      return days(on, levels.reduce((b, l, i) => (on(i) && (b < 0 || l > levels[b]) ? i : b), -1));
+      return days("rival agents, same day", on, levels.reduce((b, l, i) => (on(i) && (b < 0 || l > levels[b]) ? i : b), -1));
     }
     case "rereading":
       return split(n("ratio") / (n("ratio") + 1), [fmtNum(Math.round(n("ratio"))), "Read from cache"], ["1", "Written"]);
@@ -84,10 +88,18 @@ export function evidence(t: Twist, y: TokenYear, s: SharedYear): Evidence {
   }
 }
 
+/** What the coloured bars are, in the colours they are drawn in. */
+function keysFor(e: Evidence, p: Palette): Key[] {
+  if (e.kind === "parts") return [];
+  if (e.axis === "days") return [[p.day, e.key]];
+  const lit = e.levels.flatMap((l, i) => (l && e.on(i) ? [isLate(clockHour(i))] : []));
+  return new Set(lit).size > 1 ? hourKeys(p) : [[lit[0] ? p.night : p.day, e.key]];
+}
+
 const LAYOUT: Record<Size, { top: number; words: number; max: number; detail: number; bars: number }> = {
   wide: { top: 56, words: 210, max: 92, detail: 30, bars: 170 },
   tall: { top: 84, words: 470, max: 132, detail: 42, bars: 330 },
-  story: { top: 260, words: 540, max: 140, detail: 46, bars: 420 },
+  story: { top: 260, words: 440, max: 126, detail: 46, bars: 420 },
 };
 
 function draw(e: Evidence, s: SharedYear, size: Size, p: Palette): string {
@@ -123,7 +135,7 @@ function draw(e: Evidence, s: SharedYear, size: Size, p: Palette): string {
     if (!l) return;
     const h = (H * l) / TOP_LEVEL;
     const d = `M${(G.m + i * cell).toFixed(2)} ${(G.base - h).toFixed(1)}h${(cell - gap).toFixed(2)}V${G.base}h-${(cell - gap).toFixed(2)}z`;
-    if (e.on(i) && e.axis === "hours" && (i >= 20 || i < 5)) night += d;
+    if (e.on(i) && e.axis === "hours" && isLate(clockHour(i))) night += d;
     else if (e.on(i)) loud += d;
     else quiet += d;
   });
@@ -157,6 +169,8 @@ export function twist(y: TokenYear, s: SharedYear, size: Size, command: string, 
   const head = block(words.headline, G.m, L.top, width, L.words, { max: L.max, fill: p.ink, leading: 1.02 });
   const gap = L.detail * 0.9;
   const say = block(detail ?? words.detail, G.m, head.bottom + gap + capHeight("text", L.detail) * 0.4, width, L.detail * 2.4, { max: L.detail, fill: p.ink, face: "text", leading: 1.24 });
-  const out = head.svg + say.svg + draw(evidence(t, y, s), s, size, p) + strip(size, p, { line: "The plot twist of my Token Year", handle: s.handle, facts: factsLine(s), command });
+  const proof = evidence(t, y, s);
+  const line = `The plot twist of ${s.handle ? `@${s.handle}'s` : "my"} ${called(s.period).title}`;
+  const out = head.svg + say.svg + draw(proof, s, size, p) + strip(size, p, { line, facts: factsLine(s), command, keys: keysFor(proof, p) });
   return card(size, p, twistAlt(t, s), out);
 }

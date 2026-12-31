@@ -8,8 +8,9 @@ import { isPriced, uncachedCost } from "../pricing";
 import type { MessageRecord, Snapshot, Source } from "../types";
 import { cacheHitRate, emptyUsage, addUsage, totalTokens } from "../usage";
 import { agentType, peakShare } from "./agentType";
-import type { Period } from "./period";
+import { defaultPeriod, parsePeriod, type Period } from "./period";
 import { findTwists } from "./twists";
+import { GRACE_DAYS } from "./words";
 import { TOKEN_YEAR_VERSION, type TokenYear, type YearDay, type YearModel, type YearTool } from "./types";
 
 /** 8pm to 5am. */
@@ -20,10 +21,8 @@ const PUBLIC_FAMILY = /^(opus|sonnet|haiku|fable|mythos)-\d+(-\d+)?$|^gpt-\d+(\.
 /** A model whose name is public knowledge. Anything else may name a client or a private endpoint. */
 const isPublicModel = (key: string) => PUBLIC_FAMILY.test(key) || isPriced(key);
 const OTHER = { key: "other", label: "Other models" };
-const publicModel = (m: MessageRecord) => (isPublicModel(m.model) ? { key: m.model, label: m.modelLabel } : OTHER);
+export const publicModel = (m: MessageRecord) => (isPublicModel(m.model) ? { key: m.model, label: m.modelLabel } : OTHER);
 
-/** Logs that start this many days into a period no longer speak for all of it. */
-const GRACE_DAYS = 7;
 /** Missing prompts, as a share of all, from which the logs count as patchy. */
 const PATCHY = 0.05;
 /** A pause longer than this ends a run: the agent was waiting, not working. */
@@ -112,12 +111,14 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   for (const p of snap.prompts) {
     const day = days.get(dateKey(p.ts));
     if (!day) continue;
+    // An answer to a question ends a run, because the agent was waiting for a person.
+    (promptTimes.get(p.sessionId) ?? promptTimes.set(p.sessionId, []).get(p.sessionId)!).push(p.ts);
+    if (p.answer) continue;
     prompts++;
     day.prompts++;
     const at = new Date(p.ts);
     promptHours[at.getHours()]++;
     promptWeekdays[at.getDay()]++;
-    (promptTimes.get(p.sessionId) ?? promptTimes.set(p.sessionId, []).get(p.sessionId)!).push(p.ts);
   }
 
   const tokens = totalTokens(usage);
@@ -130,11 +131,11 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   const busiest = active.reduce<YearDay | null>((a, d) => (!a || d.tokens > a.tokens ? d : a), null);
   const hours = prompts ? promptHours : replyHours;
   const weekdays = prompts ? promptWeekdays : replyWeekdays;
-  const lost = findLostPrompts(snap, inPeriod);
+  const lost = lostPromptDays(snap).filter(inPeriod);
   const lostSinceFirst = lost.filter((d) => first != null && d >= first).length;
   const gaps = lostSinceFirst > (lostSinceFirst + prompts) * PATCHY;
   const longestRun = findLongestRun(promptTimes, own);
-  const streak = findStreak(list);
+  const streak = longestStreak(list);
 
   return {
     version: TOKEN_YEAR_VERSION,
@@ -201,7 +202,8 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   };
 }
 
-function findStreak(days: YearDay[]): TokenYear["streak"] {
+/** The longest run of days in a row with any tokens. `days` has every date, quiet ones included. */
+export function longestStreak(days: { date: string; tokens: number }[]): TokenYear["streak"] {
   let best: TokenYear["streak"] = { days: 0, from: null, to: null };
   let start = 0;
   days.forEach((d, i) => {
@@ -211,7 +213,7 @@ function findStreak(days: YearDay[]): TokenYear["streak"] {
   return best;
 }
 
-/** Most replies between one prompt and the next, counting only time spent working. */
+/** Most replies between one word from the person and the next, counting only time spent working. */
 function findLongestRun(prompts: Map<string, number[]>, replies: Map<string, number[]>): TokenYear["longestRun"] {
   let best: TokenYear["longestRun"] = null;
   for (const [session, asked] of prompts) {
@@ -248,14 +250,25 @@ function fullest(hoursOfDay: Map<string, Set<number>>): { hours: number; date: s
   return best;
 }
 
-/**
- * Claude Code deletes session logs after a while but keeps its list of typed
- * prompts. Prompts whose session is gone show there was more to this period.
- * Returns the day of each.
- */
-function findLostPrompts(snap: Snapshot, inPeriod: (day: string) => boolean): string[] {
-  return snap.history
-    .filter((h) => h.source === "claude" && h.sessionId && !snap.sessionMeta[h.sessionId] && !h.display.startsWith("/"))
-    .map((h) => dateKey(h.timestamp))
-    .filter(inPeriod);
+/** The day of each prompt whose session log is gone: a sign that there was more to this period. */
+export const lostPromptDays = (snap: Snapshot): string[] => snap.lostPrompts.map(dateKey);
+
+/** The years with anything in them, latest first. */
+export function yearsIn(snap: Pick<Snapshot, "messages">): string[] {
+  const years = new Set<string>();
+  for (const m of snap.messages) if (m.ts) years.add(String(new Date(m.ts).getFullYear()));
+  return [...years].sort().reverse();
+}
+
+/** The years and then the months with something in them, newest first. */
+export function periodsIn(snap: Pick<Snapshot, "messages">): string[] {
+  const months = new Set(snap.messages.filter((m) => m.ts > 0 && totalTokens(m.usage)).map((m) => dateKey(m.ts).slice(0, 7)));
+  return [...yearsIn(snap), ...[...months].sort().reverse()];
+}
+
+/** The current year, or the last one with anything in it. */
+export function yearToShow(snap: Snapshot): TokenYear {
+  const now = buildTokenYear(snap, defaultPeriod());
+  const last = now.totals.activeDays ? null : parsePeriod(yearsIn(snap)[0] ?? "");
+  return last ? buildTokenYear(snap, last) : now;
 }

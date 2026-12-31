@@ -17,10 +17,8 @@ export async function buildSnapshot(discovered?: DiscoverResult[]): Promise<Snap
   const results: LoaderResult[] = [];
   const loadWarnings: string[] = [];
   for (const loader of loaders) {
-    const d = discMap.get(loader.source);
-    if (d && !d.present) continue;
     try {
-      results.push(await loader.load(d));
+      results.push(await loader.load(discMap.get(loader.source)));
     } catch (err) {
       loadWarnings.push(
         `Failed to read ${loader.source} data: ${err instanceof Error ? err.message : "unknown error"}`,

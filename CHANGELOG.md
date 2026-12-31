@@ -2,7 +2,70 @@
 
 Notable changes to **agentmon** (the `agentmon` terminal CLI) and the web
 dashboard. This project follows [Semantic Versioning](https://semver.org).
-Everything is local-first — nothing leaves your machine.
+agentmon reads local logs and uploads nothing.
+
+## [0.3.0] — unreleased — Token Year
+
+The first release after 0.1.1. There is no 0.2.0.
+
+### Added
+
+- **`agentmon year`**: a year with coding agents as cards to post: Poster, Type, Receipt, Plot
+  twist and Roast, each in sizes for X, LinkedIn and stories. The work happens on the computer
+  it runs on. An agent may add its own words with `--story`; it cannot write a figure.
+- **`agentmon month`**: the same cards and links for a month. In the first week it is about the
+  month that just ended. Both dashboards offer every month under Year.
+- **Links and Versus**: `--share` makes a link that holds the year itself, after listing what is
+  in it. `--vs <link>` puts two years next to each other in seven rounds.
+- **For agents**: a paste prompt, a skill (`make-token-year`), a Claude Code plugin
+  (`token-year@agentmon`) and `agentmon mcp` with six tools.
+- **The ledger**: agentmon keeps what each log added up to in `~/.agentmon`, so totals no longer
+  shrink when a coding agent deletes its logs, and next year's Token Year can hold a whole year.
+  Logs that have not changed are not read again. No prompts, replies or code are stored.
+  `agentmon ledger off` stops it; `agentmon ledger delete` removes it.
+- **`agentmon doctor`**: what was read, what is missing and why, and whether your history is safe.
+- **`agentmon web`**: the dashboard in a browser, from the published package, with no clone and no
+  build. The same five sections and the same numbers as the terminal. Every filter, search, sort and
+  opened row is in the address, so Back, reload and bookmarks work. Lists can be searched and sorted,
+  everything works from the keyboard, and it fits a phone.
+- **Spend by subagent, skill, MCP server and effort**, next to model, agent and kind of token, in
+  both dashboards and in `what_drove_spend`. An MCP server is counted for the replies that were
+  first to read its answers; older versions of Claude Code credited it with everything after.
+
+### Changed
+
+- **Node 22.15 or later** is required, up from 18, to read the compressed sessions Codex writes.
+- Every response is counted once. Forked, resumed and copied Codex sessions, and Claude
+  responses split over several files, were counted more than once before.
+- Prices come from a file bundled with each release, generated from models.dev plus sourced
+  corrections, and a model without a public price is named and left out of the total.
+- **The terminal dashboard is rebuilt** in five sections: Year, Spend, Sessions, Projects and
+  Habits. Token Year is the first one: choose a card, save it, copy the post or a link without
+  leaving. Ctrl-K jumps to any session, project or model; `/` searches a list; `f` counts only what
+  is chosen, on every section. Lists and details sit side by side in a wide window.
+- The old screens are part of the five: Models, Sources and Cache are in Spend, Activity and Tools
+  in Habits, and warnings behind `i`.
+- It fits every window from 60 by 16, follows a light or a dark terminal, and works without any
+  color. `--theme` or `AGENTMON_THEME` chooses.
+- The web dashboard's ten pages are now the same five sections, and the old addresses lead to them.
+  The warnings no longer ask you to edit a source file.
+- The site's front page opens with an invented year you can play and the line that makes yours. It
+  is plain HTML with no framework.
+- The site keeps what it counted, so a reload no longer asks for your folder again, and it no longer
+  offers OpenCode, whose database a browser cannot read.
+- Days without any use are drawn in the web charts too, so a quiet month looks quiet.
+- A Codex session is named by the name Codex gives it, no longer by the first words you typed.
+- "Today" and "Last 7 days" in the dashboard start at midnight. `--from 7d` is still exactly
+  seven days back from now.
+
+### Removed
+
+- The old marketing page and its animation library.
+- The local server that needed a clone (`npm run dev` on your own logs), with its API. Use
+  `npx agentmon@latest web`.
+- The table of slash commands. It needed every prompt you ever typed to be read into the page.
+
+Reasons for each of these are in [docs/decisions.md](docs/decisions.md).
 
 ## [0.1.1] — 2026-09-06 — pricing refresh
 
