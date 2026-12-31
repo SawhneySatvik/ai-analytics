@@ -9,6 +9,8 @@ import { PALETTES } from "@core/cards/palette";
 import { fmtCompact } from "@core/format";
 import type { TokenYear } from "@core/tokenYear/types";
 
+import { startRenderer } from "./cards";
+
 const CUBE = [0, 95, 135, 175, 215, 255];
 const nearest = (v: number) => CUBE.reduce((best, c, i) => (Math.abs(c - v) < Math.abs(CUBE[best] - v) ? i : best), 0);
 
@@ -51,7 +53,7 @@ export async function terminalPicture(year: TokenYear, columns: number, depth: n
   const svg = terminalSvg(year, columns);
   if (!svg) return null;
   try {
-    const { Resvg } = await import("@resvg/resvg-js");
+    const Resvg = await startRenderer();
     const { width, height, pixels } = new Resvg(svg, { font: { loadSystemFonts: false } }).render();
     const at = (x: number, y: number) => {
       const i = (y * width + x) * 4;

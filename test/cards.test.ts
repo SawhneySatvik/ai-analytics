@@ -273,6 +273,16 @@ describe("words", () => {
     expect(lines.length).toBeGreaterThan(1);
     for (const l of lines) expect(measure(l, "bold", 40)).toBeLessThanOrEqual(400);
   });
+
+  it("never ends a line inside a name", () => {
+    for (const [name, text] of [["Player one", "Dead heat: Player one 3, @leo 3"], ["Claude Code", "You keep Claude Code and Codex on the same days and hope"], ["Claude Code", "It was all Claude Code again"]]) {
+      for (let width = 240; width < 900; width += 10) {
+        const lines = wrap(text, "bold", 40, width);
+        expect(lines.join(" ")).toBe(text);
+        expect(lines.some((l) => l.includes(name)), `${width}: ${lines.join(" / ")}`).toBe(true);
+      }
+    }
+  });
 });
 
 describe("two people on one card", () => {

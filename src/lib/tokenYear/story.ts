@@ -101,6 +101,7 @@ export function readStory(input: unknown, y: TokenYear, privateNames: Iterable<s
     const raw = v.trim();
     if (!raw) return bad("is empty. Leave it out instead.");
     if (raw.length > 2000) return bad(`is too long. Use at most ${limit} characters.`);
+    if (/^<.*>$/s.test(raw)) return bad("is still the example. Write your own line there.");
 
     const unknown = new Set<string>();
     const plain = raw.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (_, name: string) => {

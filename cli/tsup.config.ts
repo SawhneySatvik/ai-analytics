@@ -6,7 +6,7 @@ import { defineConfig } from "tsup";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Bundle the CLI and the shared `src/lib` data layer into ESM. React, Ink and the
-// optional image renderer stay external and are installed from npm. The worker is
+// image renderer stay external and are installed from npm. The worker is
 // a second entry because worker threads load a file, not a function.
 export default defineConfig({
   entry: { index: "src/index.tsx", worker: "../src/lib/sources/worker.ts" },
@@ -19,7 +19,7 @@ export default defineConfig({
   dts: false,
   minifyWhitespace: true,
   banner: { js: "#!/usr/bin/env node" },
-  external: ["react", "react/*", "ink", "ink/*", "@resvg/resvg-js"],
+  external: ["react", "react/*", "ink", "ink/*", "@resvg/resvg-wasm"],
   // The card lettering is drawn from two open fonts, whose licence travels with them.
   async onSuccess() {
     mkdirSync(path.join(__dirname, "dist/licenses"), { recursive: true });

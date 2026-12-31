@@ -119,10 +119,10 @@ describe("agentmon year", () => {
   });
 
   it("says so when it can only make SVG files", () => {
-    // Stands in for a machine the image renderer has no build for.
+    // Stands in for an install that lost the image renderer.
     const out = home();
     const block = join(out, "block.cjs");
-    writeFileSync(block, `const m = require("node:module"); const real = m._load; m._load = (id, ...r) => { if (id.startsWith("@resvg/resvg-js")) throw new Error("no build"); return real(id, ...r); };`);
+    writeFileSync(block, `require("node:module").registerHooks({ resolve(id, at, next) { if (id.startsWith("@resvg/")) throw new Error("not installed"); return next(id, at); } });`);
     const cards = join(out, "cards");
     mkdirSync(cards);
     const r = year(["--out", cards], { env: { NODE_OPTIONS: `--require ${block}` } });

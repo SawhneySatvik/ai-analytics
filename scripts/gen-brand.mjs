@@ -4,28 +4,19 @@
 //   app/apple-icon.png      — 180px iOS touch icon
 //
 // The social card is drawn by scripts/gen-examples.ts.
-// Rasterized with @resvg/resvg-js (lives in cli/node_modules). Run once and
+// Rasterized with @resvg/resvg-wasm (lives in cli/node_modules). Run once and
 // commit the outputs; re-run if the mascot or wordmark changes.
 //   node scripts/gen-brand.mjs
 
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const require = createRequire(import.meta.url);
-function loadResvg() {
-  for (const p of ["@resvg/resvg-js", join(ROOT, "cli/node_modules/@resvg/resvg-js"), join(ROOT, "node_modules/@resvg/resvg-js")]) {
-    try {
-      return require(p).Resvg;
-    } catch {
-      /* try next */
-    }
-  }
-  throw new Error("@resvg/resvg-js not found (install it in cli/ or root)");
-}
-const Resvg = loadResvg();
+const fromCli = createRequire(join(ROOT, "cli", "package.json"));
+const { initWasm, Resvg } = fromCli("@resvg/resvg-wasm");
+await initWasm(readFileSync(fromCli.resolve("@resvg/resvg-wasm/index_bg.wasm")));
 
 const ACCENT = "#609bfb";
 

@@ -212,7 +212,7 @@ export async function year(argv: string[]): Promise<number> {
         "",
         `To put ${story ? "new" : "your own"} words on the cards, write a story and run this again. For example:`,
         "  npx -y agentmon@latest year --open --story - <<'STORY'",
-        '  {"by": "claude", "roast": ["{{streakDays}} days in a row. Even I was tired."]}',
+        '  {"by": "claude", "roast": ["<the oddest habit in the figures below>", "<a shorter one>"]}',
         "  STORY",
         "",
         storyGuide(y),

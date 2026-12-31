@@ -4,7 +4,7 @@
 //   npm run gen:examples   ->  src/lib/landing/years.json, app/opengraph-image.png,
 //                              app/twitter-image.png, docs/cards/*.png (for the READMEs)
 
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
@@ -35,9 +35,11 @@ async function main() {
   writeFileSync(out, `${JSON.stringify(years)}\n`);
   for (const [id, y] of Object.entries(years)) console.log(id, y.totals.tokens, "tokens on", y.totals.activeDays, "days");
 
-  // The native renderer is a dependency of the command, not of the site.
-  const { Resvg } = createRequire(join(ROOT, "cli", "package.json"))("@resvg/resvg-js");
-  const png = (svg: string) => new Resvg(svg).render().asPng();
+  // The renderer is a dependency of the command, not of the site.
+  const fromCli = createRequire(join(ROOT, "cli", "package.json"));
+  const { initWasm, Resvg } = fromCli("@resvg/resvg-wasm");
+  await initWasm(readFileSync(fromCli.resolve("@resvg/resvg-wasm/index_bg.wasm")));
+  const png = (svg: string): Uint8Array => new Resvg(svg).render().asPng();
   // Imported only now: people.ts reads the file just written.
   const { landingImage } = await import("../src/lib/landing/image");
   const { exampleCard, PEOPLE } = await import("../src/lib/landing/people");

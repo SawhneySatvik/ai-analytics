@@ -80,6 +80,7 @@ export function usageText(y: TokenYear): string {
 
 /** What a placeholder stands for, where its name does not say. */
 const MEANS: Record<string, string> = {
+  repliesPerPrompt: "yours, before they typed again",
   listPrice: "at API prices, not a bill",
   cacheHitRate: "of what went in was read again from cache",
   helperShare: "of tokens went to subagents",
@@ -93,8 +94,16 @@ const MEANS: Record<string, string> = {
   longestRunTime: "of work on that prompt",
 };
 
+/** The figures behind the agent type, in the order of its axes. */
+const TYPE_FIGURES = ["repliesPerPrompt", "topDaysShare", "nightShare"];
+
 /** How an agent adds its own words, with every figure it may use. */
 export function storyGuide(y: TokenYear): string {
+  // A roast must not call someone hands off when the card next to it says hands on.
+  const means = (k: string) => {
+    const axis = y.type?.axes[TYPE_FIGURES.indexOf(k)];
+    return [MEANS[k], axis && `the Type card says "${axisWords(axis).verdict}"`].filter(Boolean).join("; ");
+  };
   const L = STORY_LIMITS;
   const example = { by: "claude", type: "...", twist: "...", roast: ["...", "..."], summary: "..." };
   return [
@@ -102,13 +111,13 @@ export function storyGuide(y: TokenYear): string {
     `  ${JSON.stringify(example)}`,
     `  by       who is writing: ${Object.keys(AUTHORS).join(", ")}`,
     `  type     under the agent type's name, up to ${L.type} characters`,
-    `  twist    under the plot twist, up to ${L.twist}`,
+    `  twist    their comeback under the plot twist, which the card already states, up to ${L.twist}`,
     `  roast    one to three lines, up to ${L.roast} each; the first is set largest`,
     `  summary  a few sentences for this person, not on any card, up to ${L.summary}`,
     "",
     "Write figures only as these placeholders. Digits, spelled-out numbers, links, emoji and",
     "project names are refused, because cards are public and must be right.",
-    ...Object.entries(placeholders(y)).map(([k, v]) => `  {{${k}}}${" ".repeat(Math.max(1, 20 - k.length))}${v}${MEANS[k] ? `  (${MEANS[k]})` : ""}`),
+    ...Object.entries(placeholders(y)).map(([k, v]) => `  {{${k}}}${" ".repeat(Math.max(1, 20 - k.length))}${v}${means(k) && `  (${means(k)})`}`),
     "",
     "Say only what these figures show, and be specific to this person. Be kind: tease habits,","never skill, money, sleep or health.",
     "On a card, type and twist are read as the person speaking (I, my); the roast is you speaking to them.",

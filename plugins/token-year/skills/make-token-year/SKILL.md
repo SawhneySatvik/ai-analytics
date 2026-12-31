@@ -40,23 +40,27 @@ A story is JSON, and every part is optional:
 ```json
 {
   "by": "claude",
-  "type": "I send it back until it is right.",
-  "twist": "Neither of them knows about the other.",
+  "type": "<what they would say about being this type>",
+  "twist": "<their comeback to the Plot twist>",
   "roast": [
-    "You interrupt me every {{repliesPerPrompt}} replies. I count the seconds between them.",
-    "{{streakDays}} days in a row. Even I was tired."
+    "<the oddest habit in the figures, with {{streakDays}} or another in it>",
+    "<a shorter one, about something else>"
   ],
-  "summary": "We worked together on {{activeDays}} days, and {{busiestDay}} was the loudest."
+  "summary": "<a few sentences only they will read>"
 }
 ```
 
 - `by` is who you are: `claude`, `codex`, `opencode` or `other`.
-- `type` and `twist` are the person speaking. `roast` is you speaking to them; its first
-  line is set largest. `summary` is only for them and goes on no card.
+- `type` and `twist` are the person speaking. The card states the twist itself, so `twist`
+  answers it and does not tell it again. `roast` is you speaking to them; its first line is
+  set largest. `summary` is only for them and goes on no card.
 - Write figures only as `{{placeholders}}` from the list it printed. Digits, spelled-out
   numbers, links, emoji and project names are refused.
-- Do not copy the lines above. Pick the one or two figures that are odd about this
-  person and say what they mean, in fewer words than you first want.
+- Pick the one or two figures that are odd about this person and say what they mean, in
+  fewer words than you first want.
+- Figures are checked, your sentences are not. Say only what a figure shows, and read it the
+  way the Type card does; the list says how. "Hands on" is someone who steps in often, not
+  someone who sends work back.
 - Tease habits: hours, streaks, interrupting, switching models. Never skill, money,
   sleep, health or anything you know from outside these figures. If they would not
   laugh reading it aloud to a colleague, write another.

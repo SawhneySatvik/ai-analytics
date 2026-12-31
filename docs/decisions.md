@@ -334,3 +334,19 @@ each time, and the check runs again too.
 
 **A suggested post claims only what we know.** "You can tell exactly what happened to me in
 October" was not something a counter could say.
+
+**The image renderer is WebAssembly and always installed.** It was a native package, listed as
+optional so that a machine without a build could still get SVG files. Then a fresh agent on a
+machine that has a build got SVG files too: one download had failed, and npm does not mention it
+when the package is optional. X and LinkedIn take no SVG, so that person had nothing to post. The
+same renderer as WebAssembly drew all 36 cards we compared exactly alike, and is a smaller download
+(0.95 MB against 1.7). It takes about 40 ms a card instead of 23, which nobody will see.
+
+**The skill's example is not a story.** It had lines good enough to use, so agents used them: one
+put ours on a card word for word, and another read "I send it back until it is right" as a fact
+about the person. It now says what belongs in each place, and the command refuses it unfilled.
+The next agent wrote "7 replies for each prompt means you let it run" beside a Type card that says
+"Hands on", so the list of figures now says how the Type card reads each one.
+
+**A line never ends inside "Claude Code".** The first roast an outside agent wrote broke there, in
+the largest words on the card.

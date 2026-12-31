@@ -76,7 +76,7 @@ export const TOOLS: readonly Tool[] = [
           ...object({
             by: { type: "string", enum: ["claude", "codex", "opencode", "other"], description: "Who is writing." },
             type: { type: "string", description: "Under the agent type's name, as the person speaking. Up to 80 characters." },
-            twist: { type: "string", description: "Under the plot twist, as the person speaking. Up to 100 characters." },
+            twist: { type: "string", description: "Under the plot twist, as the person speaking. The card states the twist, so this answers it. Up to 100 characters." },
             roast: { type: "array", items: { type: "string" }, description: "One to three lines, you speaking to them, up to 100 characters each." },
             summary: { type: "string", description: "A few sentences for this person, shown on the page and not on a card. Up to 500 characters." },
           }),
