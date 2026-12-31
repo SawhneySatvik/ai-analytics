@@ -162,28 +162,24 @@ It reuses this repo's data layer (bundled in) and ships only `ink` + `react`. Se
 
 ## How it works
 
-- **Ingestion** is a source-agnostic orchestrator: each CLI tool has its own loader
-  under `src/lib/sources/` that discovers its files and normalizes them into one
-  shared `MessageRecord` shape, tagged with a `source`. The **per-file parsing** is
-  pure (`sources/claudeParse.ts`, `sources/codexParse.ts`) and shared by both the
-  Node loaders and the in-browser ingest; `src/lib/snapshot.ts` (`finalizeSnapshot`)
-  combines results, materializes cost, and sorts.
-  - **Claude** streams every `~/.claude/projects/**/*.jsonl` transcript (including
-    nested `subagents/`), dedups resumed/forked lines by `uuid`, folds the multiple
-    JSONL lines of one response into a single record per `message.id` (Claude writes
-    one line per content block, all repeating the same `usage` — naive summing
-    overcounts output ~4.7×), reads the final `message.usage` directly, and counts
-    subagent/sidechain tokens.
-  - **Codex** reads `~/.codex/sessions/**/rollout-*.jsonl` and derives per-turn usage
-    by **diffing the cumulative `total_token_usage`** between `token_count` events
-    (the per-event `last_token_usage` is unreliable on older builds), reconciling
-    exactly to each session's final total. The model name comes from `turn_context`.
-  - **OpenCode** reads the SQLite DB at `~/.local/share/opencode/opencode.db` via
-    Node's built-in `node:sqlite` (no extra dependency), one record per assistant
-    `message`. OpenCode persists a real USD `cost`, so that value is used as-is
-    (`0` for free/local models is correct). *Local/TUI only for now.*
-- **Caching** (`src/lib/cache.ts`) parses once and reuses the result until the files'
-  mtime/size signature changes. The **Refresh** button forces a rebuild.
+- **Reading** (`src/lib/sources/`): each tool has a loader that finds its logs and a parser
+  that turns one log into one shared shape. Parsers are pure, so the browser uses the same
+  ones, and they run in worker threads on a computer. Then `merge.ts` counts every response
+  once, by its id, however many files a resumed, forked or copied session left it in.
+  - **Claude Code**: `~/.claude/projects/**/*.jsonl`, subagents included. One response is
+    logged on several lines that repeat its usage; it is counted once.
+  - **Codex**: `~/.codex/sessions` and `archived_sessions`, compressed ones too. Usage comes
+    from the record of each response, or from the running total in versions without one.
+  - **OpenCode**: its SQLite database, through Node's built-in `node:sqlite`. A cost it
+    recorded is used as it is. Not available in the hosted app.
+- **The ledger** (`src/lib/ledger/`): a small database in `~/.agentmon` that keeps what each
+  log added up to. A log that has not changed is not opened again, one that grew is read from
+  where it stopped, and one that was deleted still counts. Coding agents delete old logs, so
+  without it your totals shrink. It holds token counts, times, folders, session titles and
+  the names of models, tools, skills, agents and branches; never a prompt, a reply or code.
+  If it cannot be used, the logs are read in full. `agentmon ledger off` turns it off.
+- **Checking** (`src/lib/doctor.ts`): `agentmon doctor` says what was read, what is missing
+  and why, and whether next year's history is safe.
 - **Aggregation** (`src/lib/aggregate.ts`) computes all summaries/breakdowns from the
   in-memory records, scoped by the global filters. The same pure response builders
   (`src/lib/responses.ts`) back both the API routes and the in-browser static client,
@@ -208,6 +204,8 @@ Environment variables (apply to the local app and the TUI):
 - `ANALYTICS_SOURCES` — comma-separated list of tools to ingest
   (e.g. `claude,codex,opencode`; defaults to all). Set `ANALYTICS_SOURCES=claude`
   for the Claude-only view.
+- `AGENTMON_HOME`: where the ledger lives (defaults to `~/.agentmon`).
+- `AGENTMON_LEDGER=off`: neither read nor write the ledger.
 
 ## Scripts
 

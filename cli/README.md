@@ -84,6 +84,8 @@ r   refresh       ?   help              q / Ctrl-C      quit
 ```
 agentmon [options]          the dashboard
 agentmon year [options]     your Token Year; see agentmon year --help
+agentmon doctor             what the numbers cover, and what they leave out
+agentmon ledger             the record that outlives your logs: on, off, delete
 agentmon mcp                figures for your coding agent, over MCP
 
   --from <when>     all, an age like 7d, 24h or 6w, or a date like 2026-11-18
@@ -106,11 +108,21 @@ CLAUDE_HOME        alternate Claude dir   (default: ~/.claude)
 CODEX_HOME         alternate Codex dir    (default: ~/.codex)
 OPENCODE_HOME      alternate OpenCode dir (default: ~/.local/share/opencode)
 ANALYTICS_SOURCES  comma list, e.g. claude,codex   (default: all)
+AGENTMON_HOME      where the ledger lives (default: ~/.agentmon)
+AGENTMON_LEDGER    off: neither read nor write the ledger
 ```
+
+## Your history, kept
+
+Claude Code deletes session logs after 30 days unless you change that, and your totals would shrink with them. So agentmon keeps its own record in `~/.agentmon/ledger.db` of what each log added up to. Run agentmon at least once a month and next year's Token Year will have the whole year in it. It also makes every run after the first much faster.
+
+The ledger holds token counts, times, project folders, session titles, and the names of models, tools, skills, agents and branches. It never holds a prompt, a reply or code, and only your user account can read it. `agentmon ledger off` stops it and `agentmon ledger delete` removes it.
+
+`agentmon doctor` lists what was read, what is missing and why.
 
 ## Privacy
 
-Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in your cards or to the agent that asked. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
+Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in your cards or to the agent that asked. It writes the cards you ask for and its own record in `~/.agentmon`. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
 
 ## Author
 

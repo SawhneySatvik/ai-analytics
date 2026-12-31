@@ -7,7 +7,7 @@ import type { WorkerReply } from "./pool";
 
 parentPort?.on("message", (job: ParseJob) => {
   parseFile(job).then(
-    (file) => parentPort!.postMessage({ ok: true, file } satisfies WorkerReply),
+    (read) => parentPort!.postMessage({ ok: true, read } satisfies WorkerReply),
     (e) => parentPort!.postMessage({ ok: false, error: e instanceof Error ? e.message : String(e) } satisfies WorkerReply),
   );
 });

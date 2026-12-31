@@ -170,7 +170,6 @@ export class ClaudeParser implements FileParser {
       known.usage = message.usage;
       if (Number.isFinite(ts) && ts >= known.msg.ts) {
         known.msg.ts = ts;
-        known.msg.timestamp = o.timestamp as string;
       }
       known.msg.toolCalls.push(...names);
       known.msg.toolIds.push(...ids);
@@ -183,12 +182,9 @@ export class ClaudeParser implements FileParser {
       usage: message.usage,
       msg: {
         messageId: id,
-        uuid: uuid ?? id,
-        requestId: str(o.requestId),
         sessionId: out.sessionId,
         projectPath: "",
         ts: Number.isFinite(ts) ? ts : 0,
-        timestamp: str(o.timestamp) ?? "",
         source: "claude",
         vendor: model.vendor,
         model: model.key,
@@ -223,7 +219,6 @@ export class ClaudeParser implements FileParser {
         this.out.messages.push({
           ...msg,
           messageId: `${msg.messageId}#advisor${i}`,
-          uuid: `${msg.uuid}#advisor${i}`,
           vendor: model.vendor,
           model: model.key,
           rawModel: a.model || "unknown",

@@ -123,7 +123,7 @@ describe("a history full of private text", () => {
     expect(answers[1].text).toContain("8 replies");
     expect(leaks(answers)).toEqual([]);
     expect(leaks(contents(join(hostile, "token-year-2026")))).toEqual([]);
-    expect(readdirSync(hostile).sort()).toEqual([".claude", ".codex", "token-year-2026"]);
+    expect(readdirSync(hostile).sort()).toEqual([".agentmon", ".claude", ".codex", "token-year-2026"]);
     expect(leaks(await h.call("what_drove_spend", { period, project_names: true }))).toEqual(["acme-merger"]);
     expect(await h.close()).toEqual({ code: 0, err: "" });
     remove(hostile);

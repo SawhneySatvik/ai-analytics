@@ -27,6 +27,12 @@ export function fmtCompact(n: number | null | undefined): string {
   return String(n);
 }
 
+export function fmtBytes(n: number): string {
+  if (n < 1e3) return `${n} bytes`;
+  for (const [size, unit] of [[1e9, "GB"], [1e6, "MB"]] as const) if (n >= size * 0.995) return `${(n / size).toFixed(n >= size * 9.95 ? 0 : 1)} ${unit}`;
+  return `${Math.round(n / 1e3)} KB`;
+}
+
 export function fmtTokens(n: number | null | undefined): string {
   return fmtCompact(n);
 }

@@ -14,7 +14,7 @@ import type { Snapshot } from "@core/types";
 import { describeOptions, oneOf, parse, UsageError, type Options } from "../args.js";
 import { canOpen, openPath, type MadeCard } from "../cards.js";
 import { ask, copyText } from "../clipboard.js";
-import { loadSnapshot } from "../data.js";
+import { ledgerIsOn, loadSnapshot } from "../data.js";
 import { drawCards, keptStory, linkFor, readHandle, readPeriod, readRival, saidOnCards, type Told } from "../draw.js";
 import { VERSION } from "../meta.js";
 import { terminalPicture, wrapText } from "../terminalCard.js";
@@ -77,7 +77,7 @@ async function loadStory(from: string, year: TokenYear, snap: Snapshot): Promise
 
 /** Why there is nothing to draw, and what to try. */
 function nothing(year: TokenYear, snap: Snapshot): string {
-  const years = new Set(snap.messages.map((m) => new Date(m.timestamp).getFullYear()).filter(Number.isFinite));
+  const years = new Set(snap.messages.map((m) => m.ts).filter(Boolean).map((ts) => new Date(ts).getFullYear()));
   if (!years.size) return "No Claude Code, Codex or OpenCode history was found on this machine, so there is no year to draw yet.\n";
   const known = [...years].sort();
   return `No activity in ${year.period.label}. The logs on this machine cover ${known.join(", ")}: try --period ${known.at(-1)}.\n`;
@@ -189,7 +189,7 @@ export async function year(argv: string[]): Promise<number> {
         loud = Math.max(0, loud - fact.length - 1);
       }
     }
-    const notes = caveats(y);
+    const notes = caveats(y, ledgerIsOn());
     if (notes.length) out.push("", paint("1", "Before you trust the total"), ...notes.flatMap((n) => wrapText(`- ${n}`, columns, 2)));
     out.push("", `${images} images are in ${paint("1", tilde(folder))}`, opened ? "The page showing them is open in your browser." : `Open ${tilde(page)} to see them all.`);
     if (story && !written) out.push(paint("2", `The words are the ones from last time. Delete ${tilde(join(folder, "story.json"))} to drop them.`));
@@ -197,7 +197,7 @@ export async function year(argv: string[]): Promise<number> {
     if (rival && link) out.push("", paint("1", "Send this back. It opens to the match:"), link, "", ...wrapText(`It holds both years: how busy each day was, the totals, your agent type, tools and habits, and ${handle ? "your name" : "no name for you, unless you add --handle yourname"}. ${NOT_IN_LINK} ${LINK_PRIVACY}`, columns).map((l) => paint("2", l)));
     else if (link) out.push(paint("2", "Add --share for a link a friend can put their year next to."));
   } else {
-    out.push(reportText(y), "");
+    out.push(reportText(y, ledgerIsOn()), "");
     if (story?.summary) out.push(`Summary: ${story.summary}`, "");
     if (match) out.push(match.line, match.dates, ...aligned(match.rows).map((l) => `  ${l}`), "");
     out.push(`Made ${images} images in ${folder}`, `Page showing them all: ${page}${opened ? " (opened)" : ""}`, "");

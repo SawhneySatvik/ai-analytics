@@ -19,7 +19,9 @@ sandbox, ask for that and for writing to the home folder. For another period add
 
 If you have the agentmon tools `token_year` and `render_card`, use those instead.
 
-It prints the highlights, where the cards are, and the figures you may use.
+It prints the highlights, where the cards are, and the figures you may use. Besides the
+cards it keeps a small record in `~/.agentmon`, so the totals outlive the logs: no prompts,
+replies or code. `npx agentmon ledger off` stops that.
 
 ## 2. Tell them what the logs miss
 

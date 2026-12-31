@@ -16,6 +16,9 @@ export function fmtDay(day: string): string {
   return `${d} ${MONTH_SHORT[m - 1]}`;
 }
 
+/** With its year: 5 Jun 2026. */
+export const fmtDate = (day: string) => `${fmtDay(day)} ${day.slice(0, 4)}`;
+
 export function weekdayOf(day: string): string {
   const [y, m, d] = parts(day);
   return WEEKDAY[new Date(y, m - 1, d, 12).getDay()];
@@ -79,8 +82,8 @@ export function coverageNotes(y: TokenYear): string[] {
 }
 
 /** How to have more to show next time. We say how; we do not change settings. */
-export const KEEP_HISTORY_TIP =
-  "By default, Claude Code deletes session logs after 30 days. To keep a year, set \"cleanupPeriodDays\": 400 in ~/.claude/settings.json.";
+export const keepHistoryTip = (remembers: boolean) =>
+  `By default, Claude Code deletes session logs after 30 days. ${remembers ? "agentmon remembers the ones it has read, so run it at least once a month, or" : "To keep a year,"} set "cleanupPeriodDays": 400 in ~/.claude/settings.json.`;
 
 // ── agent type ───────────────────────────────────────────────────────────────
 

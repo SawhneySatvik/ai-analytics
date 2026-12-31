@@ -62,9 +62,10 @@ describe("threads", () => {
     expect(snap.prompts).toHaveLength(0);
   });
 
-  it("names the session after the first real prompt, in either format", () => {
+  it("counts real prompts only, in either format, and keeps nothing of what they say", () => {
     const old = codexFile(NAME, meta(), event("event_msg", { type: "user_message", message: "<environment_context>x</environment_context>" }), event("event_msg", { type: "user_message", message: "fix the  cart" }), turn(), record("r1", codexUsage(1, 0, 1)));
-    expect(old).toMatchObject({ title: "fix the cart", prompts: [expect.anything()] });
+    expect(old.prompts).toHaveLength(1);
+    expect(JSON.stringify(old)).not.toMatch(/fix the|cart/);
     const item = (id: string) => event("event_msg", { type: "item_completed", item: { type: "UserMessage", id, content: [{ type: "text", text: "fix the cart" }] } });
     expect(codexFile(NAME, meta(), item("i1"), item("i1")).prompts).toHaveLength(1);
   });
@@ -87,7 +88,7 @@ describe("compressed sessions", () => {
     const text = lines(meta(), turn(), record("r1", codexUsage(1000, 0, 50)));
     const dir = mkdtempSync(join(tmpdir(), "agentmon-"));
     writeFileSync(join(dir, `${NAME}.zst`), zstdCompressSync(text));
-    const parsed = await parseFile({ kind: "codex", path: join(dir, `${NAME}.zst`), name: `${NAME}.zst` });
+    const { file: parsed } = await parseFile({ kind: "codex", path: join(dir, `${NAME}.zst`), name: `${NAME}.zst` });
     expect(sum(parsed.messages)).toBe(1050);
   });
 

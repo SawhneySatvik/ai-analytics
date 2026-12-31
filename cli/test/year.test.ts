@@ -6,7 +6,7 @@ import { PROFILES, synthesize, writeHome } from "../../scripts/synth";
 import { fmtCompact } from "../../src/lib/format";
 import { readLink } from "../../src/lib/share/link";
 import { leaks, writeHostileHome } from "../../test/support/hostile";
-import { contents, newHome, pngSize, remove, run } from "./home";
+import { contents, newHome, pngSize, remove, run, FIRST_RUN } from "./home";
 
 const FIVE = ["poster", "receipt", "roast", "twist", "type"];
 const homes: string[] = [];
@@ -24,7 +24,7 @@ describe("agentmon year", () => {
   it("makes every card in every size, in the home folder and not where it was run", () => {
     const cwd = home();
     const r = year(["--handle", "mia_builds"], { cwd });
-    expect([r.code, r.err]).toEqual([0, ""]);
+    expect([r.code, r.err]).toEqual([0, FIRST_RUN]);
     const folder = join(typical, "token-year-2026");
     expect(readdirSync(folder).sort()).toEqual(["index.html", ...FIVE.flatMap((c) => [`${c}-story.png`, `${c}-tall.png`, `${c}.png`])].sort());
     for (const c of FIVE) {
@@ -156,7 +156,7 @@ describe("sharing", () => {
     const out = home();
     // No --period: a friend's link is answered with the period it is about.
     const r = run(friend, ["year", "--vs", `'${link}'`, "--handle", "leo", "--out", out]);
-    expect([r.code, r.err]).toEqual([0, ""]);
+    expect([r.code, r.err]).toEqual([0, FIRST_RUN]);
     expect(readdirSync(out).filter((f) => f.endsWith(".png"))).toHaveLength(18);
     expect(pngSize(join(out, "versus.png"))).toEqual([1200, 675]);
     expect(r.out).toMatch(/@mia_builds beats @leo, \d to \d/);

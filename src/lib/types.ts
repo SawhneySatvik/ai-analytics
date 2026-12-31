@@ -46,11 +46,8 @@ export interface TokenUsage {
 /** One generation (one turn), deduped to exactly one record per message.id. */
 export interface MessageRecord {
   messageId: string;
-  uuid: string;
-  requestId: string | null;
   sessionId: string; // parent session (path-derived; subagents roll up here)
   projectPath: string;
-  timestamp: string; // ISO-8601 UTC
   ts: number; // epoch ms
   source: Source; // which CLI tool produced this record
   vendor: Vendor;
@@ -172,6 +169,15 @@ export interface DataHealth {
   /** models with no price on file: counted in tokens, excluded from dollars */
   unpriced: { key: string; label: string; calls: number; tokens: number }[];
   malformedLines: number;
+  /** logs that are gone from disk and counted from the ledger */
+  kept: KeptLogs[];
+}
+
+export interface KeptLogs {
+  source: Source;
+  files: number;
+  /** of those, read by a version that has since learned to read better */
+  olderReader: number;
 }
 
 /** The full in-memory snapshot, cached and invalidated by file signature. */

@@ -1,7 +1,7 @@
 import { SOURCE_ORDER } from "@core/models";
 import { closest, describeOptions, oneOf, parse, parseSince, SCOPES, UsageError, type Options } from "./args.js";
 import { summaryJson, summaryText } from "./commands/summary.js";
-import { loadSnapshot, type Filters } from "./data.js";
+import { ledgerNotice, loadSnapshot, type Filters } from "./data.js";
 import { CREDIT_LINE, STAR_LINE, VERSION } from "./meta.js";
 
 const OPTIONS: Options = {
@@ -17,6 +17,8 @@ const OPTIONS: Options = {
 // Loaded only when asked for, so each starts as fast as it can.
 const COMMANDS: Record<string, { help: string; load: () => Promise<(argv: string[]) => Promise<number>> }> = {
   year: { help: "your Token Year: the year as cards to post", load: async () => (await import("./commands/year.js")).year },
+  doctor: { help: "what the numbers cover, and what they leave out", load: async () => (await import("./commands/doctor.js")).doctor },
+  ledger: { help: "the record that outlives your logs: on, off, delete", load: async () => (await import("./commands/ledger.js")).ledger },
   mcp: { help: "lets your coding agent ask about your usage", load: async () => (await import("./commands/mcp.js")).mcp },
 };
 
@@ -53,7 +55,11 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 async function run(argv: string[]): Promise<number> {
-  if (Object.hasOwn(COMMANDS, argv[0] ?? "")) return (await COMMANDS[argv[0]].load())(argv.slice(1));
+  if (Object.hasOwn(COMMANDS, argv[0] ?? "")) {
+    const code = await (await COMMANDS[argv[0]].load())(argv.slice(1));
+    if (argv[0] !== "mcp" && !argv.includes("--json")) process.stderr.write(ledgerNotice());
+    return code;
+  }
   const args = parse(argv, OPTIONS);
   if (args.has("help")) {
     process.stdout.write(HELP);
@@ -81,6 +87,7 @@ async function run(argv: string[]): Promise<number> {
     const snap = await loadSnapshot();
     const json = args.has("json");
     process.stdout.write(json ? JSON.stringify(summaryJson(snap, filters), null, 2) + "\n" : summaryText(snap, filters));
+    if (!json) process.stderr.write(ledgerNotice());
     return 0;
   }
 

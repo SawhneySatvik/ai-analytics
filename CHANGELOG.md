@@ -4,6 +4,20 @@ Notable changes to **agentmon** (the `agentmon` terminal CLI) and the web
 dashboard. This project follows [Semantic Versioning](https://semver.org).
 agentmon reads local logs and uploads nothing.
 
+## [0.3.0] — unreleased
+
+### Added
+
+- **The ledger**: agentmon keeps what each log added up to in `~/.agentmon`, so totals no longer
+  shrink when a coding agent deletes its logs, and next year's Token Year can hold a whole year.
+  Logs that have not changed are not read again. No prompts, replies or code are stored.
+  `agentmon ledger off` stops it; `agentmon ledger delete` removes it.
+- **`agentmon doctor`**: what was read, what is missing and why, and whether your history is safe.
+
+### Changed
+
+- A Codex session is named by the name Codex gives it, no longer by the first words you typed.
+
 ## [0.2.0] — unreleased — Token Year
 
 ### Added

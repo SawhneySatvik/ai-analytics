@@ -560,7 +560,7 @@ export function sessionTimeline(messages: MessageRecord[]): TimelinePoint[] {
     .sort((a, b) => a.ts - b.ts)
     .map((m) => ({
       ts: m.ts,
-      timestamp: m.timestamp,
+      timestamp: m.ts ? new Date(m.ts).toISOString() : "",
       model: m.model,
       modelLabel: m.modelLabel,
       input: m.usage.input,

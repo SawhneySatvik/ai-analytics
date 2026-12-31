@@ -5,7 +5,7 @@ import { toShared } from "../cards/shared";
 import { fmtCompact, fmtNum } from "../format";
 import { placeholders, STORY_LIMITS, AUTHORS } from "./story";
 import type { TokenYear } from "./types";
-import { axisWords, busiestLine, coverageDates, coverageNotes, fmtDay, KEEP_HISTORY_TIP, pct, plural, TYPE_WORDS, twistWords } from "./words";
+import { axisWords, busiestLine, coverageDates, coverageNotes, fmtDay, keepHistoryTip, pct, plural, TYPE_WORDS, twistWords } from "./words";
 
 export interface Highlight {
   label: string;
@@ -37,19 +37,19 @@ export function highlights(y: TokenYear): { title: string; facts: string; rows: 
   return { title: totalLine(s), facts: factsLine(s), rows };
 }
 
-/** What to know before trusting the total. The history tip only when it would help. */
-export function caveats(y: TokenYear): string[] {
+/** What to know before trusting the total. The history tip only when it would help; `remembers` when the ledger is on. */
+export function caveats(y: TokenYear, remembers = false): string[] {
   const notes = coverageNotes(y);
   const claude = y.tools.some((t) => t.source === "claude");
-  return claude && (!y.coverage.complete || y.coverage.gaps) ? [...notes, KEEP_HISTORY_TIP] : notes;
+  return claude && (!y.coverage.complete || y.coverage.gaps) ? [...notes, keepHistoryTip(remembers)] : notes;
 }
 
-export function reportText(y: TokenYear): string {
+export function reportText(y: TokenYear, remembers = false): string {
   const h = highlights(y);
   if (!h) return `No activity in ${y.period.label}.`;
   const width = Math.max(...h.rows.map((r) => r.label.length)) + 2;
   const lines = [h.title, h.facts, "", ...h.rows.map((r) => `${r.label.padEnd(width)}${r.text}${r.detail ? ` (${r.detail.replace(/\.$/, "")})` : ""}`)];
-  const notes = caveats(y);
+  const notes = caveats(y, remembers);
   if (notes.length) lines.push("", "Before you trust the total:", ...notes.map((n) => `- ${n}`));
   return lines.join("\n");
 }

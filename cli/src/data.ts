@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 
 import { getSnapshot } from "@core/cache";
+import { ledgerStatus } from "@core/ledger/store";
 import { setParseWorker } from "@core/sources/pool";
 import {
   applyFilters,
@@ -92,6 +93,15 @@ if (existsSync(worker)) setParseWorker(worker);
 export async function loadSnapshot(force = false): Promise<Snapshot> {
   return getSnapshot(force);
 }
+
+/** Said once, by the run that starts the ledger, because it is the first thing agentmon keeps. */
+export function ledgerNotice(): string {
+  const s = ledgerStatus();
+  return s?.state === "on" && s.created
+    ? "\nagentmon now keeps its own record in ~/.agentmon, so your totals still count after your\nagents delete old logs. It holds no prompts or code. To stop: npx agentmon ledger off\n"
+    : "";
+}
+export const ledgerIsOn = () => ledgerStatus()?.state === "on";
 
 /** Apply filters and compute everything the screens need, in one pass. */
 export function derive(snap: Snapshot, filters: Filters): Derived {

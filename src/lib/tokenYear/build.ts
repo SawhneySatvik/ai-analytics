@@ -131,7 +131,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   const busiest = active.reduce<YearDay | null>((a, d) => (!a || d.tokens > a.tokens ? d : a), null);
   const hours = prompts ? promptHours : replyHours;
   const weekdays = prompts ? promptWeekdays : replyWeekdays;
-  const lost = findLostPrompts(snap, inPeriod);
+  const lost = lostPromptDays(snap).filter(inPeriod);
   const lostSinceFirst = lost.filter((d) => first != null && d >= first).length;
   const gaps = lostSinceFirst > (lostSinceFirst + prompts) * PATCHY;
   const longestRun = findLongestRun(promptTimes, own);
@@ -254,9 +254,8 @@ function fullest(hoursOfDay: Map<string, Set<number>>): { hours: number; date: s
  * prompts. Prompts whose session is gone show there was more to this period.
  * Returns the day of each.
  */
-function findLostPrompts(snap: Snapshot, inPeriod: (day: string) => boolean): string[] {
+export function lostPromptDays(snap: Snapshot): string[] {
   return snap.history
     .filter((h) => h.source === "claude" && h.sessionId && !snap.sessionMeta[h.sessionId] && !h.display.startsWith("/"))
-    .map((h) => dateKey(h.timestamp))
-    .filter(inPeriod);
+    .map((h) => dateKey(h.timestamp));
 }

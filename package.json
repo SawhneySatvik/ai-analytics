@@ -1,6 +1,6 @@
 {
   "name": "agentmon-web",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Local-first web dashboard for Claude Code, Codex and OpenCode usage.",
   "author": "Satvik Sawhney (https://satviksawhney.vercel.app)",

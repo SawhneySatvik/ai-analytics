@@ -17,7 +17,7 @@ const READS = { readOnlyHint: true, openWorldHint: false } as const;
 const object = (properties: Record<string, Schema>, required: string[] = []): Schema => ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false });
 
 const load = async () => {
-  const [{ loadSnapshot }, { buildTokenYear }, period, report, spend, story, contents, draw] = await Promise.all([
+  const [{ ledgerIsOn, loadSnapshot }, { buildTokenYear }, period, report, spend, story, contents, draw] = await Promise.all([
     import("../data.js"),
     import("@core/tokenYear/build"),
     import("@core/tokenYear/period"),
@@ -27,7 +27,7 @@ const load = async () => {
     import("@core/share/contents"),
     import("../draw.js"),
   ]);
-  return { snap: await loadSnapshot(), buildTokenYear, ...period, ...report, ...spend, ...story, ...contents, ...draw };
+  return { snap: await loadSnapshot(), ledgerIsOn, buildTokenYear, ...period, ...report, ...spend, ...story, ...contents, ...draw };
 };
 type Core = Awaited<ReturnType<typeof load>>;
 
@@ -58,7 +58,7 @@ export const TOOLS: readonly Tool[] = [
     (core, a) => {
       const y = core.buildTokenYear(core.snap, period(core, a.period, undefined));
       if (!y.totals.activeDays) return core.reportText(y);
-      return [core.reportText(y), "", "To make the cards, call render_card. You may pass a story in your own words.", "", core.storyGuide(y)].join("\n");
+      return [core.reportText(y, core.ledgerIsOn()), "", "To make the cards, call render_card. You may pass a story in your own words.", "", core.storyGuide(y)].join("\n");
     },
   ),
   tool(
@@ -66,7 +66,7 @@ export const TOOLS: readonly Tool[] = [
       name: "render_card",
       title: "Make Token Year cards",
       description:
-        "Draws Token Year cards as PNG files on this machine and returns their paths, a page showing them all, and a post to go with each. Writes only to a token-year folder in the home folder, replacing cards made there before and keeping the words of an earlier story unless you pass a new one. Nothing is uploaded or posted.",
+        "Draws Token Year cards as PNG files on this machine and returns their paths, a page showing them all, and a post to go with each. Puts them in a token-year folder in the home folder, replacing cards made there before and keeping the words of an earlier story unless you pass a new one. Nothing is uploaded or posted.",
       inputSchema: object({
         card: { type: "string", enum: CARDS, description: "One card. Left out, all are made. versus needs vs." },
         period: PERIOD,

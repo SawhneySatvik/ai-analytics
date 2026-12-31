@@ -350,3 +350,41 @@ The next agent wrote "7 replies for each prompt means you let it run" beside a T
 
 **A line never ends inside "Claude Code".** The first roast an outside agent wrote broke there, in
 the largest words on the card.
+
+## The ledger
+
+**It stores what each log held, not daily totals.** A resumed session copies its earlier lines
+into a new file. With daily totals, deleting the first file and keeping the second would count
+those lines twice. Keeping one entry per log, and merging entries the way logs are merged, counts
+each response once whether its log is still there or not.
+
+**It is SQLite, with one compressed row per log.** `node:sqlite` comes with Node 22.15, is
+already used for OpenCode, and copes with two copies running at once. It is experimental in Node
+22, so nothing depends on it: a ledger that is locked, unwritable, damaged or from a newer version
+means the logs are read in full and the numbers are the same. A damaged file is set aside, never
+deleted, because it may be the only record of something.
+
+**An entry remembers which version of the reader made it.** When a parser learns something, logs
+that are still on disk are read again. Those that are gone cannot be, and `doctor` counts them.
+Names and makers of models are not stored but worked out from the model's id, so those improve
+for old days too.
+
+**A log that is still growing is read from where it stopped**, if it is over 1 MB and three days
+old at most. Before trusting that place, the start of the file and the 4 KB before it are
+compared with what they were. A file that was rewritten is read from the top.
+
+**No prompt text, so no Codex titles taken from prompts.** agentmon used to name a Codex session
+after the first 120 characters typed into it. Codex now keeps names of its own; those are used,
+and read fresh each time instead of stored. A session without one is shown by its project.
+
+**The first run says so, once.** It is the first thing agentmon leaves on a computer apart from
+cards someone asked for.
+
+**Claude Code's `stats-cache.json` is shown by `doctor` and used nowhere else.** It has daily
+totals for months whose logs are gone, but it was reported to count replies more than once before
+2.1.354, and its older months do not agree with its newer ones. It stands on its own line, as
+reported by Claude Code and unverified. The first plan was to import those days; a total that
+mixes them in could not be defended.
+
+**A session OpenCode deletes is kept too**, but a database that cannot be opened is not taken for
+an empty one.

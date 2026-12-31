@@ -1,6 +1,6 @@
 {
   "name": "agentmon",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Token Year: your year with coding agents as cards to post, plus a terminal dashboard. Counts local Claude Code, Codex and OpenCode logs; uploads nothing.",
   "author": "Satvik Sawhney (https://satviksawhney.vercel.app)",
   "homepage": "https://github.com/SawhneySatvik/ai-analytics#readme",

@@ -9,7 +9,7 @@ import { EmptyState, ErrorNote, PageSkeleton } from "@/components/ui";
 import { cardPng, svgUrl } from "@/lib/browser/cardImage";
 import { HANDLE, renderCard, SIZES, SIZE_IDS, TEMPLATES, type Size, type TemplateId } from "@/lib/cards";
 import type { YearResponse } from "@/lib/responses";
-import { coverageDates, coverageNotes, KEEP_HISTORY_TIP } from "@/lib/tokenYear/words";
+import { coverageDates, coverageNotes, keepHistoryTip } from "@/lib/tokenYear/words";
 import { cn } from "@/lib/utils";
 
 // Versus needs somebody else's link, so it is made from one.
@@ -196,7 +196,7 @@ export default function TokenYearPage() {
           {coverageNotes(year).map((n) => (
             <p key={n}>{n}</p>
           ))}
-          <p>{KEEP_HISTORY_TIP}</p>
+          <p>{keepHistoryTip(true)}</p>
         </section>
       )}
     </div>

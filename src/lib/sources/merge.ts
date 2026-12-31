@@ -4,7 +4,7 @@
 
 import { decodeProjectDir, projectRoot } from "../projectPath";
 import { totalTokens } from "../usage";
-import type { HistoryEntry, SessionMeta } from "../types";
+import type { HistoryEntry, KeptLogs, SessionMeta } from "../types";
 import {
   emptyDiagnostics,
   type LoaderResult,
@@ -23,7 +23,7 @@ function inOrder(files: ParsedFile[]): ParsedFile[] {
 
 export function mergeFiles(
   files: ParsedFile[],
-  extra: { history?: HistoryEntry[]; unread?: UnreadFile[] } = {},
+  extra: { history?: HistoryEntry[]; names?: Map<string, string>; unread?: UnreadFile[]; kept?: KeptLogs | null } = {},
 ): LoaderResult {
   const diagnostics = emptyDiagnostics();
   const ordered = inOrder(files);
@@ -96,7 +96,7 @@ export function mergeFiles(
   }
 
   const sessionMeta = new Map<string, SessionMeta>();
-  for (const [id, { rank: _rank, ...meta }] of sessions) sessionMeta.set(id, meta);
+  for (const [id, { rank: _rank, ...meta }] of sessions) sessionMeta.set(id, { ...meta, title: extra.names?.get(id) ?? meta.title });
 
   return {
     messages: [...byId.values()].map(({ toolIds: _ids, ...m }) => m),
@@ -104,6 +104,7 @@ export function mergeFiles(
     sessionMeta,
     history: extra.history ?? [],
     unread: extra.unread ?? [],
+    kept: extra.kept ?? null,
     diagnostics,
   };
 }

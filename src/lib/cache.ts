@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import fsp from "node:fs/promises";
 
 import { buildSnapshot } from "./ingest";
 import { getEnabledLoaders } from "./sources";
@@ -14,30 +13,13 @@ import type { Snapshot } from "./types";
 let cached: { sig: string; snapshot: Snapshot } | null = null;
 let building: Promise<Snapshot> | null = null;
 
-async function computeSignature(discovered: DiscoverResult[]): Promise<string> {
+function computeSignature(discovered: DiscoverResult[]): string {
   const h = crypto.createHash("sha1");
   // Salt with the enabled-sources set so toggling ANALYTICS_SOURCES busts the cache.
   h.update("sources:").update(enabledSources().join(","));
 
-  const sigPaths = discovered.flatMap((d) => d.sigPaths).sort();
-  for (const f of sigPaths) {
-    try {
-      const s = await fsp.stat(f);
-      h.update(f).update(String(s.mtimeMs)).update(String(s.size));
-    } catch {
-      /* file vanished between list and stat — ignore */
-    }
-  }
-
-  const histPaths = discovered.flatMap((d) => d.historyPaths).sort();
-  for (const f of histPaths) {
-    try {
-      const s = await fsp.stat(f);
-      h.update("hist").update(f).update(String(s.mtimeMs)).update(String(s.size));
-    } catch {
-      /* no such history file */
-    }
-  }
+  const files = discovered.flatMap((d) => [...d.logs, ...d.extra]).sort((a, b) => a.path.localeCompare(b.path));
+  for (const f of files) h.update(`${f.path}\0${f.mtime}\0${f.size}\0`);
   return h.digest("hex");
 }
 
@@ -48,7 +30,7 @@ async function computeSignature(discovered: DiscoverResult[]): Promise<string> {
 export async function getSnapshot(force = false): Promise<Snapshot> {
   const loaders = getEnabledLoaders();
   const discovered = await Promise.all(loaders.map((l) => l.discover()));
-  const sig = await computeSignature(discovered);
+  const sig = computeSignature(discovered);
 
   if (!force && cached && cached.sig === sig) return cached.snapshot;
   if (!force && building) return building;

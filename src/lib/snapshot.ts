@@ -74,6 +74,7 @@ export function finalizeSnapshot(
   const sessionMeta: Record<string, SessionMeta> = {};
   const history: HistoryEntry[] = [];
   const unread: UnreadFile[] = [];
+  const kept: DataHealth["kept"] = [];
   const unpriced = new Map<string, DataHealth["unpriced"][number]>();
   const d = { fileCount: 0, lineCount: 0, assistantLineCount: 0, duplicateLineCount: 0, malformedLineCount: 0 };
 
@@ -105,6 +106,7 @@ export function finalizeSnapshot(
     for (const p of res.prompts) prompts.push({ ...p, projectPath: home(p.projectPath) });
     for (const h of res.history) history.push(h);
     for (const u of res.unread) unread.push(u);
+    if (res.kept?.files) kept.push(res.kept);
     for (const [id, s] of res.sessionMeta) {
       sessionMeta[id] = {
         ...s,
@@ -126,6 +128,7 @@ export function finalizeSnapshot(
     unread: groupUnread(unread),
     unpriced: [...unpriced.values()].sort((a, b) => b.tokens - a.tokens),
     malformedLines: d.malformedLineCount,
+    kept,
   };
 
   return {
