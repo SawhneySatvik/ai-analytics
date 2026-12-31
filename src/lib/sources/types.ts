@@ -1,25 +1,72 @@
-// Per-tool ingestion contract. Each CLI tool (Claude Code, Codex, OpenCode)
-// implements a SourceLoader that discovers its files and parses them into the
-// SAME normalized record shape; the orchestrator (ingest.ts) merges them and
-// applies cost uniformly.
+// Ingestion contract. A log file is parsed on its own into a ParsedFile (which
+// makes parsing easy to run in a worker, and easy to cache per file); merge.ts
+// then combines files, counting every response once.
 
-import type { HistoryEntry, MessageRecord, SessionMeta, Source } from "../types";
+import type { HistoryEntry, KeptLogs, MessageRecord, PromptRecord, SessionMeta, Source } from "../types";
 
-/**
- * A normalized record before cost is materialized (cost is added centrally in
- * ingest.ts). A loader may set `recordedCost` when the tool persists a real USD
- * cost on disk (OpenCode); ingest prefers it over the token estimate.
- */
-export type RawMessage = Omit<MessageRecord, "cost"> & { recordedCost?: number };
+/** A message before its cost is known. `recordedCost` is what the tool itself logged. */
+export type RawMessage = Omit<MessageRecord, "cost" | "priced"> & { recordedCost?: number };
 
-/** Files that affect the cache signature for a source (mtime/size are hashed). */
+export interface ParsedMessage extends RawMessage {
+  /** ids of its tool calls, so copies of a message in other files add nothing twice */
+  toolIds: string[];
+}
+
+/** Where a title came from: a person's own title beats a generated one. */
+export type TitleRank = 0 | 1 | 2 | 3;
+
+export interface ParsedFile {
+  source: Source;
+  /** stable id for this file, used for ordering */
+  file: string;
+  sessionId: string;
+  isSidechain: boolean;
+  /** encoded project folder (Claude), shared by every file of a project */
+  projectKey: string;
+  /** folder the agent was started in, when the log proves it */
+  root: string | null;
+  /** first working directory seen */
+  cwd: string;
+  firstTs: number;
+  lastTs: number;
+  title: string | null;
+  titleRank: TitleRank;
+  prompts: { id: string; ts: number; answer?: true }[];
+  messages: ParsedMessage[];
+  lines: number;
+  assistantLines: number;
+  duplicateLines: number;
+  malformedLines: number;
+}
+
+export interface UnreadFile {
+  source: Source;
+  file: string;
+  bytes: number;
+  reason: string;
+}
+
+/** Where reading a growing log stopped, and everything the parser knew by then. */
+export interface Place {
+  /** bytes read, up to the end of a line */
+  at: number;
+  /** what the file held just before `at`, to tell one that grew from one that was rewritten */
+  mark: string;
+  state: Uint8Array;
+}
+
+export interface LogFile {
+  path: string;
+  size: number;
+  mtime: number;
+}
+
+/** What a source has on disk. A change in any of it means the snapshot is out of date. */
 export interface DiscoverResult {
   source: Source;
-  present: boolean;
-  /** transcript/db files whose mtime+size invalidate the cache */
-  sigPaths: string[];
-  /** auxiliary files (history, etc.) also folded into the signature */
-  historyPaths: string[];
+  logs: LogFile[];
+  /** other files that matter, such as the list of typed prompts */
+  extra: LogFile[];
 }
 
 export interface LoaderDiagnostics {
@@ -32,8 +79,12 @@ export interface LoaderDiagnostics {
 
 export interface LoaderResult {
   messages: RawMessage[];
+  prompts: PromptRecord[];
   sessionMeta: Map<string, SessionMeta>;
   history: HistoryEntry[];
+  unread: UnreadFile[];
+  /** logs counted from the ledger; none without one */
+  kept?: KeptLogs | null;
   diagnostics: LoaderDiagnostics;
 }
 
@@ -46,11 +97,38 @@ export interface SourceLoader {
 }
 
 export function emptyDiagnostics(): LoaderDiagnostics {
+  return { fileCount: 0, lineCount: 0, assistantLineCount: 0, duplicateLineCount: 0, malformedLineCount: 0 };
+}
+
+export function newParsedFile(source: Source, file: string, sessionId: string): ParsedFile {
   return {
-    fileCount: 0,
-    lineCount: 0,
-    assistantLineCount: 0,
-    duplicateLineCount: 0,
-    malformedLineCount: 0,
+    source,
+    file,
+    sessionId,
+    isSidechain: false,
+    projectKey: "",
+    root: null,
+    cwd: "",
+    firstTs: Infinity,
+    lastTs: -Infinity,
+    title: null,
+    titleRank: 0,
+    prompts: [],
+    messages: [],
+    lines: 0,
+    assistantLines: 0,
+    duplicateLines: 0,
+    malformedLines: 0,
   };
+}
+
+/** One log line, as text or raw bytes. `has` lets a parser skip lines without decoding them. */
+export interface Line {
+  has(needle: string): boolean;
+  text(): string;
+}
+
+export interface FileParser {
+  line(l: Line): void;
+  finish(): ParsedFile;
 }

@@ -2,39 +2,27 @@
 // Shared types for the coding-CLI usage analytics app.
 // ───────────────────────────────────────────────────────────────────────────
 
-export type CanonicalModel =
-  // current lineup
-  | "fable-5-1"
-  | "mythos-5-1"
-  | "opus-5"
-  | "sonnet-5"
-  | "haiku-4-5"
-  // legacy (still callable)
-  | "fable-5"
-  | "mythos-5"
-  | "opus-4-8"
-  | "opus-4-7"
-  | "opus-4-6"
-  | "opus-4-5"
-  | "sonnet-4-6"
-  | "sonnet-4-5"
-  // retired, but still present in older transcripts
-  | "opus-4-1"
-  | "opus-4"
-  | "sonnet-4"
-  | "haiku-3-5"
-  | "synthetic"
-  | "unknown";
-
 /** Which CLI tool a record came from. */
 export type Source = "claude" | "codex" | "opencode";
 
-/** The vendor behind the model (drives which pricing table applies). */
-export type Provider = "anthropic" | "openai" | "opencode";
+/** Who makes the model. "none" is for placeholder lines that never reached a model. */
+export type Vendor =
+  | "anthropic"
+  | "openai"
+  | "google"
+  | "deepseek"
+  | "moonshot"
+  | "zai"
+  | "alibaba"
+  | "xai"
+  | "mistral"
+  | "minimax"
+  | "meta"
+  | "other"
+  | "none";
 
-/** Display-ready model identity, source-agnostic (Claude canonical or free-form). */
+/** Display-ready model identity, the same for every tool. */
 export interface ModelTag {
-  /** stable grouping key: canonical model for Claude, `provider:rawModel` otherwise */
   key: string;
   label: string;
   color: string;
@@ -58,24 +46,32 @@ export interface TokenUsage {
 /** One generation (one turn), deduped to exactly one record per message.id. */
 export interface MessageRecord {
   messageId: string;
-  uuid: string;
-  requestId: string | null;
   sessionId: string; // parent session (path-derived; subagents roll up here)
   projectPath: string;
-  timestamp: string; // ISO-8601 UTC
   ts: number; // epoch ms
   source: Source; // which CLI tool produced this record
-  provider: Provider; // model vendor (pricing dispatch)
-  model: CanonicalModel; // canonical key for Claude; "unknown" for other providers
+  vendor: Vendor;
+  model: string; // stable model key from identifyModel(), e.g. "opus-5-6"
   rawModel: string; // raw model id as written on disk
   modelLabel: string; // human-readable model name for display
   usage: TokenUsage;
-  cost: number; // estimated USD
+  /** Largest prompt sent in one request, when a turn made several (sets the price tier). */
+  promptTokens?: number;
+  cost: number; // USD at API list prices, or the tool's own recorded cost
+  /** false when no price is on file; its cost is 0 and is reported as unpriced */
+  priced: boolean;
+  /** an advisor-model call made inside another response; billed, but not a turn of its own */
+  isAdvisor?: boolean;
   isSidechain: boolean; // true => subagent / sidechain (Claude-only concept)
   agentType: string | null; // subagent type, from sibling *.meta.json
   toolCalls: string[]; // tool_use block names emitted by this message
   serviceTier: string | null;
   speed: string | null; // "fast" indicates fast-mode
+  geo?: string | null; // "us" carries a data-residency premium
+  effort?: string | null;
+  skill?: string | null;
+  mcpServer?: string | null;
+  plugin?: string | null;
   version: string | null;
   gitBranch: string | null;
 }
@@ -92,6 +88,16 @@ export interface SessionMeta {
   fileCount: number;
 }
 
+/** One prompt typed by a person: when and where, never what it said. */
+export interface PromptRecord {
+  ts: number;
+  /** A reply to a question the agent asked. It ends a run but is not a prompt. */
+  answer?: true;
+  sessionId: string;
+  source: Source;
+  projectPath: string;
+}
+
 export interface SessionRecord {
   sessionId: string;
   source: Source;
@@ -106,6 +112,8 @@ export interface SessionRecord {
   models: ModelTag[];
   usage: TokenUsage;
   cost: number;
+  /** tokens no price is known for, so not in `cost` */
+  unpriced: number;
   subagentMessageCount: number;
   isResumed: boolean;
   title: string | null;
@@ -119,42 +127,49 @@ export interface ProjectRecord {
   toolCallCount: number;
   usage: TokenUsage;
   cost: number;
+  /** tokens no price is known for, so not in `cost` */
+  unpriced: number;
   firstTs: number;
   lastTs: number;
 }
 
 export interface ModelRecord {
-  /** stable grouping key: canonical model for Claude, `provider:rawModel` otherwise */
   key: string;
-  model: CanonicalModel;
   label: string;
   color: string;
-  source: Source;
-  provider: Provider;
+  sources: Source[];
+  vendor: Vendor;
   messageCount: number;
   usage: TokenUsage;
   cost: number;
   priced: boolean;
 }
 
-export interface DailyRecord {
-  date: string; // YYYY-MM-DD in the configured timezone
-  usage: TokenUsage;
-  cost: number;
-  messageCount: number;
-  toolCallCount: number;
-  sessionCount: number;
-  /** tokens (input+output+cacheCreate+cacheRead) per model key (see ModelRecord.key) */
-  tokensByModel: Record<string, number>;
-  /** tokens per source (claude/codex/opencode) */
-  tokensBySource: Record<string, number>;
-}
-
+/** A line of a tool's own list of typed prompts. `display` is what was typed, so it stays in the loaders. */
 export interface HistoryEntry {
+  source: Source;
   display: string;
   timestamp: number;
   project: string;
   sessionId: string;
+}
+
+/** What we could not read or price. Every surface must show this when non-empty. */
+export interface DataHealth {
+  /** files that exist but could not be read */
+  unread: { source: Source; count: number; bytes: number; reason: string }[];
+  /** models with no price on file: counted in tokens, excluded from dollars */
+  unpriced: { key: string; label: string; calls: number; tokens: number }[];
+  malformedLines: number;
+  /** logs that are gone from disk and counted from the ledger */
+  kept: KeptLogs[];
+}
+
+export interface KeptLogs {
+  source: Source;
+  files: number;
+  /** of those, read by a version that has since learned to read better */
+  olderReader: number;
 }
 
 /** The full in-memory snapshot, cached and invalidated by file signature. */
@@ -162,8 +177,11 @@ export interface Snapshot {
   builtAt: number;
   buildMs: number;
   messages: MessageRecord[];
+  prompts: PromptRecord[];
+  health: DataHealth;
   sessionMeta: Record<string, SessionMeta>;
-  history: HistoryEntry[];
+  /** when each prompt was typed whose session log no longer exists */
+  lostPrompts: number[];
   // Ingestion diagnostics
   fileCount: number;
   lineCount: number;
@@ -180,7 +198,6 @@ export interface Filters {
   to?: number; // epoch ms inclusive
   project?: string; // projectPath
   source?: Source;
-  model?: CanonicalModel;
-  branch?: string;
+  model?: string; // model key
   scope?: "all" | "main" | "subagent";
 }

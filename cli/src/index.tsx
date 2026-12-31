@@ -1,18 +1,20 @@
-// Thin launcher. Handle --no-color BEFORE anything pulls in ink/chalk (whose
-// color level is decided at import time), then defer to main().
-const argv = process.argv.slice(2);
-if (argv.includes("--no-color")) process.env.NO_COLOR = "1";
+// Thin launcher: settle colors and warnings before anything loads Ink.
 
-// OpenCode reads its SQLite DB via the experimental `node:sqlite`, which emits an
-// ExperimentalWarning to stderr — that would corrupt the alt-screen TUI. Swallow
-// just that warning; let everything else through.
+// Ink's color library reads FORCE_COLOR but not NO_COLOR, so translate.
+if (process.argv.includes("--no-color") || process.env.NO_COLOR) {
+  process.env.NO_COLOR = "1";
+  process.env.FORCE_COLOR = "0";
+}
+
+// `node:sqlite` (OpenCode's database) announces itself as experimental, and Node
+// remarks on having both color variables; either would corrupt a full-screen UI.
 process.removeAllListeners("warning");
 process.on("warning", (w) => {
-  if (w.name === "ExperimentalWarning" && /SQLite/i.test(w.message)) return;
+  if (/SQLite|NO_COLOR/i.test(w.message)) return;
   process.stderr.write(`${w.name}: ${w.message}\n`);
 });
 
 const { main } = await import("./main.js");
-await main(argv);
+process.exitCode = await main(process.argv.slice(2));
 
 export {};

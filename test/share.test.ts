@@ -1,0 +1,138 @@
+// The page and the picture behind a shared link, from the outside: whatever is in
+// the address, only checked figures come back out.
+
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+
+import { rng } from "../scripts/synth";
+import { encodeYear, MAX_CODE } from "@/lib/cards/code";
+import { linkContents } from "@/lib/share/contents";
+import { linkImage } from "@/lib/share/image";
+import { readLink, yearLink } from "@/lib/share/link";
+import { sharePage } from "@/lib/share/page";
+import { SITE_URL } from "@/lib/site";
+import { GITHUB_REPO } from "../src/lib/links";
+import { CHARS, reseal, someone } from "./support/people";
+
+const [ana, ben] = [{ ...someone(1), handle: "ana" }, { ...someone(2), handle: null }];
+const [a, b] = [ana, ben].map((s) => encodeYear(s)!);
+const scripts = (html: string) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+const copied = (html: string) => html.match(/<p id="line">([\s\S]*?)<\/p>/)![1].replace(/<[^>]+>/g, "").replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&");
+
+describe("a shared page", () => {
+  const one = sharePage([a]);
+  const two = sharePage([a, b]);
+
+  it("asks for one thing, and the line it copies answers this very link", () => {
+    expect(one.html.match(/<button/g)).toHaveLength(2); // the second, for phones, sends the page to a computer
+    expect(one.html).toContain("Put yours next to mine");
+    expect(copied(one.html)).toContain(`npx -y agentmon@latest year --vs '${SITE_URL}/y/${a}'`);
+    // On a match, the next person answers whoever made it.
+    expect(copied(two.html)).toContain(`--vs '${SITE_URL}/y/${a}'`);
+    expect(two.html).toContain("Put yours next to @ana's");
+  });
+
+  it("unfurls as the sender's card, and stays out of search", () => {
+    for (const [page, path] of [[one, a], [two, `${a}/${b}`]] as const) {
+      expect(page.html).toContain(`<meta property="og:image" content="${SITE_URL}/card/${path}">`);
+      expect(page.html).toContain('<meta name="twitter:card" content="summary_large_image">');
+      expect(page.html).toContain('<meta name="robots" content="noindex">');
+      expect(page.headers["x-robots-tag"]).toBe("noindex");
+      expect(page.html).toContain("self-reported");
+      expect(page.html).toContain("it passes through our host, Vercel");
+    }
+  });
+
+  it("runs only its own two scripts and loads nothing from elsewhere", () => {
+    for (const { html, headers } of [one, two, sharePage(["x"])]) {
+      const policy = headers["content-security-policy"];
+      const used = scripts(html);
+      expect(used.length).toBeGreaterThan(0);
+      for (const s of used) expect(policy).toContain(createHash("sha256").update(s).digest("base64"));
+      expect(policy).toContain(createHash("sha256").update(html.match(/<style>([\s\S]*?)<\/style>/)![1]).digest("base64"));
+      expect(policy).toMatch(/^default-src 'none'/);
+      expect(html).not.toMatch(/ on[a-z]+=| style=|<iframe|<form|javascript:/i);
+      expect(html).not.toMatch(/ src=|<link[^>]* href="(?:https?:)?\/\//);
+      // One way off the page, to the source code, and it does not carry the address along.
+      const away = [...html.matchAll(/<a href="(https?:[^"]*)"/g)].map((m) => m[1]);
+      expect(away).toEqual([GITHUB_REPO]);
+      expect(headers["referrer-policy"]).toBe("no-referrer");
+    }
+  });
+
+  it("is light enough for a phone", () => {
+    expect(two.html.length).toBeLessThan(160_000);
+    expect(one.html.length).toBeLessThan(160_000);
+  });
+
+  it("starts from the same drawing it ends with, so nothing jumps", () => {
+    for (const { html } of [one, two]) {
+      const paths = [...html.matchAll(/<path d="([^"]*)" data-from="([^"]*)"/g)];
+      expect(paths.length).toBeGreaterThan(2);
+      for (const [, to, from] of paths) {
+        const shape = (d: string) => d.replace(/-?[\d.]+/g, "n");
+        expect(shape(from)).toBe(shape(to));
+      }
+    }
+  });
+});
+
+describe("an address someone made up", () => {
+  const broken = sharePage(["nope"]).html;
+
+  it("gets one page that repeats nothing from it", () => {
+    for (const codes of [[], [""], [a, "nope"], ["nope", a], [a, b, a], ["<script>alert(1)</script>"], ["%3Cscript%3E"], ["../../etc/passwd"], ["1".repeat(1e6)], [a.slice(0, -1)], ["\0"], ["__proto__"]]) {
+      const page = sharePage(codes);
+      expect([page.status, page.html === broken]).toEqual([404, true]);
+      expect(page.headers["cache-control"]).toBe("no-store");
+      expect(linkImage(codes)).toBeNull();
+    }
+  });
+
+  it("cannot put anything on a page but figures and a name", () => {
+    const r = rng(7);
+    const any = (n: number) => Array.from({ length: n }, () => CHARS[Math.floor(r() * 64)]).join("");
+    let shown = 0;
+    for (let i = 0; i < 1500; i++) {
+      const at = 3 + Math.floor(r() * 30);
+      const code = reseal(a.slice(0, at) + any(1 + Math.floor(r() * 3)) + a.slice(at + 1 + Math.floor(r() * 3)));
+      const page = sharePage([code]);
+      if (page.status !== 200) continue;
+      shown++;
+      expect(page.html).not.toMatch(/NaN|undefined|Infinity|\[object/);
+      expect(scripts(page.html)).toEqual(scripts(sharePage([a]).html));
+      if (shown % 20 === 0) expect(linkImage([code])).toMatch(/^<svg[^>]* width="1200" height="630"/);
+    }
+    expect(shown).toBeGreaterThan(30);
+  });
+});
+
+describe("a pasted link", () => {
+  const link = yearLink(ana)!;
+
+  it("is read however it was pasted", () => {
+    for (const text of [link, ` ${link}\n`, `'${link}'`, `<${link}>`, `${link}.`, `${link}/`, `${link}?utm_source=x`, `${link}#top`, a, `https://agentmon-ai-analytics.vercel.app/y/${a}`]) {
+      expect(readLink(text)?.mine.handle, text.slice(0, 20)).toBe("ana");
+    }
+    const match = readLink(yearLink(ben, ana)!)!;
+    expect([match.mine.handle, match.theirs!.handle]).toEqual([null, "ana"]);
+  });
+
+  it("is refused when it is not one of ours", () => {
+    for (const text of ["", link.slice(0, -4), link.replace("https://", "https://evil.example/"), `https://evil.example/y/${a}`, `${SITE_URL}/card/${a}`, `${SITE_URL}@evil.example/y/${a}`, "javascript:alert(1)", `file:///y/${a}`, "x".repeat(1e6)]) {
+      expect(readLink(text), text.slice(0, 40)).toBeNull();
+    }
+  });
+
+  it("says what it holds, read back from the link", () => {
+    const rows = Object.fromEntries(linkContents(link).map((r) => [r.label, r.text]));
+    expect(rows.Name).toBe("@ana");
+    expect(Object.keys(rows)).toHaveLength(7);
+    expect(linkContents(yearLink(ben)!)[0].text).toBe("none");
+  });
+
+  it("stays short enough to send", () => {
+    // Discord takes 2,000 characters in a message.
+    expect(`${SITE_URL}/y/`.length + MAX_CODE * 2 + 1).toBeLessThan(1000);
+  });
+});

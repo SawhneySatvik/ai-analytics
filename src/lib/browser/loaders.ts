@@ -6,21 +6,22 @@
 // structure) fall back to a content sniff so single-file drag-drop still works.
 
 import {
-  newClaudeAcc,
+  ClaudeParser,
+  classifyClaudePath,
   parseAgentMeta,
   parseClaudeHistory,
-  parseClaudeText,
 } from "../sources/claudeParse";
-import { newCodexAcc, parseCodexHistory, parseCodexText } from "../sources/codexParse";
-import { decodeProjectDir } from "../projectPath";
+import { CodexParser, parseCodexHistory, parseCodexNames } from "../sources/codexParse";
+import { parseStream } from "../sources/lines";
+import { mergeFiles } from "../sources/merge";
 import { finalizeSnapshot } from "../snapshot";
-import type { Snapshot } from "../types";
-import type { LoaderResult } from "../sources/types";
+import type { HistoryEntry, Snapshot, Source } from "../types";
+import type { LoaderResult, ParsedFile, UnreadFile } from "../sources/types";
 
 export interface SourceFile {
   /** path relative to the connected root, normalized to "/" separators */
   relPath: string;
-  read: () => Promise<string>;
+  open: () => Promise<Blob>;
 }
 
 export interface IngestProgress {
@@ -32,14 +33,14 @@ export interface IngestProgress {
 
 export type ProgressFn = (p: IngestProgress) => void;
 
-const isData = (name: string) => name.endsWith(".jsonl") || name.endsWith(".meta.json");
+const isData = (name: string) => /\.(jsonl|jsonl\.zst|meta\.json)$/.test(name);
 const basename = (relPath: string) => relPath.split("/").pop() ?? relPath;
 
 // The CLI data folders. Because ~/.claude and ~/.codex are HIDDEN dot-folders
 // that the OS file picker won't show, most people can't select them directly —
 // so we let them pick their (visible) home folder and step only into these
 // folders, never scanning the rest of the disk.
-const DATA_DIRS = new Set([".claude", ".codex", "projects", "sessions"]);
+const DATA_DIRS = new Set([".claude", ".codex", "projects", "sessions", "archived_sessions"]);
 
 // ── collection ────────────────────────────────────────────────────────────
 
@@ -57,6 +58,10 @@ export async function walkDirectory(
   out: SourceFile[] = [],
   insideData = false,
 ): Promise<SourceFile[]> {
+  // Someone who picks `projects` or `sessions` itself is already inside the data.
+  if (!prefix && !insideData && DATA_DIRS.has(handle.name)) {
+    return walkDirectory(handle, onProgress, handle.name, out, true);
+  }
   // @ts-expect-error — values() async-iterator is not yet in the TS DOM lib
   for await (const entry of handle.values() as AsyncIterable<FileSystemHandle>) {
     const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
@@ -73,7 +78,7 @@ export async function walkDirectory(
       }
     } else if (isData(entry.name)) {
       const fh = entry as FileSystemFileHandle;
-      out.push({ relPath, read: async () => (await fh.getFile()).text() });
+      out.push({ relPath, open: () => fh.getFile() });
       onProgress?.({ phase: "scanning", done: out.length, total: 0, label: relPath });
     }
   }
@@ -87,7 +92,7 @@ export function filesToSourceFiles(files: File[] | FileList): SourceFile[] {
     .filter((f) => isData(f.name))
     .map((f) => {
       const rel = ((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name).replace(/\\/g, "/");
-      return { relPath: rel, read: () => f.text() };
+      return { relPath: rel, open: async () => f };
     });
 }
 
@@ -96,16 +101,6 @@ export function filesToSourceFiles(files: File[] | FileList): SourceFile[] {
 /** Segment index of a named directory in a "/"-joined path, or -1. */
 function segIndex(relPath: string, name: string): number {
   return relPath.split("/").indexOf(name);
-}
-
-/** Replicate the Node Claude classifyFile on the path *after* projects/. */
-function classifyClaude(relToProjects: string): { sessionId: string; isSidechain: boolean; encDir: string } {
-  const segs = relToProjects.split("/");
-  const encDir = segs[0] ?? "";
-  if (segs.length === 2 && segs[1].endsWith(".jsonl")) {
-    return { sessionId: segs[1].replace(/\.jsonl$/, ""), isSidechain: false, encDir };
-  }
-  return { sessionId: segs[1] ?? "", isSidechain: true, encDir };
 }
 
 /** Peek a few lines to tell Claude vs Codex when there's no folder structure. */
@@ -130,162 +125,120 @@ function sniffSource(text: string): "claude" | "codex" | null {
 
 // ── ingest ────────────────────────────────────────────────────────────────
 
+async function* chunksOf(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+const NO_ZSTD = "this browser cannot open Codex's compressed sessions; `npx agentmon` can";
+
+function openChunks(blob: Blob, name: string): AsyncIterable<Uint8Array> {
+  const raw = blob.stream() as ReadableStream<Uint8Array>;
+  if (!name.endsWith(".zst")) return chunksOf(raw);
+  let unzip: ReadableWritablePair<Uint8Array, Uint8Array>;
+  try {
+    // Not in the TypeScript DOM types yet; browsers without it throw here.
+    unzip = new DecompressionStream("zstd" as CompressionFormat) as unknown as typeof unzip;
+  } catch {
+    throw new Error(NO_ZSTD);
+  }
+  return chunksOf(raw.pipeThrough(unzip));
+}
+
+const HEAD_BYTES = 64 * 1024;
+
 /**
- * Parse a collected set of source files into a Snapshot. Meta files are read
- * first (for sidechain agentType), then transcripts are streamed one at a time
- * so peak memory stays ~one file. Path patterns classify Claude/Codex; files
- * with no recognizable path are content-sniffed.
+ * Parse a set of files into a Snapshot, one at a time and in pieces, so memory
+ * stays small however large a transcript is. Paths tell Claude from Codex;
+ * files with no recognizable path are identified by their first lines.
  */
 export async function ingestSourceFiles(files: SourceFile[], onProgress?: ProgressFn): Promise<Snapshot> {
-  // partition
-  const claudeMeta: SourceFile[] = [];
-  const claudeTranscripts: { sf: SourceFile; relToProjects: string }[] = [];
-  const codexRollouts: SourceFile[] = [];
+  const agentTypes = new Map<string, string>();
   const histories: SourceFile[] = [];
-  const looseJsonl: SourceFile[] = [];
-
-  const relPaths = files.map((f) => f.relPath);
-  // Codex keys messages by rollout filename and doesn't dedup, so the same file
-  // reached via two connected folders (e.g. home AND ~/.codex) would double-count.
-  // Rollout names are globally unique (timestamp + uuid), so a basename collision
-  // is definitively the same session — drop the repeat.
-  const seenRollout = new Set<string>();
+  const names = new Map<string, string>();
+  const transcripts: { sf: SourceFile; kind: Source | null; rel: string }[] = [];
+  // The same rollout reached through two connected folders is one session.
+  const rollouts = new Set<string>();
 
   for (const sf of files) {
     const { relPath } = sf;
     const name = basename(relPath);
-    if (name === "history.jsonl") {
-      histories.push(sf);
-      continue;
+    const projects = segIndex(relPath, "projects");
+    const inCodex = segIndex(relPath, "sessions") >= 0 || segIndex(relPath, "archived_sessions") >= 0;
+    if (name === "history.jsonl") histories.push(sf);
+    else if (name === "session_index.jsonl") {
+      const text = await sf.open().then((b) => b.text(), () => "");
+      for (const [id, n] of parseCodexNames(text)) names.set(id, n);
     }
-    const pIdx = segIndex(relPath, "projects");
-    const sIdx = segIndex(relPath, "sessions");
-    if (pIdx >= 0 && relPath.endsWith(".meta.json")) {
-      claudeMeta.push(sf);
-    } else if (pIdx >= 0 && relPath.endsWith(".jsonl")) {
-      claudeTranscripts.push({ sf, relToProjects: relPath.split("/").slice(pIdx + 1).join("/") });
-    } else if (sIdx >= 0 && name.startsWith("rollout-") && name.endsWith(".jsonl")) {
-      if (!seenRollout.has(name)) {
-        seenRollout.add(name);
-        codexRollouts.push(sf);
-      }
-    } else if (relPath.endsWith(".jsonl")) {
-      looseJsonl.push(sf);
-    }
+    else if (relPath.endsWith(".meta.json")) {
+      const type = await sf.open().then((b) => b.text()).then(parseAgentMeta, () => null);
+      if (type) agentTypes.set(relPath.replace(/\.meta\.json$/, ".jsonl"), type);
+    } else if (name.startsWith("rollout-") && (inCodex || projects < 0)) {
+      const id = name.replace(/\.zst$/, "");
+      if (rollouts.has(id)) continue;
+      rollouts.add(id);
+      transcripts.push({ sf, kind: "codex", rel: name });
+    } else if (projects >= 0) {
+      transcripts.push({ sf, kind: "claude", rel: relPath.split("/").slice(projects + 1).join("/") });
+    } else transcripts.push({ sf, kind: null, rel: relPath });
   }
 
-  // deterministic ordering (Claude dedup is first-seen-wins across files)
-  claudeTranscripts.sort((a, b) => a.relToProjects.localeCompare(b.relToProjects));
-  codexRollouts.sort((a, b) => a.relPath.localeCompare(b.relPath));
-
-  // meta first → agentType by transcript relPath
-  const agentTypeByRel = new Map<string, string>();
-  for (const m of claudeMeta) {
-    try {
-      const a = parseAgentMeta(await m.read());
-      if (a) agentTypeByRel.set(m.relPath.replace(/\.meta\.json$/, ".jsonl"), a);
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const total = claudeTranscripts.length + codexRollouts.length + looseJsonl.length;
+  const parsed: Record<"claude" | "codex", ParsedFile[]> = { claude: [], codex: [] };
+  const unread: Record<"claude" | "codex", UnreadFile[]> = { claude: [], codex: [] };
+  const seenClaude = new Set<string>();
   let done = 0;
-  const tick = (label: string) => onProgress?.({ phase: "reading", done: ++done, total, label });
 
-  // Claude transcripts
-  const claudeAcc = newClaudeAcc();
-  for (const { sf, relToProjects } of claudeTranscripts) {
-    const { sessionId, isSidechain, encDir } = classifyClaude(relToProjects);
-    const agentType = isSidechain ? agentTypeByRel.get(sf.relPath) ?? null : null;
+  for (const { sf, kind: known, rel } of transcripts) {
+    const name = basename(sf.relPath);
+    let kind = known;
+    let bytes = 0;
     try {
-      const text = await sf.read();
-      parseClaudeText(
-        text,
-        { sessionId, isSidechain, agentType, decodedFallback: decodeProjectDir(encDir), fileKey: sf.relPath },
-        claudeAcc,
-      );
-    } catch {
-      /* unreadable file — skip */
-    }
-    tick(sf.relPath);
-  }
-  claudeAcc.diag.fileCount = claudeTranscripts.length;
-
-  // Codex rollouts
-  const codexAcc = newCodexAcc();
-  for (const sf of codexRollouts) {
-    try {
-      parseCodexText(await sf.read(), basename(sf.relPath), codexAcc);
-    } catch {
-      /* skip */
-    }
-    tick(sf.relPath);
-  }
-
-  // loose files — content sniff, then route to the matching parser/accumulator
-  for (const sf of looseJsonl) {
-    try {
-      const text = await sf.read();
-      const kind = sniffSource(text);
+      const blob = await sf.open();
+      bytes = blob.size;
+      kind ??= sniffSource(await blob.slice(0, HEAD_BYTES).text());
       if (kind === "codex") {
-        parseCodexText(text, basename(sf.relPath), codexAcc);
-      } else if (kind === "claude") {
-        const sessionId = basename(sf.relPath).replace(/\.jsonl$/, "");
-        parseClaudeText(
-          text,
-          { sessionId, isSidechain: false, agentType: null, decodedFallback: "", fileKey: sf.relPath },
-          claudeAcc,
-        );
-        claudeAcc.diag.fileCount++;
+        parsed.codex.push(await parseStream(openChunks(blob, name), new CodexParser(name)));
+      } else if (kind === "claude" && !seenClaude.has(rel)) {
+        seenClaude.add(rel);
+        const place = known
+          ? classifyClaudePath(rel)
+          : { sessionId: name.replace(/\.jsonl$/, ""), isSidechain: false, projectKey: "" };
+        const ctx = { file: rel, ...place, agentType: agentTypes.get(sf.relPath) ?? null };
+        parsed.claude.push(await parseStream(openChunks(blob, name), new ClaudeParser(ctx)));
       }
-    } catch {
-      /* skip */
+    } catch (e) {
+      const source = kind === "codex" ? "codex" : "claude";
+      unread[source].push({ source, file: sf.relPath, bytes, reason: e instanceof Error ? e.message : String(e) });
     }
-    tick(sf.relPath);
+    onProgress?.({ phase: "reading", done: ++done, total: transcripts.length, label: sf.relPath });
   }
 
-  // histories — attribute each to claude/codex by the sibling tree
-  let claudeHistoryText = "";
-  let codexHistoryText = "";
+  onProgress?.({ phase: "finalizing", done, total: done });
+
+  const history: Record<"claude" | "codex", HistoryEntry[]> = { claude: [], codex: [] };
   for (const h of histories) {
-    const dir = h.relPath.includes("/") ? h.relPath.slice(0, h.relPath.lastIndexOf("/") + 1) : "";
-    const hasProjects = relPaths.some((p) => p.startsWith(`${dir}projects/`));
-    const hasSessions = relPaths.some((p) => p.startsWith(`${dir}sessions/`));
-    try {
-      const text = await h.read();
-      if (hasProjects && !hasSessions) claudeHistoryText += (claudeHistoryText ? "\n" : "") + text;
-      else if (hasSessions && !hasProjects) codexHistoryText += (codexHistoryText ? "\n" : "") + text;
-      else if (claudeTranscripts.length) claudeHistoryText += (claudeHistoryText ? "\n" : "") + text;
-      else if (codexRollouts.length) codexHistoryText += (codexHistoryText ? "\n" : "") + text;
-    } catch {
-      /* skip */
-    }
+    const text = await h.open().then((b) => b.text(), () => "");
+    // Each tool's history has its own field names, so the wrong parser yields nothing.
+    for (const e of parseClaudeHistory(text)) history.claude.push(e);
+    for (const e of parseCodexHistory(text)) history.codex.push(e);
   }
-
-  onProgress?.({ phase: "finalizing", done: total, total });
 
   const results: LoaderResult[] = [];
-  if (claudeTranscripts.length || claudeAcc.groups.size) {
-    results.push({
-      messages: [...claudeAcc.groups.values()],
-      sessionMeta: claudeAcc.sessionMeta,
-      history: claudeHistoryText ? parseClaudeHistory(claudeHistoryText) : [],
-      diagnostics: claudeAcc.diag,
-    });
-  }
-  if (codexRollouts.length || codexAcc.messages.length) {
-    results.push({
-      messages: codexAcc.messages,
-      sessionMeta: codexAcc.sessionMeta,
-      history: codexHistoryText ? parseCodexHistory(codexHistoryText) : [],
-      diagnostics: codexAcc.diag,
-    });
+  for (const source of ["claude", "codex"] as const) {
+    if (!parsed[source].length && !unread[source].length) continue;
+    results.push(mergeFiles(parsed[source], { history: history[source], names, unread: unread[source] }));
   }
 
-  const warnings: string[] = [];
-  if (!results.length) {
-    warnings.push("No Claude (~/.claude) or Codex (~/.codex) transcripts found in the selected folder.");
-  }
-  return finalizeSnapshot(results, { extraWarnings: warnings });
+  const extraWarnings = results.length
+    ? []
+    : ["No Claude Code (~/.claude) or Codex (~/.codex) sessions were found in that folder."];
+  return finalizeSnapshot(results, { extraWarnings });
 }
