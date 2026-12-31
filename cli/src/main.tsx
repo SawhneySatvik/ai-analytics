@@ -3,12 +3,14 @@ import { closest, describeOptions, oneOf, parse, parseSince, SCOPES, UsageError,
 import { summaryJson, summaryText } from "./commands/summary.js";
 import { ledgerNotice, loadSnapshot, type Filters } from "./data.js";
 import { CREDIT_LINE, STAR_LINE, VERSION } from "./meta.js";
+import { THEMES } from "./ui/theme.js";
 
 const OPTIONS: Options = {
   from: { value: "<when>", help: "all, an age like 7d, 24h or 6w, or a date like 2026-11-18" },
   source: { value: "<tool>", help: "all, claude, codex or opencode" },
   scope: { value: "<scope>", help: "all, main or subagent" },
   json: { help: "print a JSON summary and exit" },
+  theme: { value: "<look>", help: "dark, light or none; found from the terminal when left out" },
   "no-color": { help: "no colors (NO_COLOR works too)" },
   help: { short: "h", help: "show this help" },
   version: { short: "v", help: "print the version" },
@@ -34,9 +36,9 @@ Options
 ${describeOptions(OPTIONS)}
 
 Keys
-  1-9, Tab, arrows   switch screens      up/down or j k   move
-  Enter              open                Esc              back
-  d  days   s  source   c  scope   r  refresh   ?  help   q  quit
+  1-5, Tab   sections: Year, Spend, Sessions, Projects, Habits
+  Ctrl-K     jump to any screen, project, session or model
+  /  search   o  sort   f  only this   x  clear   ?  all keys   q  quit
 
 Reads ~/.claude, ~/.codex and OpenCode. Nothing leaves your machine.
 
@@ -82,8 +84,10 @@ async function run(argv: string[]): Promise<number> {
     scope: oneOf("scope", args.values.scope, SCOPES) ?? "all",
   };
 
-  // Ink needs a real terminal at both ends; anything else gets plain text.
-  if (args.has("json") || !process.stdout.isTTY || !process.stdin.isTTY) {
+  const theme = oneOf("theme", args.values.theme ?? (process.env.AGENTMON_THEME || undefined), THEMES);
+
+  // The dashboard needs a real terminal at both ends; anything else gets plain text.
+  if (args.has("json") || !process.stdout.isTTY || !process.stdin.isTTY || process.env.TERM === "dumb") {
     const snap = await loadSnapshot();
     const json = args.has("json");
     process.stdout.write(json ? JSON.stringify(summaryJson(snap, filters), null, 2) + "\n" : summaryText(snap, filters));
@@ -92,6 +96,6 @@ async function run(argv: string[]): Promise<number> {
   }
 
   const { startDashboard } = await import("./dashboard.js");
-  await startDashboard({ filters, range: args.values.from ?? "all" });
+  await startDashboard({ filters, from: args.values.from ?? "all", theme });
   return 0;
 }

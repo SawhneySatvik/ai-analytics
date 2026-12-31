@@ -13,10 +13,20 @@ agentmon reads local logs and uploads nothing.
   Logs that have not changed are not read again. No prompts, replies or code are stored.
   `agentmon ledger off` stops it; `agentmon ledger delete` removes it.
 - **`agentmon doctor`**: what was read, what is missing and why, and whether your history is safe.
+- **The terminal dashboard, rebuilt** in five sections: Year, Spend, Sessions, Projects and Habits.
+  Token Year is the first one: choose a card, save it, copy the post or a link without leaving.
+  Ctrl-K jumps to any session, project or model; `/` searches a list; `f` counts only what is
+  chosen, on every section. Lists and details sit side by side in a wide window.
+- It fits every window from 60 by 16, follows a light or a dark terminal, and works without any
+  color. `--theme` or `AGENTMON_THEME` chooses.
 
 ### Changed
 
 - A Codex session is named by the name Codex gives it, no longer by the first words you typed.
+- "Today" and "Last 7 days" in the dashboard start at midnight. `--from 7d` is still exactly
+  seven days back from now.
+- The dashboard's old screens are now part of the five: Models, Sources and Cache are in Spend,
+  Activity and Tools in Habits, and warnings behind `!`.
 
 ## [0.2.0] — unreleased — Token Year
 

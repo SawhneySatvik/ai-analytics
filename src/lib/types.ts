@@ -112,6 +112,8 @@ export interface SessionRecord {
   models: ModelTag[];
   usage: TokenUsage;
   cost: number;
+  /** tokens no price is known for, so not in `cost` */
+  unpriced: number;
   subagentMessageCount: number;
   isResumed: boolean;
   title: string | null;
@@ -125,6 +127,8 @@ export interface ProjectRecord {
   toolCallCount: number;
   usage: TokenUsage;
   cost: number;
+  /** tokens no price is known for, so not in `cost` */
+  unpriced: number;
   firstTs: number;
   lastTs: number;
 }

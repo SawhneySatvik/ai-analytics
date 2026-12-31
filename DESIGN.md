@@ -73,6 +73,14 @@ ordinary scrolling strip and the people are radio buttons, so it plays by swipe,
 link and needs no script. Below it are the four things someone asks before running a stranger's
 command, in plain sentences. No feature grid, no logos, no testimonials.
 
+## The terminal
+
+The same picture opens the dashboard, at two pixels to a character: the letters, the days and the
+mascot, in the palette of the agent type. Everything else is the terminal's own text. Blue marks what
+is chosen and which key does something, yellow what to know before trusting a number, and grey what
+can be skipped. Lines are for scrollbars and for the edge between a list and its detail; nothing is
+in a box. Without color the picture gives way to a chart of the same days.
+
 ## The mascot
 
 One drawing, from `src/components/Logo.tsx`. It stands on whatever the card is about:

@@ -57,27 +57,31 @@ settings.
 npx agentmon@latest
 ```
 
-A terminal dashboard over the same logs, for Claude Code, Codex and OpenCode: tokens, cost at
-API prices, models, projects, sessions and when you work. To keep it, `npm i -g agentmon`.
+The same logs in your terminal, in five sections. To keep it, `npm i -g agentmon`.
 
-## Screens
+<img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/terminal.png" alt="The Year and Spend sections in a terminal, showing an invented year." width="800">
 
-| Screen | What it shows |
+| Section | What it answers |
 | --- | --- |
-| **Overview** | Headline KPIs, a tokens-per-day sparkline, and your top models / projects / tools |
-| **Models** | Per-model tokens, cost, and share |
-| **Projects** | Every project ranked; press <kbd>Enter</kbd> to drill into its sessions |
-| **Sessions** | Recent sessions; press <kbd>Enter</kbd> for a detail view (timeline, tools, models) |
-| **Activity** | An hour × weekday heatmap plus by-hour and by-weekday breakdowns |
+| **Year** | Your Token Year: choose a card, save it, copy the words to post or a link |
+| **Spend** | Where the tokens went, by model, agent, kind of token, and main agent or subagents |
+| **Sessions** | What happened in each session: its models, its tools and how each reply grew |
+| **Projects** | Which work cost what, and when |
+| **Habits** | Streaks, busiest day, hours of the week and tool calls |
 
-## Keys
+Dollars are API list prices, not your bill. Tokens without a public price are counted and
+named, and never in a dollar figure.
 
 ```
-1–5 / Tab / ← →   switch screens        ↑ ↓  or  j k   move selection
-Enter             open detail           Esc            back
-f   date range    s   source (CLI)      m   heatmap metric (Activity)
-r   refresh       ?   help              q / Ctrl-C      quit
+1 to 5, Tab       sections              up, down, Enter, Esc   move, open, go back
+Ctrl-K            jump to any screen, project, session or model
+/  search         o  sort               f  only what is chosen     x  clear
+d  period         s  agent              c  main agent, subagents   m  dollars or tokens
+!  what the numbers cover               ?  all keys                q  quit
 ```
+
+It fits any window from 60 by 16, answers the mouse, and follows a dark or a light terminal.
+Choose for yourself with `--theme dark`, `light` or `none`, or with `AGENTMON_THEME`.
 
 ## Options
 
@@ -92,6 +96,7 @@ agentmon mcp                figures for your coding agent, over MCP
   --source <tool>   claude | codex | opencode     (default: all)
   --scope <scope>   all | main | subagent         (default: all)
   --json            print a JSON summary and exit (great for scripts/CI)
+  --theme <look>    dark | light | none           (default: found from the terminal)
   --no-color        disable colors (also honors NO_COLOR)
   -h, --help        show help
   -v, --version     print version
@@ -110,6 +115,7 @@ OPENCODE_HOME      alternate OpenCode dir (default: ~/.local/share/opencode)
 ANALYTICS_SOURCES  comma list, e.g. claude,codex   (default: all)
 AGENTMON_HOME      where the ledger lives (default: ~/.agentmon)
 AGENTMON_LEDGER    off: neither read nor write the ledger
+AGENTMON_THEME     dark, light or none, for the dashboard
 ```
 
 ## Your history, kept

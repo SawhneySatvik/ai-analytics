@@ -63,7 +63,7 @@ cache and habits, filtered by date, project, model, branch and tool. The package
 | --- | --- | --- |
 | **Local dashboard** | The full Next.js web app, run on your machine | The **server** reads `~/.claude` etc. at request time |
 | **Hosted web** | A site you can share as a URL (e.g. Vercel) | The **browser** reads the visitor's own files on-device (zero upload) |
-| **Terminal TUI** | `npx agentmon` — a keyboard-driven dashboard in your terminal | Reads your data on-device |
+| **Terminal** | `npx agentmon@latest`, a dashboard in your terminal | `agentmon` reads your files where they are |
 
 The numbers are the same in all three.
 
@@ -145,18 +145,15 @@ covers **Claude + Codex**; OpenCode (SQLite) on the web is a follow-up.
 
 ---
 
-## 3. Terminal TUI — `agentmon`
-
-A fast, fullscreen, keyboard-first dashboard for the same data, distributable via
-`npx`:
+## 3. In your terminal
 
 ```bash
-npx agentmon
+npx agentmon@latest
 ```
 
-It reuses this repo's data layer (bundled in) and ships only `ink` + `react`. See
-[`cli/README.md`](cli/README.md) for screens, keys, flags (`--json`, `--from`,
-`--source`, …), and packaging.
+Five sections: Year, Spend, Sessions, Projects and Habits. It uses the same data layer as the
+web app, and installs only `ink`, `react` and the optional image renderer. Keys and options are
+in [`cli/README.md`](cli/README.md).
 
 ---
 
@@ -195,7 +192,7 @@ Why each of these works the way it does is in [docs/decisions.md](docs/decisions
 
 ## Config
 
-Environment variables (apply to the local app and the TUI):
+Environment variables, for the local app and the terminal:
 
 - `CLAUDE_HOME` — alternate Claude data dir (defaults to `~/.claude`).
 - `CODEX_HOME` — alternate Codex data dir (defaults to `~/.codex`).
@@ -206,6 +203,7 @@ Environment variables (apply to the local app and the TUI):
   for the Claude-only view.
 - `AGENTMON_HOME`: where the ledger lives (defaults to `~/.agentmon`).
 - `AGENTMON_LEDGER=off`: neither read nor write the ledger.
+- `AGENTMON_THEME`: `dark`, `light` or `none`, for the terminal.
 
 ## Scripts
 

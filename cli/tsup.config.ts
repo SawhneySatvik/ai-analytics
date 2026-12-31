@@ -20,11 +20,15 @@ export default defineConfig({
   minifyWhitespace: true,
   banner: { js: "#!/usr/bin/env node" },
   external: ["react", "react/*", "ink", "ink/*", "@resvg/resvg-wasm"],
-  // The card lettering is drawn from two open fonts, whose licence travels with them.
+  // The licence of everything that is copied into the bundle travels with it: the two
+  // open fonts the card lettering is drawn from, and what measures the width of text.
   async onSuccess() {
     mkdirSync(path.join(__dirname, "dist/licenses"), { recursive: true });
     for (const font of ["Bricolage-Grotesque", "Martian-Mono"]) {
       copyFileSync(path.resolve(__dirname, `../src/lib/cards/type/OFL-${font}.txt`), path.join(__dirname, `dist/licenses/OFL-${font}.txt`));
+    }
+    for (const name of ["string-width", "strip-ansi", "ansi-regex", "get-east-asian-width"]) {
+      copyFileSync(path.join(__dirname, "node_modules", name, "license"), path.join(__dirname, `dist/licenses/MIT-${name}.txt`));
     }
   },
   esbuildOptions(options) {

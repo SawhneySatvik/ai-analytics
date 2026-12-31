@@ -1,6 +1,7 @@
 import data from "./prices.json";
 import { identifyModel, parseClaude } from "./models";
 import type { TokenUsage } from "./types";
+import { emptyUsage } from "./usage";
 
 // ───────────────────────────────────────────────────────────────────────────
 // COST — what this usage would cost at public API list prices.
@@ -110,4 +111,21 @@ export function uncachedCost(u: TokenUsage, call: CallFacts): number {
     cacheRead: 0,
   };
   return callCost(plain, { ...call, promptTokens: call.promptTokens ?? promptOf(u) }) ?? 0;
+}
+
+/** The kinds of use a call is billed for, and the part of its usage each one is. */
+export const KINDS: { id: string; label: string; only: (u: TokenUsage) => Partial<TokenUsage> }[] = [
+  { id: "output", label: "Output", only: (u) => ({ output: u.output, reasoning: u.reasoning }) },
+  { id: "cacheRead", label: "Cache reads", only: (u) => ({ cacheRead: u.cacheRead }) },
+  { id: "cacheWrite", label: "Cache writes", only: (u) => ({ cacheCreate: u.cacheCreate, cacheCreate5m: u.cacheCreate5m, cacheCreate1h: u.cacheCreate1h }) },
+  { id: "input", label: "Uncached input", only: (u) => ({ input: u.input }) },
+  { id: "search", label: "Web searches", only: (u) => ({ webSearch: u.webSearch }) },
+];
+
+/** One call's cost by kind, adding up to what it was priced at. */
+export function costByKind(m: CallFacts & { usage: TokenUsage; cost: number }): number[] {
+  const promptTokens = m.promptTokens ?? promptOf(m.usage);
+  const parts = KINDS.map((k) => callCost({ ...emptyUsage(), ...k.only(m.usage) }, { ...m, promptTokens }) ?? 0);
+  const sum = parts.reduce((a, b) => a + b, 0);
+  return sum > 0 ? parts.map((p) => (p * m.cost) / sum) : parts;
 }

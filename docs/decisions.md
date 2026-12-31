@@ -388,3 +388,59 @@ mixes them in could not be defended.
 
 **A session OpenCode deletes is kept too**, but a database that cannot be opened is not taken for
 an empty one.
+
+## The five sections and the terminal
+
+**One set of sections, shared.** `src/lib/explore.ts` names the sections, the periods, the ways to
+group spending and the orders of a list, and works out the rows. The terminal and the web app only
+draw them, so they cannot disagree. A new way to group spending is one entry there.
+
+**Year comes first.** It is what agentmon is for. The nine old screens became four more: Spend holds
+models, tools, caching and cost; Habits holds activity and tool calls. What the numbers cover is a
+page behind `!` that opens over any section, and the header turns yellow when there is something
+to read there.
+
+**The terminal is drawn as rows of text, not as boxes.** Every row knows its own width, and a click
+is matched against what was drawn at that place. The old dashboard worked out where a click had landed
+with sums in about nine places, which went wrong whenever a row wrapped. A row that would be too long is cut by the
+columns it takes, so a title in Chinese or with an emoji in it cannot break a table.
+
+**Our own reader for the mouse.** Ink 8 hides mouse reports from the app, and lets half of one
+through as typing when it arrives in two pieces. `cli/src/terminal.ts` sits in front of Ink and
+takes them out first.
+
+**The terminal is asked for its background color**, and dressed for it. One that does not answer
+within a quarter of a second gets the dark look, unless `COLORFGBG` says otherwise; `--theme`
+settles it. Ordinary text always keeps the terminal's own color, so a wrong guess is still legible.
+
+**Without color, what is chosen is inverse and bars are shaded.** Bold and inverse are not colors, so
+`NO_COLOR` keeps them. They carry the meaning that color carries otherwise.
+
+**Dollars or tokens is one switch.** It changes the bars, the shares and the order of every list
+together, so a list is never sorted by one and drawn by the other.
+
+**Bars in lists are thin lines, and the longest row fills the space.** Full blocks ran into each
+other and became one shape. Days are always drawn from zero, quiet ones included; weeks replace days
+when there is no room, and the row under the chart says so.
+
+**A dollar figure that leaves something out says "at least" or ends in "+".** A row without any known
+price says "no price" and never $0.
+
+**`/` searches the list you are looking at; Ctrl-K finds anything.** The unreleased terminal branch
+used `/` for both, so there was no way to narrow a list.
+
+**What came over from the unreleased `pricing-and-sources` branch**, rewritten to fit: the jump-to
+list and the way it scores matches, comparing a period with the one before it, the calendar of days,
+tables that use the whole window, "Agents" as the name for coding tools, and saying what to do on an
+empty screen. Left there: the sidebar, since five sections fit on one row even at 60 columns; the
+sweeping loader and the drawn-in wordmark, since the bar now shows how much has really been read;
+the badges, which the agent type replaced; and the Cursor and Gemini loaders, as decided before.
+
+**No colors for models in lists.** There are more models than colors anyone can tell apart, and the
+name is right there. Color marks what is chosen, what is wrong and how much.
+
+**The width of text is measured by `string-width`**, copied into the bundle with its licence, so
+installing agentmon still brings only Ink, React and the image renderer.
+
+**"Last 7 days" starts at midnight, `--from 7d` does not.** Someone pressing a key means days.
+Someone writing an age in a script means that age, and it keeps meaning it.

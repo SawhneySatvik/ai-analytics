@@ -28,29 +28,37 @@ function group(days: Mark[], bars: number): Mark[] {
 }
 
 /** The drawing, one unit to a pixel. Null when there is nothing to draw. */
-export function terminalSvg(year: TokenYear, width: number): string | null {
+export function terminalSvg(year: TokenYear, width: number, height = Math.round(width * 0.27) * 2): string | null {
   const s = toShared(year);
   if (!s) return null;
   const p = PALETTES[s.type];
-  const height = Math.round(width * 0.27) * 2;
   const margin = 3;
-  const room = height - MASCOT_H - margin - 1;
+  // In a short window the letters need the rows the mascot would stand in.
+  const stands = height >= 30;
+  const room = height - (stands ? MASCOT_H : 0) - margin - 1;
   const marks = group(s.days, Math.floor((width - margin * 2) / 2));
   const base = height - margin + 1;
-  const d = drawSwell(fmtCompact(s.tokens), marks, { x: margin, width: width - margin * 2, base, low: room * 0.4, rise: room * 0.6, swell: 0.22 });
+  const d = drawSwell(fmtCompact(s.tokens), marks, { x: margin, width: width - margin * 2, base, low: room * (stands ? 0.4 : 0.5), rise: room * (stands ? 0.6 : 0.5), swell: 0.22 });
   const tip = d.tips[marks.findIndex((m) => m.level === TOP_LEVEL)];
   const x = Math.round(Math.max(margin, Math.min(width - margin - MASCOT_W, tip.x - MASCOT_W / 2)));
-  const body = `<path d="${d.days}" fill="${p.day}"/><path d="${d.nights}" fill="${p.night}"/><path d="${d.letters}" fill="${p.ink}"/>${mascot(x, Math.max(1, Math.round(tip.y) - MASCOT_H), 1, p.ink)}`;
+  const body = `<path d="${d.days}" fill="${p.day}"/><path d="${d.nights}" fill="${p.night}"/><path d="${d.letters}" fill="${p.ink}"/>${stands ? mascot(x, Math.max(1, Math.round(tip.y) - MASCOT_H), 1, p.ink) : ""}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${p.paper}"/>${body}</svg>`;
 }
 
+/** One row of cells: runs of the same two colors, as "text;background" codes. */
+type Cells = string[][];
+export interface Picture {
+  width: number;
+  cells: Cells;
+}
+
 /**
- * The picture as text, or null when this terminal has too few colors, is too
+ * The picture as cells, or null when this terminal has too few colors, is too
  * narrow, or there is no image renderer here.
  */
-export async function terminalPicture(year: TokenYear, columns: number, depth: number): Promise<string | null> {
+export async function drawPicture(year: TokenYear, columns: number, depth: number, rows?: number): Promise<Picture | null> {
   if (depth < 8 || columns < 44) return null;
-  const svg = terminalSvg(year, columns);
+  const svg = terminalSvg(year, columns, rows && rows * 2);
   if (!svg) return null;
   try {
     const Resvg = await startRenderer();
@@ -59,21 +67,32 @@ export async function terminalPicture(year: TokenYear, columns: number, depth: n
       const i = (y * width + x) * 4;
       return [pixels[i], pixels[i + 1], pixels[i + 2]] as const;
     };
-    const rows: string[] = [];
-    for (let y = 0; y + 1 < height; y += 2) {
-      let row = "";
-      let last = "";
-      for (let x = 0; x < width; x++) {
-        const style = color(depth, 38, ...at(x, y)) + color(depth, 48, ...at(x, y + 1));
-        row += (style === last ? "" : style) + "▀";
-        last = style;
-      }
-      rows.push(`${row}\u001b[0m`);
-    }
-    return rows.join("\n");
+    const cells: Cells = [];
+    for (let y = 0; y + 1 < height; y += 2) cells.push(Array.from({ length: width }, (_, x) => color(depth, 38, ...at(x, y)) + color(depth, 48, ...at(x, y + 1))));
+    return { width, cells };
   } catch {
     return null;
   }
+}
+
+/** The rows as text. Only the first `shown` columns are drawn; the rest is the paper they will land on. */
+export function pictureRows({ width, cells }: Picture, shown = width): string[] {
+  const paper = cells[0][0];
+  return cells.map((row) => {
+    let text = "";
+    let last = "";
+    for (let x = 0; x < width; x++) {
+      const style = x < shown ? row[x] : paper;
+      text += (style === last ? "" : style) + "▀";
+      last = style;
+    }
+    return `${text}\u001b[0m`;
+  });
+}
+
+export async function terminalPicture(year: TokenYear, columns: number, depth: number): Promise<string | null> {
+  const picture = await drawPicture(year, columns, depth);
+  return picture && pictureRows(picture).join("\n");
 }
 
 /** Break text between words, with later lines set in under the first. */

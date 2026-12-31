@@ -1,89 +1,33 @@
-// Bridge to the shared data layer (src/lib, aliased as @core). The CLI loads the
-// snapshot once, then derives the same aggregates the web uses — entirely
-// in-memory, so navigation and filtering are instant.
+// Bridge to the shared data layer (src/lib, aliased as @core). The snapshot is
+// loaded once; every view of it is worked out in memory, only when it is asked
+// for, and kept until the filters change.
 
 import { existsSync } from "node:fs";
 
-import { getSnapshot } from "@core/cache";
-import { ledgerStatus } from "@core/ledger/store";
-import { setParseWorker } from "@core/sources/pool";
 import {
   applyFilters,
-  summarize,
-  dailySeries,
   modelBreakdown,
   projectBreakdown,
-  sourceBreakdown,
   sessionList,
-  toolBreakdown,
+  sourceBreakdown,
   subagentBreakdown,
-  sessionTimeline,
-  hourWeekdayHeatmap,
+  summarize,
+  toolBreakdown,
+  type SourceRecord,
+  type SubagentStat,
+  type Summary,
+  type ToolStat,
 } from "@core/aggregate";
-import type {
-  Summary,
-  SourceRecord,
-  HeatCell,
-  ToolStat,
-  TimelinePoint,
-  SubagentStat,
-} from "@core/aggregate";
-import type {
-  Snapshot,
-  Filters,
-  MessageRecord,
-  DailyRecord,
-  ModelRecord,
-  ProjectRecord,
-  SessionRecord,
-} from "@core/types";
+import { getSnapshot } from "@core/cache";
+import { daysOf, groupBy, habitsOf, type Days, type Group, type Grouping, type Habits } from "@core/explore";
+import { ledgerStatus } from "@core/ledger/store";
+import { setParseWorker } from "@core/sources/pool";
+import type { Filters, MessageRecord, ModelRecord, ProjectRecord, SessionRecord, Snapshot } from "@core/types";
 
-export type { Filters, Summary, ModelRecord, ProjectRecord, SessionRecord, HeatCell };
+export type { Filters };
 
 /** Total tokens for a usage bucket (matches the web's model/project totals). */
-export const tok = (u: { input: number; output: number; cacheCreate: number; cacheRead: number }) =>
-  u.input + u.output + u.cacheCreate + u.cacheRead;
-
-export interface ToolSummary {
-  tools: ToolStat[];
-  totalToolCalls: number;
-  webSearch: number;
-  webFetch: number;
-}
-
-export interface Derived {
-  summary: Summary;
-  daily: DailyRecord[];
-  models: ModelRecord[];
-  projects: ProjectRecord[];
-  sources: SourceRecord[];
-  sessions: SessionRecord[];
-  tools: ToolSummary;
-  subagents: SubagentStat[];
-  heatmap: { cells: HeatCell[]; hourTotals: number[]; weekdayTotals: number[] };
-  /** filtered messages, kept for on-demand session detail */
-  messages: MessageRecord[];
-}
-
-export interface SessionDetail {
-  summary: Summary;
-  timeline: TimelinePoint[];
-  tools: ToolSummary;
-  models: ModelRecord[];
-  subagents: SubagentStat[];
-}
-
-/** Common props passed to every screen. */
-export interface ScreenProps {
-  d: Derived;
-  snap: Snapshot;
-  width: number;
-  height: number;
-  /** Absolute terminal row where screen content begins (for mouse hit-testing). */
-  contentTop: number;
-  /** Narrow terminal — screens should drop low-priority columns/detail. */
-  compact: boolean;
-}
+export const tok = (u: { input: number; output: number; cacheCreate: number; cacheRead: number }) => u.input + u.output + u.cacheCreate + u.cacheRead;
 
 // Present in the published bundle; absent when running from source.
 const worker = new URL("./worker.js", import.meta.url);
@@ -103,32 +47,88 @@ export function ledgerNotice(): string {
 }
 export const ledgerIsOn = () => ledgerStatus()?.state === "on";
 
-/** Apply filters and compute everything the screens need, in one pass. */
-export function derive(snap: Snapshot, filters: Filters): Derived {
+/** The totals behind `--json` and the plain summary. */
+export function derive(snap: Snapshot, filters: Filters) {
   const messages = applyFilters(snap.messages, filters);
-  return {
-    summary: summarize(messages),
-    daily: dailySeries(messages),
-    models: modelBreakdown(messages),
-    projects: projectBreakdown(messages),
-    sources: sourceBreakdown(messages),
-    sessions: sessionList(messages, snap.sessionMeta),
-    tools: toolBreakdown(messages),
-    subagents: subagentBreakdown(messages),
-    heatmap: hourWeekdayHeatmap(messages),
-    messages,
+  return { summary: summarize(messages), models: modelBreakdown(messages), projects: projectBreakdown(messages), sources: sourceBreakdown(messages) } satisfies {
+    summary: Summary;
+    models: ModelRecord[];
+    projects: ProjectRecord[];
+    sources: SourceRecord[];
   };
 }
 
-/** Deep view for a single session (used by the Sessions drill-in). */
-export function sessionDetail(snap: Snapshot, sessionId: string): SessionDetail | null {
-  const msgs = snap.messages.filter((m) => m.sessionId === sessionId);
-  if (msgs.length === 0) return null;
+const once = <T>(work: () => T) => {
+  let kept: { value: T } | null = null;
+  return () => (kept ??= { value: work() }).value;
+};
+const byKey = <T>(work: (key: string) => T) => {
+  const kept = new Map<string, T>();
+  return (key: string) => {
+    if (!kept.has(key)) kept.set(key, work(key));
+    return kept.get(key)!;
+  };
+};
+
+/** One set of replies and everything a screen may ask about it. */
+export interface Cut {
+  messages: MessageRecord[];
+  summary: () => Summary;
+  days: () => Days;
+  groups: (by: Grouping) => Group[];
+  projects: () => ProjectRecord[];
+  sessions: () => SessionRecord[];
+  tools: () => ToolStat[];
+  subagents: () => SubagentStat[];
+  habits: () => Habits;
+  /** Tokens of each reply, in the order they came. */
+  replies: () => number[];
+}
+
+function cut(messages: MessageRecord[], snap: Snapshot): Cut {
   return {
-    summary: summarize(msgs),
-    timeline: sessionTimeline(msgs),
-    tools: toolBreakdown(msgs),
-    models: modelBreakdown(msgs),
-    subagents: subagentBreakdown(msgs),
+    messages,
+    summary: once(() => summarize(messages)),
+    days: once(() => daysOf(messages)),
+    groups: byKey((by) => groupBy(messages, by as Grouping)),
+    projects: once(() => projectBreakdown(messages)),
+    sessions: once(() => sessionList(messages, snap.sessionMeta)),
+    tools: once(() => toolBreakdown(messages).tools),
+    subagents: once(() => subagentBreakdown(messages)),
+    habits: once(() => habitsOf(messages)),
+    replies: once(() => [...messages].sort((a, b) => a.ts - b.ts).map((m) => tok(m.usage))),
+  };
+}
+
+export interface View extends Cut {
+  from: number | undefined;
+  /** The same stretch of time one period earlier; null for all time. */
+  before: () => Summary | null;
+  session: (id: string) => Cut;
+  project: (path: string) => Cut;
+  /** The replies behind one row of spending. Kinds of token split replies, so they have none. */
+  group: (by: Exclude<Grouping, "kind">, key: string) => Cut;
+}
+
+const keyBy: Record<Exclude<Grouping, "kind">, (m: MessageRecord) => string> = {
+  model: (m) => m.model,
+  agent: (m) => m.source,
+  who: (m) => (m.isSidechain ? "subagent" : "main"),
+};
+
+/** What the filters let through. `before` is the period to compare with. */
+export function look(snap: Snapshot, filters: Filters, before: { from: number; to: number } | null): View {
+  const messages = applyFilters(snap.messages, filters);
+  const split = (of: (m: MessageRecord) => string) => once(() => Map.groupBy(messages, of));
+  const parts = { session: split((m) => m.sessionId), project: split((m) => m.projectPath), model: split(keyBy.model), agent: split(keyBy.agent), who: split(keyBy.who) };
+  const part = (of: keyof typeof parts) => byKey((key) => cut(parts[of]().get(key) ?? [], snap));
+  const groups = { model: part("model"), agent: part("agent"), who: part("who") };
+  return {
+    ...cut(messages, snap),
+    from: filters.from,
+    before: once(() => (before ? summarize(applyFilters(snap.messages, { ...filters, ...before })) : null)),
+    session: part("session"),
+    project: part("project"),
+    group: (by, key) => groups[by](key),
   };
 }

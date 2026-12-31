@@ -5,9 +5,9 @@ import { dateKey } from "../aggregate";
 import { dollars } from "../cards/parts";
 import { fmtCompact, fmtNum } from "../format";
 import { sourceLabel } from "../models";
-import { callCost, uncachedCost } from "../pricing";
+import { costByKind, KINDS, uncachedCost } from "../pricing";
 import { projectDisplayName } from "../projectPath";
-import type { MessageRecord, Snapshot, TokenUsage } from "../types";
+import type { Snapshot } from "../types";
 import { publicModel } from "./build";
 import type { Period } from "./period";
 import type { TokenYear } from "./types";
@@ -35,23 +35,6 @@ export interface Spend {
   unpricedTokens: number;
 }
 
-const NONE: TokenUsage = { input: 0, output: 0, cacheCreate: 0, cacheCreate5m: 0, cacheCreate1h: 0, cacheRead: 0, reasoning: 0, webSearch: 0, webFetch: 0 };
-const KINDS: [string, (u: TokenUsage) => Partial<TokenUsage>][] = [
-  ["Output", (u) => ({ output: u.output })],
-  ["Cache reads", (u) => ({ cacheRead: u.cacheRead })],
-  ["Cache writes", (u) => ({ cacheCreate: u.cacheCreate, cacheCreate5m: u.cacheCreate5m, cacheCreate1h: u.cacheCreate1h })],
-  ["Uncached input", (u) => ({ input: u.input })],
-  ["Web searches", (u) => ({ webSearch: u.webSearch })],
-];
-
-/** One response's cost by kind of token, adding up to what it was priced at. */
-function byKind(m: MessageRecord): number[] {
-  const promptTokens = m.promptTokens ?? m.usage.input + m.usage.cacheRead + m.usage.cacheCreate;
-  const parts = KINDS.map(([, only]) => callCost({ ...NONE, ...only(m.usage) }, { ...m, promptTokens }) ?? 0);
-  const sum = parts.reduce((a, b) => a + b, 0);
-  return sum > 0 ? parts.map((p) => (p * m.cost) / sum) : parts;
-}
-
 export function spendIn(snap: Snapshot, period: Period): Spend {
   const groups = { models: new Map<string, number>(), tools: new Map<string, number>(), who: new Map<string, number>(), days: new Map<string, number>(), projects: new Map<string, number>(), sessions: new Map<string, number>() };
   const kinds = KINDS.map(() => 0);
@@ -72,7 +55,7 @@ export function spendIn(snap: Snapshot, period: Period): Spend {
     add(groups.days, date, m.cost);
     add(groups.projects, projectDisplayName(m.projectPath), m.cost);
     add(groups.sessions, m.sessionId, m.cost);
-    byKind(m).forEach((c, i) => (kinds[i] += c));
+    costByKind(m).forEach((c, i) => (kinds[i] += c));
   }
   const list = (map: Map<string, number>): Share[] =>
     [...map].map(([label, cost]) => ({ label, cost, share: total ? cost / total : 0 })).filter((x) => x.cost > 0).sort((a, b) => b.cost - a.cost);
@@ -84,7 +67,7 @@ export function spendIn(snap: Snapshot, period: Period): Spend {
     saved,
     models: list(groups.models),
     tools: list(groups.tools),
-    kinds: list(new Map(KINDS.map(([label], i) => [label, kinds[i]]))),
+    kinds: list(new Map(KINDS.map(({ label }, i) => [label, kinds[i]]))),
     who: list(groups.who),
     days: list(groups.days).map((d) => ({ ...d, date: d.label, label: fmtDay(d.label) })),
     half: { sessions: half, of: sessions.length },

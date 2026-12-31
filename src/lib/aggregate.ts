@@ -288,6 +288,7 @@ export function projectBreakdown(messages: MessageRecord[]): ProjectRecord[] {
         toolCallCount: 0,
         usage: emptyUsage(),
         cost: 0,
+        unpriced: 0,
         firstTs: m.ts || Infinity,
         lastTs: m.ts || -Infinity,
         _sessions: new Set<string>(),
@@ -298,6 +299,7 @@ export function projectBreakdown(messages: MessageRecord[]): ProjectRecord[] {
     p.toolCallCount += m.toolCalls.length;
     addUsage(p.usage, m.usage);
     p.cost += m.cost;
+    if (!m.priced) p.unpriced += totalTokens(m.usage);
     p._sessions.add(m.sessionId);
     if (m.ts > 0) {
       if (m.ts < p.firstTs) p.firstTs = m.ts;
@@ -343,6 +345,7 @@ export function sessionList(
         models: [],
         usage: emptyUsage(),
         cost: 0,
+        unpriced: 0,
         subagentMessageCount: 0,
         isResumed: (meta?.fileCount ?? 1) > 1,
         title: meta?.title ?? null,
@@ -354,6 +357,7 @@ export function sessionList(
     s.toolCallCount += m.toolCalls.length;
     addUsage(s.usage, m.usage);
     s.cost += m.cost;
+    if (!m.priced) s.unpriced += totalTokens(m.usage);
     const tag = tagOf(m);
     if (!s._models.has(tag.key)) s._models.set(tag.key, tag);
     if (m.isSidechain) s.subagentMessageCount += turns(m);

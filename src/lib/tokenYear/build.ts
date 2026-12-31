@@ -135,7 +135,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   const lostSinceFirst = lost.filter((d) => first != null && d >= first).length;
   const gaps = lostSinceFirst > (lostSinceFirst + prompts) * PATCHY;
   const longestRun = findLongestRun(promptTimes, own);
-  const streak = findStreak(list);
+  const streak = longestStreak(list);
 
   return {
     version: TOKEN_YEAR_VERSION,
@@ -202,7 +202,8 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   };
 }
 
-function findStreak(days: YearDay[]): TokenYear["streak"] {
+/** The longest run of days in a row with any tokens. `days` has every date, quiet ones included. */
+export function longestStreak(days: { date: string; tokens: number }[]): TokenYear["streak"] {
   let best: TokenYear["streak"] = { days: 0, from: null, to: null };
   let start = 0;
   days.forEach((d, i) => {
