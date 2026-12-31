@@ -1,9 +1,8 @@
 // Pictures made of characters. Every one starts at zero and shows quiet days, so
 // its shape can be trusted.
 
-import { barsOf, heatLevel, runName, sumDays, type Amount, type Days } from "@core/explore";
+import { barsOf, heatLevel, runName, sumDays, type Days } from "@core/explore";
 import { dateRange } from "@core/aggregate";
-import { fmtCompact } from "@core/format";
 import { amountText, type Measure } from "@core/phrases";
 import { fmtDay, fmtHour, MONTH_SHORT } from "@core/tokenYear/words";
 import { clip, fit, line, lineWidth, pad, span, widthOf, type Line, type Style } from "./line.js";

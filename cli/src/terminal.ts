@@ -12,7 +12,6 @@ export const MOUSE_OFF = "\u001b[?1006l\u001b[?1000l";
 /** Ask for the background color, then for something every terminal answers, so silence is short. */
 const ASK_BACKGROUND = "\u001b]11;?\u0007\u001b[c";
 
-/* eslint-disable no-control-regex */
 const MOUSE = /\u001b\[<(\d+);(\d+);(\d+)([Mm])/g;
 const COLOR = /\u001b\]11;([^\u0007\u001b]*)(?:\u0007|\u001b\\)/;
 const IDENTITY = /\u001b\[\?[\d;]*c/;
@@ -21,7 +20,6 @@ const HALF_MOUSE = /\u001b\[<[\d;]*$/;
 /** The same, or Esc itself: only time can tell. */
 const HALF_ANY = /\u001b\[?$/;
 const HALF_ANSWER = /\u001b(?:\](?:1?1?;?[^\u0007\u001b]*)(?:\u001b)?|\[\?[\d;]*)$/;
-/* eslint-enable no-control-regex */
 const SPLIT_MS = 15;
 
 export type Pointer = { kind: "click" | "up" | "down"; x: number; y: number };

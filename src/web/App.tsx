@@ -193,19 +193,20 @@ function Opening() {
   );
 }
 
-const useNow = (every: number) => {
-  const [, tick] = useState(0);
+const useNow = (every: number): number => {
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), every);
+    const t = setInterval(() => setNow(Date.now()), every);
     return () => clearInterval(t);
   }, [every]);
+  return now;
 };
 function ReadAt() {
   const { readAt, from } = useData();
-  useNow(20_000);
+  const now = useNow(20_000);
   if (from === "demo") return <>Invented data.</>;
-  const days = Math.round((Date.now() - readAt) / 60_000);
-  return <>Logs read {days < 1 ? "just now" : relativeTime(readAt)}.</>;
+  const minutes = Math.round((now - readAt) / 60_000);
+  return <>Logs read {minutes < 1 ? "just now" : relativeTime(readAt)}.</>;
 }
 
 export function App() {

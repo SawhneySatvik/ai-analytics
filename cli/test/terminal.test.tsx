@@ -87,7 +87,6 @@ describe("every section fits every window", () => {
       await s.press("\u001b");
     }
     // Bold, faint and inverse only: no color code of any kind.
-    // eslint-disable-next-line no-control-regex
     if (mode === "none") expect(s.raw()).not.toMatch(/\u001b\[(?:[\d;]*;)?(?:3[0-8]|4[0-8]|9\d|10\d)(?:;[\d;]*)?m/);
   });
 
@@ -268,7 +267,7 @@ describe("logs that are not nice", () => {
         await s.press(key);
         expectWhole(s, cols, rows);
         expect(s.text()).not.toContain("title");
-        expect(s.raw()).not.toMatch(/\u202e|\u001b\]0;/); // eslint-disable-line no-control-regex
+        expect(s.raw()).not.toMatch(/\u202e|\u001b\]0;/);
       }
       expect(s.text()).toContain("red gnp.exe 修复");
     }

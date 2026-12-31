@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { GROUP_SORTS, GROUPINGS, PROJECT_SORTS, SESSION_SORTS, type Group } from "../lib/explore";
 import { fmtCompact, fmtNum, fmtUSD } from "../lib/format";
 import { sourceLabel } from "../lib/models";
-import { capped, clock, habitWords, KIND_WORDS, NOUNS, price, priceWords, sessionLength, sessionName, sessionTimes, shortDay, spendWords, unpricedWords, type Measure } from "../lib/phrases";
+import { capped, clock, habitWords, KIND_WORDS, NOUNS, price, priceWords, sessionLength, sessionName, sessionTimes, shortDay, spendWords, unpricedWords } from "../lib/phrases";
 import { fmtDay, pct, plural } from "../lib/tokenYear/words";
 import type { ProjectRecord, SessionRecord, Source } from "../lib/types";
 import { totalTokens } from "../lib/usage";
