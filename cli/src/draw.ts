@@ -23,6 +23,13 @@ export function readPeriod(text: string | undefined, name = "--period"): Period 
   return p;
 }
 
+/** A match is over one stretch of time, so a friend's link is answered with the period it is about. */
+export function readPeriodWith(rival: SharedYear | null, text: string | undefined, otherwise?: Period, name?: string): Period {
+  const p = text === undefined && !rival && otherwise ? otherwise : readPeriod(text ?? rival?.period, name);
+  if (rival && p.id !== rival.period) throw new UsageError(`That link is about ${parsePeriod(rival.period)?.label ?? rival.period}, and a match needs the same period on both sides. Leave out ${name ?? "--period"}.`);
+  return p;
+}
+
 export function readHandle(text: string | undefined, name = "--handle"): string | null {
   if (text === undefined) return null;
   const handle = text.replace(/^@/, "");

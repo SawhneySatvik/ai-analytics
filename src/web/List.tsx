@@ -35,6 +35,8 @@ export interface ListProps<T> {
   fields: (row: T) => (string | null | undefined)[];
   detail: (row: T) => ReactNode;
   noun: [one: string, many: string];
+  /** A row for whatever has no name: always last, and not one of those counted. */
+  rest?: (row: T) => boolean;
   /** What the rows a search found come to. */
   sum?: (rows: T[]) => string;
   /** Next to the count, such as what the rows are. */
@@ -45,13 +47,14 @@ const PAGE = 50;
 const isNarrow = () => matchMedia("(max-width: 1059px)").matches;
 
 /** The rows a list shows, in order, and the chosen one. The chart above Spend's list needs it too. */
-export function useRows<T>(address: Address, o: Pick<ListProps<T>, "rows" | "sorts" | "keyOf" | "fields">) {
+export function useRows<T>(address: Address, o: Pick<ListProps<T>, "rows" | "sorts" | "keyOf" | "fields" | "rest">) {
   const reverse = !!address.sort?.startsWith("-");
   const sort = o.sorts.find((s) => s.id === address.sort?.replace(/^-/, "")) ?? o.sorts.find((s) => s.id === address.measure) ?? o.sorts[0];
   const rows = useMemo(() => {
     const find = finder(address.find);
     const found = o.rows.filter((r) => find(...o.fields(r))).sort(sort.compare);
-    return reverse ? found.reverse() : found;
+    if (reverse) found.reverse();
+    return o.rest ? [...found.filter((r) => !o.rest!(r)), ...found.filter(o.rest)] : found;
     // `fields` is written in place each time, but always looks through the same text.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [o.rows, address.find, sort, reverse]);
@@ -100,6 +103,7 @@ export function List<T>(o: ListProps<T>) {
   };
 
   const [one, many] = o.noun;
+  const named = (list: T[]) => (o.rest ? list.filter((r) => !o.rest!(r)) : list).length;
   return (
     <div className="split" data-open={opened || undefined}>
       <section className="list" aria-label={many}>
@@ -109,7 +113,7 @@ export function List<T>(o: ListProps<T>) {
             <Icon name="find" />
             <input type="search" id="search" value={address.find} placeholder={`Search ${many}`} aria-label={`Search ${many}`} aria-keyshortcuts="/" autoComplete="off" spellCheck={false} onChange={(e) => go({ find: e.target.value }, true)} onKeyDown={(e) => e.key === "Escape" && !address.find && e.currentTarget.blur()} />
           </div>
-          <p role="status">{address.find && `${fmtNum(rows.length)} of ${plural(o.rows.length, one, many)}${o.sum && rows.length ? `, ${o.sum(rows)}` : ""}`}</p>
+          <p role="status">{address.find && `${fmtNum(named(rows))} of ${plural(named(o.rows), one, many)}${o.sum && rows.length ? `, ${o.sum(rows)}` : ""}`}</p>
         </div>
         {rows.length ? (
           <table ref={table}>

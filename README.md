@@ -23,6 +23,8 @@ hold totals, dates and model names, never prompts, code or project names. If you
 it, the totals it prints become part of that conversation, so they go to the company behind
 your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
+For a month in place of the year, run `npx agentmon@latest month`.
+
 <img src="docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
 
 ### Put yours next to a friend's
@@ -63,8 +65,8 @@ npx agentmon@latest       # in your terminal
 
 | Section | What it answers |
 | --- | --- |
-| **Year** | Your Token Year: choose a card, save it, copy the words to post or a link |
-| **Spend** | Where the tokens went, by model, agent, kind of token, and main agent or subagents |
+| **Year** | Your Token Year, or one of its months: choose a card, save it, copy the words to post or a link |
+| **Spend** | Where the tokens went, by model, agent, kind of token, subagent, skill, MCP server and effort |
 | **Sessions** | What happened in each session: its models, its tools and how each reply grew |
 | **Projects** | Which work cost what, and when |
 | **Habits** | Streaks, busiest day, hours of the week and tool calls |

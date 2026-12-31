@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import type { Checkup } from "../lib/doctor";
-import { GROUPINGS, RANGES, SECTIONS, SESSION_SORTS } from "../lib/explore";
+import { RANGES, SECTIONS, SESSION_SORTS } from "../lib/explore";
 import { matching, type Place, type Places } from "../lib/find";
 import { fmtCompact } from "../lib/format";
 import { DELETED_EARLIER, gapsIn, NOTHING_MISSED, type Check } from "../lib/gaps";
 import { sourceLabel } from "../lib/models";
-import { projectNames, sessionName, shortDay } from "../lib/phrases";
+import { byName, projectNames, sessionName, shortDay } from "../lib/phrases";
+import { periodsIn } from "../lib/tokenYear/build";
+import { called } from "../lib/tokenYear/period";
 import { fmtDate, plural } from "../lib/tokenYear/words";
 import type { Snapshot } from "../lib/types";
 import { totalTokens } from "../lib/usage";
@@ -35,10 +37,11 @@ function placesIn(snap: Snapshot, readAgain: (() => void) | null): Places<Go> {
       place("Action", "Clear the filters", { ...NO_FILTERS }),
     ],
     rest: [
+      ...periodsIn(snap).map((id) => place("Cards", called(id).heading, { section: "year", year: id })),
       ...RANGES.map((r) => place("Period", r.label, { range: r.id, days: null })),
       ...all.groups("agent").map((g) => place("Agent", g.label, { agent: g.key as Address["agent"] })),
       place("Agent", "All agents", { agent: null }),
-      ...GROUPINGS.map((g) => place("Spend", `By ${g.name.toLowerCase()}`, { section: "spend", by: g.id })),
+      ...all.groupings().map((g) => place("Spend", byName(g.name), { section: "spend", by: g.id })),
       ...all.groups("model").map((g) => place("Model", g.label, { section: "spend", by: "model", open: g.key })),
       ...all.projects().map((r) => place("Project", names.get(r.projectPath)!, { ...NO_FILTERS, section: "projects", open: codeOf(r.projectPath) })),
       ...[...all.sessions()].sort(SESSION_SORTS[0].compare).map((s) => place("Session", sessionName(s), { ...NO_FILTERS, section: "sessions", open: s.sessionId }, names.get(s.projectPath), shortDay(s.lastTs))),

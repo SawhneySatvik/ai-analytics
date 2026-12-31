@@ -3,10 +3,10 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 
-import { GROUP_SORTS, GROUPINGS, PROJECT_SORTS, SESSION_SORTS, type Group } from "../lib/explore";
+import { GROUP_SORTS, GROUPINGS, PRIVATE_NAMES, PROJECT_SORTS, SESSION_SORTS, type Group } from "../lib/explore";
 import { fmtCompact, fmtNum, fmtUSD } from "../lib/format";
 import { sourceLabel } from "../lib/models";
-import { capped, clock, habitWords, KIND_WORDS, NOUNS, price, priceWords, sessionLength, sessionName, sessionTimes, shortDay, spendWords, unpricedWords } from "../lib/phrases";
+import { byName, capped, clock, groupNote, habitWords, NOUNS, price, priceWords, sessionLength, sessionName, sessionTimes, shortDay, spendWords, unpricedWords } from "../lib/phrases";
 import { fmtDay, pct, plural } from "../lib/tokenYear/words";
 import type { ProjectRecord, SessionRecord, Source } from "../lib/types";
 import { totalTokens } from "../lib/usage";
@@ -133,7 +133,7 @@ const Only = ({ to, children }: { to: Partial<Address>; children: ReactNode }) =
 function onlyGroup(by: Address["by"], g: Group): Partial<Address> | null {
   if (by === "model") return { model: g.key };
   if (by === "agent") return { agent: g.key as Source };
-  if (by === "who") return { who: g.key as "main" | "subagent" };
+  if (by === "who" && g.rest) return { who: "main" };
   return null;
 }
 
@@ -142,6 +142,7 @@ function GroupPage({ g }: { g: Group }) {
   const { by } = address;
   const only = view.groups(by).length > 1 ? onlyGroup(by, g) : null;
   const cut = by === "kind" ? null : view.group(by, g.key);
+  const note = groupNote(by, g);
   return (
     <>
       <header>
@@ -154,7 +155,7 @@ function GroupPage({ g }: { g: Group }) {
         )}
         {g.unpriced > 0 && g.unpriced < g.tokens && <Unpriced tokens={g.unpriced} />}
       </header>
-      {by === "kind" && <p>{KIND_WORDS[g.key]}</p>}
+      {note && <p className="quiet">{note}</p>}
       {cut && (
         <>
           {by !== "model" && <MadeOf cut={cut} by="model" />}
@@ -172,11 +173,12 @@ export function Spend() {
   const groups = view.groups(address.by);
   const s = view.summary();
   const said = useMemo(() => spendWords(view, period), [view, period]);
-  const list = { rows: groups, sorts: GROUP_SORTS, keyOf: (g: Group) => g.key, fields: (g: Group) => [g.label] };
+  // An address is for pasting, so a name that is somebody's own goes into it as a code.
+  const list = { rows: groups, sorts: GROUP_SORTS, keyOf: (g: Group) => (g.rest || PRIVATE_NAMES.has(address.by) ? codeOf(g.key) : g.key), fields: (g: Group) => [g.label], rest: (g: Group) => g.rest };
   const { chosen } = useRows(address, list);
   if (!span) return <Nothing />;
   const total = address.measure === "cost" ? s.cost : s.totalTokens;
-  const most = Math.max(...groups.map((g) => g[address.measure]), 0);
+  const most = Math.max(...groups.map((g) => (g.rest ? 0 : g[address.measure])), 0);
   return (
     <>
       <Headline lead={said.cost} note={said.note} facts={[...said.facts, said.uncached, <To key="covers" to={{ over: "coverage" }}>What this covers</To>]} />
@@ -186,10 +188,10 @@ export function Spend() {
         {...list}
         noun={NOUNS[address.by]}
         nameOf={(g) => g.label}
-        tools={<Choice name="Rows" value={address.by} options={GROUPINGS.map((g) => ({ id: g.id, label: `By ${g.name.toLowerCase()}`, short: g.name }))} onChange={(by) => go({ by, open: null, find: "" })} />}
+        tools={<Choice name="Rows" value={address.by} options={GROUPINGS.filter((g) => g.id === address.by || view.groupings().includes(g)).map((g) => ({ id: g.id, label: byName(g.name), short: g.name }))} onChange={(by) => go({ by, open: null, find: "" })} />}
         columns={[
-          { head: address.by === "who" ? "Who" : NOUNS[address.by][0].replace(/^./, (c) => c.toUpperCase()), cell: (g) => g.label, sort: "name" },
-          { head: "", from: "mid", grow: true, cell: (g) => <i className="bar" style={{ width: `${most ? (g[address.measure] / most) * 100 : 0}%` }} /> },
+          { head: address.by === "who" ? "Agent" : NOUNS[address.by][0].replace(/^./, (c) => c.toUpperCase()), cell: (g) => g.label, sort: "name" },
+          { head: "", from: "mid", grow: true, cell: (g) => !g.rest && <i className="bar" style={{ width: `${most ? (g[address.measure] / most) * 100 : 0}%` }} /> },
           { head: "Share", right: true, from: "mid", quiet: true, cell: (g) => (total ? pct(g[address.measure] / total).replace("under ", "<") : "") },
           { head: "Replies", right: true, from: "wide", quiet: true, cell: (g) => fmtNum(g.replies) },
           { head: "Tokens", right: true, cell: (g) => fmtCompact(g.tokens), sort: "tokens" },

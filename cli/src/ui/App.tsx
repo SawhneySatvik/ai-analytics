@@ -7,7 +7,8 @@ import { rangeBefore } from "@core/explore";
 import { matching } from "@core/find";
 import { relativeTime } from "@core/format";
 import { setParseProgress, type ParseProgress } from "@core/sources/pool";
-import { yearToShow } from "@core/tokenYear/build";
+import { buildTokenYear, periodsIn, yearToShow } from "@core/tokenYear/build";
+import { called, parsePeriod } from "@core/tokenYear/period";
 import type { Story } from "@core/tokenYear/story";
 import type { Filters, Snapshot } from "@core/types";
 import { homedir } from "node:os";
@@ -105,11 +106,17 @@ export function App({ filters, from, theme, depth, input, motion, printLater }: 
   const everything = useMemo(() => (snap && finding ? places(look(snap, {}, null)) : null), [snap, finding]);
 
   // ── the year ───────────────────────────────────────────────────────────────
-  const year = useMemo(() => snap && yearToShow(snap), [snap]);
-  const [story, setStory] = useState<Story | null>(null);
+  const recaps = useMemo(() => (snap ? periodsIn(snap) : []), [snap]);
+  const year = useMemo(() => {
+    const asked = state.recap ? parsePeriod(state.recap) : null;
+    return snap && (asked?.days ? buildTokenYear(snap, asked) : yearToShow(snap));
+  }, [snap, state.recap]);
+  // Words are about one year's figures, so they never go on the cards of another.
+  const [kept, setKept] = useState<{ of: unknown; story: Story | null } | null>(null);
   useEffect(() => {
-    if (snap && year) void keptStory(year, undefined, snap).then(setStory);
+    if (snap && year) void keptStory(year, undefined, snap).then((s) => setKept({ of: year, story: s }));
   }, [snap, year]);
+  const story = kept?.of === year ? kept.story : null;
   const options = useMemo(() => ({ size: "wide" as const, words: story?.words }), [story]);
   const cards = useMemo(() => (year ? ALONE.filter((t) => renderCard(t.id, year, { size: "wide" })) : []), [year]);
   const card = cards[Math.min(state.card, cards.length - 1)];
@@ -232,13 +239,13 @@ export function App({ filters, from, theme, depth, input, motion, printLater }: 
       : state.overlay === "health" ? health(page, report)
       : state.overlay === "link" ? link(page, url)
       : state.overlay === "find" ? find(page, state.find.query, state.find.row, everything ? matching(everything, state.find.query) : [])
-      : state.section === "year" ? yearScreen({ ...page, year, card, cards: cards.length, drawn, picture, shown: picture ? Math.round(arrived * across) : undefined, remembers: ledgerIsOn(), whyNot: theme.mode === "none" || depth < 8 ? "The cards need colors to show here" : "This window is too short to show it" })
+      : state.section === "year" ? yearScreen({ ...page, year, card, cards: cards.length, recaps, drawn, picture, shown: picture ? Math.round(arrived * across) : undefined, remembers: ledgerIsOn(), whyNot: theme.mode === "none" || depth < 8 ? "The cards need colors to show here" : "This window is too short to show it" })
       : SCREENS[state.section](props);
     stage.current = withStage(screen.stage);
     return frame(
       {
         theme, state, stage: stage.current, width, height, period,
-        yearLabel: `Token Year ${year.period.label}`,
+        yearLabel: called(year.period.id).heading,
         cards: cards.map((c) => c.name),
         warnings: snap.warnings.length,
         toast: toast ?? (failed ? { tone: "bad", text: `The logs could not be read again: ${clean(failed)}` } : null),

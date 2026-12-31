@@ -3,7 +3,7 @@
 Why agentmon works the way it does, newest milestone last. Each entry says what
 was decided, why, and what would change it.
 
-## Correct numbers (0.2.0)
+## Correct numbers
 
 **A response is counted once, by its id.** Claude Code writes one line per
 content block and repeats the usage on each; resuming a session copies earlier
@@ -230,7 +230,7 @@ done by subagents. The first is an average over the period and the second the mo
 any one prompt.
 
 **It does not reuse `agentmon --json`,** which names projects. Project names leave only
-through `what_drove_spend`, and only with `project_names`.
+through `what_drove_spend`, and only with `names`.
 
 **The Claude Code plugin is called `token-year`.** Another project uses the AgentMon
 name, so we do not take `/agentmon` there. The skill is `make-token-year`, because Codex
@@ -530,3 +530,44 @@ they are and opens the invented data.
 **The front page sends each drawn line of text once.** The wide and the tall card say the same lines,
 and as outlines they were almost half of the page. The page has a size limit in the tests, and this
 is what got it from 206 KB to 148 KB when a line was added.
+
+## Months, and what the money went on
+
+**A month is the same thing with another period.** `agentmon month` has the cards, the links and the
+match of `agentmon year`. In the first week of a month it is about the one that just ended, which is
+when people look back. A month's card says `npx agentmon month`, so a friend makes the same kind.
+
+**The words for a period come from one place,** `called()` in `period.ts`, and a test looks for "year"
+in every post, caption and report of a month. A card that calls October a year is wrong in public.
+
+**A match is over one stretch of time.** A December next to a whole year read as a win by 5 to 2. The
+command refuses `--vs` with another `--period`, the site draws no page for such a link, and the
+dashboard draws the match for the period of the friend's link, whatever is on the other cards.
+
+**The front page does not mention months.** It asks for one thing, and that is a Token Year.
+
+**An MCP server is credited with the replies that were first to read its answer:** the one right after
+a reply that called it. Claude Code writes a server into its own logs, but before 2.1.222 it credited a
+server with everything after one call, and Codex writes none. Worked out from the calls, it means the
+same for every agent and version, and for logs that only the ledger still has. It can differ a little
+from what newer versions of Claude Code write themselves. What a long answer costs when later replies
+read it again is not counted here, and the page says so.
+
+**Skills and subagents are taken as the log has them,** and effort as the agent wrote it down. What a
+log does not say is a row of its own, "No skill recorded" or "Not recorded", always last and without a
+bar, so the rows add up to the total and nobody takes the gap for an answer. A way to split the money
+that these logs have nothing for is not offered.
+
+**Names of skills, servers and subagents are private,** like those of projects. They can name a client.
+They are on the screen, but they are a code in an address, numbered in what an agent is told unless it
+asks for names, and never on a card or in a link.
+
+**"Now", a view of sessions as they run, was left out.** It was the last and optional part of the plan,
+and other tools already do it well. Codex writes its limits into its logs, so it can still be built.
+
+## The release
+
+**Everything goes out once, as 0.3.0.** The plan was 0.2.0 with Token Year and 0.3.0 with the rest.
+Both were finished before either was published. A bar on a card also means something slightly
+different in the two: links made by the first would have been drawn with ordinary days too tall by
+the second. With one release there are no such links. The number 0.2.0 is skipped, not reused.

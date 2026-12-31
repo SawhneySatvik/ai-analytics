@@ -301,10 +301,9 @@ export function App() {
             </To>
           )}
           <Tabs className="tabs" />
-          <button type="button" className="find-button" onClick={() => setFinding(true)} aria-label="Jump to anything" aria-keyshortcuts="Meta+K Control+K">
+          <button type="button" className="find-button" onClick={() => setFinding(true)} aria-label={`Find ${FIND_KEYS}`}>
             <Icon name="find" />
-            <span>Find</span>
-            <kbd>{FIND_KEYS}</kbd>
+            <span>Find</span> <kbd>{FIND_KEYS}</kbd>
           </button>
           {can.again && (
             <button type="button" className="icon-button" onClick={readAgain} disabled={data.busy} data-busy={data.busy || undefined} aria-label="Read the logs again" title="Read the logs again">

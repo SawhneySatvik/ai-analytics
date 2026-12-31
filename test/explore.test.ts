@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { PROFILES, synthesize, writeHome } from "../scripts/synth";
 import { projectBreakdown, sessionList, summarize } from "@/lib/aggregate";
-import { barsOf, daysOf, finder, GROUPINGS, groupBy, habitsOf, PROJECT_SORTS, rangeBefore, rangeFrom, SESSION_SORTS, sumDays } from "@/lib/explore";
+import { barsOf, daysOf, finder, GROUP_SORTS, GROUPINGS, groupBy, groupingsIn, habitsOf, PROJECT_SORTS, rangeBefore, rangeFrom, SESSION_SORTS, sumDays } from "@/lib/explore";
 import type { MessageRecord, Snapshot } from "@/lib/types";
 import { emptyUsage, totalTokens } from "@/lib/usage";
 import { newHome, readHome } from "./support/homes";
@@ -33,6 +33,29 @@ describe("rows of spending", () => {
       expect([...g.days.values()].reduce((n, d) => n + d.tokens, 0)).toBe(g.tokens);
       expect(totalTokens(g.usage)).toBe(g.tokens);
     }
+  });
+
+  it("puts whatever has no name last, however large it is", () => {
+    for (const by of ["who", "skill", "server", "effort"] as const) {
+      for (const sort of GROUP_SORTS) {
+        const rows = groupBy(snap.messages, by).sort(sort.compare);
+        expect(rows.length, by).toBeGreaterThan(2);
+        expect(rows.map((g) => g.rest), `${by}, ${sort.id}`).toEqual(rows.map((_, i) => i === rows.length - 1));
+      }
+    }
+  });
+
+  it("offers only the ways to cut that the logs have something for", () => {
+    const plain = [say(at(2026, 12, 1), 100)];
+    expect(groupingsIn(plain).map((g) => g.id)).toEqual(["model", "agent", "kind"]);
+    expect(groupingsIn([...plain, say(at(2026, 12, 2), 1, { effort: "high" })]).map((g) => g.id)).toEqual(["model", "agent", "kind", "effort"]);
+    expect(groupingsIn(snap.messages)).toEqual([...GROUPINGS]);
+  });
+
+  it("counts a server once however its name is spelled, and shows an effort it does not know as it is", () => {
+    const at1 = at(2026, 12, 1);
+    expect(groupBy([say(at1, 5, { mcpServer: "claude.ai Gmail" }), say(at1, 6, { mcpServer: "claude_ai_Gmail" })], "server")).toMatchObject([{ label: "claude.ai Gmail", tokens: 11 }]);
+    expect(groupBy([say(at1, 5, { effort: "xhigh" }), say(at1, 6, { effort: "colossal" }), say(at1, 7)], "effort").map((g) => g.label)).toEqual(["Extra high", "colossal", "Not recorded"]);
   });
 
   it("adds up to the total by project and by session", () => {

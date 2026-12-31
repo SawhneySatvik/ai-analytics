@@ -81,6 +81,8 @@ interface ListOptions<T> {
   fields: (row: T) => (string | null | undefined)[];
   detail: (row: T, width: number) => Line[];
   only: (row: T) => Message | null;
+  /** A row for whatever has no name, which is not one of those counted. */
+  rest?: (row: T) => boolean;
   noun: [one: string, many: string];
   /** The list's part of a wide window. */
   share?: number;
@@ -102,7 +104,8 @@ export function listScreen<T>(p: Props, o: ListOptions<T>): Screen {
   }
 
   // One row says how much is listed and takes the search, so nothing moves when you start typing.
-  const count = list.query ? `${fmtNum(rows.length)} of ${plural(o.rows.length, o.noun[0], o.noun[1])}` : `${plural(o.rows.length, o.noun[0], o.noun[1])}${o.rows.length > 1 ? `, ${ORDER[sort.id] ?? sort.label.toLowerCase()}` : ""}`;
+  const named = (all: T[]) => (o.rest ? all.filter((r) => !o.rest!(r)) : all).length;
+  const count = list.query ? `${fmtNum(named(rows))} of ${plural(named(o.rows), o.noun[0], o.noun[1])}` : `${plural(named(o.rows), o.noun[0], o.noun[1])}${o.rows.length > 1 ? `, ${ORDER[sort.id] ?? sort.label.toLowerCase()}` : ""}`;
   const search: Line =
     state.typing || list.query
       ? ends(line(span("/ ", theme.key), clean(list.query), state.typing && span("▏", theme.accent), "   ", span(count, theme.muted)), line(span("Esc clears", theme.muted, { do: "clear", what: "query" })), width)

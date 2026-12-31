@@ -14,7 +14,7 @@ import {
   type Summary,
   type ToolStat,
 } from "./aggregate";
-import { daysOf, groupBy, habitsOf, type Days, type Group, type Grouping, type Habits } from "./explore";
+import { daysOf, groupBy, groupingsIn, habitsOf, identity, type Days, type Group, type Grouping, type Habits } from "./explore";
 import type { Filters, MessageRecord, ProjectRecord, SessionRecord, Snapshot } from "./types";
 import { totalTokens } from "./usage";
 
@@ -69,13 +69,9 @@ export interface View extends Cut {
   project: (path: string) => Cut;
   /** The replies behind one row of spending. Kinds of token split replies, so they have none. */
   group: (by: Exclude<Grouping, "kind">, key: string) => Cut;
+  /** The ways to cut this history that say something, whatever the filters let through. */
+  groupings: () => ReturnType<typeof groupingsIn>;
 }
-
-const keyBy: Record<Exclude<Grouping, "kind">, (m: MessageRecord) => string> = {
-  model: (m) => m.model,
-  agent: (m) => m.source,
-  who: (m) => (m.isSidechain ? "subagent" : "main"),
-};
 
 /** First and last day of a chart: the period asked for, or the days there are. It runs on to today, unless it was asked to end before. */
 export function chartSpan(view: View, now = Date.now()): [first: string, last: string] | null {
@@ -90,16 +86,19 @@ export function chartSpan(view: View, now = Date.now()): [first: string, last: s
 export function look(snap: Snapshot, filters: Filters, before: { from: number; to: number } | null): View {
   const messages = applyFilters(snap.messages, filters);
   const split = (of: (m: MessageRecord) => string) => once(() => Map.groupBy(messages, of));
-  const parts = { session: split((m) => m.sessionId), project: split((m) => m.projectPath), model: split(keyBy.model), agent: split(keyBy.agent), who: split(keyBy.who) };
-  const part = (of: keyof typeof parts) => byKey((key) => cut(parts[of]().get(key) ?? [], snap));
-  const groups = { model: part("model"), agent: part("agent"), who: part("who") };
+  const part = (of: (m: MessageRecord) => string) => {
+    const parts = split(of);
+    return byKey((key) => cut(parts().get(key) ?? [], snap));
+  };
+  const groups = Object.fromEntries(Object.entries(identity).map(([by, of]) => [by, part((m) => of(m).key)])) as Record<Exclude<Grouping, "kind">, (key: string) => Cut>;
   return {
     ...cut(messages, snap),
     from: filters.from,
     to: filters.to,
     before: once(() => (before ? summarize(applyFilters(snap.messages, { ...filters, ...before })) : null)),
-    session: part("session"),
-    project: part("project"),
+    session: part((m) => m.sessionId),
+    project: part((m) => m.projectPath),
     group: (by, key) => groups[by](key),
+    groupings: once(() => groupingsIn(snap.messages)),
   };
 }

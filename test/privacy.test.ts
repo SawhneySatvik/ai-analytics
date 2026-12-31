@@ -11,7 +11,7 @@ const year = buildTokenYear(snap, parsePeriod("2026", Date.UTC(2026, 11, 31, 20)
 describe("the hostile history", () => {
   it("really does carry the secrets into the snapshot", () => {
     // Without this, a parser that drops a field would make the next test prove nothing.
-    expect(leaks(snap)).toEqual(expect.arrayContaining(["acme-merger", "zebra-title", "zebra-branch", "zebra-agent", "zebra-tool", "zebra-skill", "zebra-server", "zebra-model", "zebra-session", "jane.doe"]));
+    expect(leaks(snap)).toEqual(expect.arrayContaining(["acme-merger", "zebra-title", "zebra-branch", "zebra-agent", "zebra-tool", "zebra-skill", "zebra-server", "zebra-effort", "zebra-model", "zebra-session", "jane.doe"]));
     expect(SECRETS.length).toBeGreaterThan(10);
   });
 

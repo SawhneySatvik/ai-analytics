@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMMAND, HANDLE, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type SharedYear } from "../src/lib/cards";
+import { commandFor, HANDLE, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type SharedYear } from "../src/lib/cards";
 import { drawSwell, TOP_LEVEL } from "../src/lib/cards/lettering";
 import { PALETTES } from "../src/lib/cards/palette";
 import { dollars } from "../src/lib/cards/parts";
@@ -79,8 +79,9 @@ describe("every card in every size", () => {
   });
 
   it("prints one command, which makes every card", () => {
-    expect(COMMAND).toBe("npx agentmon year");
-    expect(canDraw(COMMAND)).toBe(true);
+    expect(commandFor("2026")).toBe("npx agentmon year");
+    expect(commandFor("2026-10")).toBe("npx agentmon month");
+    for (const id of ["2026", "2026-10"]) expect(canDraw(commandFor(id))).toBe(true);
   });
 });
 
