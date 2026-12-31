@@ -1,0 +1,148 @@
+// Every sentence agentmon writes about a Token Year. Numbers go in here and
+// nowhere else, so a claim is worded once and is the same on every surface.
+
+import { fmtCompact, fmtNum } from "../format";
+import { modelLabel } from "../models";
+import type { AgentTypeId, Axis, TokenYear, Twist, YearDay } from "./types";
+
+const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+const parts = (day: string) => day.split("-").map(Number) as [number, number, number];
+
+/** `2026-11-18` → `18 Nov`. */
+export function fmtDay(day: string): string {
+  const [, m, d] = parts(day);
+  return `${d} ${SHORT[m - 1]}`;
+}
+
+export function weekdayOf(day: string): string {
+  const [y, m, d] = parts(day);
+  return WEEKDAY[new Date(y, m - 1, d, 12).getDay()];
+}
+
+export const pct = (share: number) => {
+  const p = share * 100;
+  if (p > 0 && p < 1) return "under 1%";
+  return `${p > 99 && p < 100 ? 99 : Math.round(p)}%`;
+};
+
+/** 22 → `10pm`. */
+export const fmtHour = (h: number) => `${h % 12 || 12}${h % 24 < 12 ? "am" : "pm"}`;
+
+export function fmtMinutes(minutes: number): string {
+  if (minutes < 90) return `${Math.max(1, minutes)} minutes`;
+  const h = Math.round(minutes / 60);
+  return `${h} hours`;
+}
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`;
+
+// ── what the logs cover ──────────────────────────────────────────────────────
+
+/** How a surface names the span: `2026`, or `since 24 Nov` when logs start late. */
+export function spanLabel(y: Pick<TokenYear, "period" | "coverage">): string {
+  const { period, coverage } = y;
+  if (!coverage.first) return period.label;
+  return coverage.complete ? period.label : `since ${fmtDay(coverage.first)}`;
+}
+
+/** The exact dates counted. Always shown somewhere on a card. */
+export function coverageDates(y: Pick<TokenYear, "period" | "coverage">): string {
+  const { first, last } = y.coverage;
+  if (!first || !last) return y.period.label;
+  const year = last.slice(0, 4);
+  if (first === last) return `${fmtDay(first)} ${year}`;
+  return `${fmtDay(first)}${first.startsWith(year) ? "" : ` ${first.slice(0, 4)}`} to ${fmtDay(last)} ${year}`;
+}
+
+/** What someone should know before trusting the totals, most important first. */
+export function coverageNotes(y: TokenYear): string[] {
+  const { coverage: c, tools } = y;
+  const out: string[] = [];
+  if (c.lostPrompts) {
+    out.push(`${plural(c.lostPrompts, "earlier prompt")} had their session logs deleted, so this is less than you really did.`);
+  }
+  const starts = [...new Set(tools.map((t) => t.first))].sort();
+  if (starts.length > 1) out.push(`Logs start on ${tools.map((t) => `${fmtDay(t.first)} for ${t.label}`).join(", ")}.`);
+  if (c.unreadFiles) out.push(`${plural(c.unreadFiles, "log file")} could not be read and ${c.unreadFiles === 1 ? "is" : "are"} not counted.`);
+  if (c.unpriced.length) {
+    const tokens = c.unpriced.reduce((n, u) => n + u.tokens, 0);
+    out.push(`${fmtCompact(tokens)} tokens have no public price (${c.unpriced.map((u) => u.label).join(", ")}) and are left out of the dollars.`);
+  }
+  return out;
+}
+
+/** How to have more to show next time. We say how; we do not change settings. */
+export const KEEP_HISTORY_TIP =
+  "Claude Code deletes session logs after 30 days. To keep a year, set \"cleanupPeriodDays\": 400 in ~/.claude/settings.json.";
+
+// ── agent type ───────────────────────────────────────────────────────────────
+
+export const TYPE_WORDS: Record<AgentTypeId, { name: string; line: string }> = {
+  editor: { name: "The Editor", line: "Reads every line. Sends it back anyway." },
+  lamplighter: { name: "The Lamplighter", line: "Shows up at dusk, every dusk, and does it by hand." },
+  firefighter: { name: "The Firefighter", line: "Quiet for days. Then all hands, all at once, in broad daylight." },
+  crammer: { name: "The Crammer", line: "Nothing is due until tonight." },
+  dispatcher: { name: "The Dispatcher", line: "Hands out the work in the morning. Expects it back by evening." },
+  lighthouse: { name: "The Lighthouse Keeper", line: "Sets the light, keeps the watch, rarely speaks." },
+  launch: { name: "The Launch Director", line: "Long silence. One instruction. Then everything leaves the ground." },
+  storm: { name: "The Storm Chaser", line: "Waits for the big night, then lets it run until morning." },
+};
+
+export function axisWords(a: Axis): { ends: [string, string]; verdict: string; measured: string } {
+  switch (a.id) {
+    case "leash":
+      return { ends: ["Hands on", "Hands off"], verdict: a.high ? "Hands off" : "Hands on", measured: `${fmtNum(Math.max(1, Math.round(a.value)))} replies for every prompt` };
+    case "rhythm":
+      return { ends: ["Steady", "Sprints"], verdict: a.high ? "Sprints" : "Steady", measured: `${pct(a.value)} of tokens on the busiest tenth of days` };
+    case "clock":
+      return { ends: ["Day", "Night"], verdict: a.high ? "Night" : "Day", measured: `${pct(a.value)} of prompts between 8pm and 5am` };
+  }
+}
+
+// ── plot twist ───────────────────────────────────────────────────────────────
+
+export function twistWords(t: Twist): { headline: string; detail: string } {
+  const n = (k: string) => Number(t.values[k]);
+  const s = (k: string) => String(t.values[k]);
+  switch (t.id) {
+    case "singleDay":
+      return { headline: "It all happened on one day.", detail: `${fmtDay(s("date"))}: ${fmtCompact(n("tokens"))} tokens. Day two is up to you.` };
+    case "oneDay":
+      return { headline: `${pct(n("share"))} of it happened on one day.`, detail: `${weekdayOf(s("date"))} ${fmtDay(s("date"))}: ${fmtCompact(n("tokens"))} tokens.` };
+    case "halfInDays":
+      return { headline: `Half of it fits in ${plural(n("days"), "day")}.`, detail: `You were there for ${plural(n("active"), "day")} in all.` };
+    case "lateBloom":
+      return { headline: `Half of it happened after ${fmtDay(s("date"))}.`, detail: "Everything before that was a warm-up." };
+    case "vanished":
+      return { headline: `You vanished for ${plural(n("days"), "day")}.`, detail: `Last seen ${fmtDay(s("from"))}. Back on ${fmtDay(s("back"))}.` };
+    case "afterMidnight":
+      return {
+        headline: n("share") > 0.3 ? `${pct(n("share"))} of your prompts came after midnight.` : `1 in ${n("oneIn")} prompts came after midnight.`,
+        detail: "Between midnight and 5am, to be exact.",
+      };
+    case "weekends":
+      return { headline: `${pct(n("share"))} of your prompts were typed on a weekend.`, detail: "Two days in seven would be 29%." };
+    case "oneHour":
+      return { headline: `Your hour is ${fmtHour(n("hour"))}.`, detail: `${pct(n("share"))} of your prompts were typed between ${fmtHour(n("hour"))} and ${fmtHour(n("hour") + 1)}.` };
+    case "longestRun":
+      return { headline: `One prompt. ${fmtNum(n("replies"))} replies.`, detail: `On ${fmtDay(s("date"))} you asked once and it worked for ${fmtMinutes(n("minutes"))}.` };
+    case "helpers":
+      return { headline: `${pct(n("share"))} of the tokens went to your agent's agents.`, detail: "You hired one. It hired the rest." };
+    case "bothSides":
+      return { headline: `You played rival agents against each other on ${plural(n("days"), "day")}.`, detail: `Two tools, same day, ${fmtNum(n("days"))} days out of ${fmtNum(n("active"))}.` };
+    case "loyal":
+      return { headline: `You tried ${n("models")} models. One got ${pct(n("share"))} of the tokens.`, detail: `It was ${modelLabel(s("model"))}.` };
+    case "switches":
+      return { headline: `Your favorite model changed ${n("times")} times.`, detail: "Going by which one you used most each month." };
+    case "unbroken":
+      return { headline: `You did not miss a day for ${n("days")} days.`, detail: `${fmtDay(s("from"))} to ${fmtDay(s("to"))}, weekends included.` };
+    case "roundTheClock":
+      return { headline: `On ${fmtDay(s("date"))} it worked in ${n("hours")} of the 24 hours.`, detail: "You presumably slept through some of them." };
+    case "rereading":
+      return { headline: `It read ${fmtNum(Math.round(n("ratio")))} tokens from cache for every one it wrote.`, detail: "Most of a coding agent's life is rereading." };
+  }
+}
+
+export const busiestLine = (d: YearDay) => `Busiest day: ${weekdayOf(d.date)} ${fmtDay(d.date)}, ${fmtCompact(d.tokens)} tokens`;

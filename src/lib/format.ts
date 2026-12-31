@@ -5,14 +5,26 @@ export function fmtNum(n: number | null | undefined): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
-/** Compact token/number formatting: 1.2K, 3.4M, 1.2B. */
+const UNITS: [number, string][] = [
+  [1e3, "K"],
+  [1e6, "M"],
+  [1e9, "B"],
+  [1e12, "T"],
+];
+
+/** Compact, about three digits: 1.2K, 34K, 3.40M, 340M, 21.8B. */
 export function fmtCompact(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "—";
-  const abs = Math.abs(n);
-  if (abs < 1000) return String(Math.round(n));
-  if (abs < 1_000_000) return `${(n / 1000).toFixed(abs < 10_000 ? 1 : 0)}K`;
-  if (abs < 1_000_000_000) return `${(n / 1_000_000).toFixed(abs < 10_000_000 ? 2 : 1)}M`;
-  return `${(n / 1_000_000_000).toFixed(2)}B`;
+  if (Math.abs(n) < 999.5) return String(Math.round(n));
+  for (const [size, unit] of UNITS) {
+    const v = n / size;
+    const abs = Math.abs(v);
+    const digits = abs >= 99.95 ? 0 : abs >= 9.995 || unit === "K" ? 1 : 2;
+    const text = v.toFixed(digits);
+    // 999,999 is 1.00M, not 1000K: move up when rounding reaches the next unit.
+    if (Math.abs(Number(text)) < 1000 || unit === "T") return text + unit;
+  }
+  return String(n);
 }
 
 export function fmtTokens(n: number | null | undefined): string {

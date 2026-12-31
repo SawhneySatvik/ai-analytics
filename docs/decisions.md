@@ -72,3 +72,33 @@ hand-typed rates matched to the cent. Both were
 written by the same author from the same reading of the formats, so this rules out
 coding mistakes, not a shared misunderstanding. Totals have not been compared
 with a provider's invoice.
+
+## Token Year
+
+**One object feeds everything.** `src/lib/tokenYear/` turns a snapshot and a
+period into a versioned `TokenYear`. The terminal, cards, links, skill and MCP
+server read it and nothing else, so a figure cannot differ between them.
+
+**It is written field by field from an allow-list.** Project names, titles,
+paths, prompts, branches and custom tool or agent names never enter it. A model
+whose name is not public knowledge is filed under "Other models", because
+fine-tunes and private endpoints are often named after clients.
+`test/privacy.test.ts` hides names in every field a log can hold and looks for
+them in what comes out.
+
+**It says what the logs cover.** A period whose logs start more than a week late
+is "since 24 Nov", never the year. Claude Code keeps its list of typed prompts
+after deleting the sessions, so prompts without a session show how much is
+missing. Where many are missing, facts about shares of the whole are not offered,
+and a gap in the logs is not called time off.
+
+**Agent types use fixed cut-offs.** Replies per prompt (15), share of tokens on
+the busiest tenth of days (35%) and share of prompts between 8pm and 5am (35%)
+give eight types. We picked the cut-offs. They are not percentiles, because we
+hold no data about anyone else.
+
+**The plot twist is measured against an ordinary year, not other people.** Each
+candidate is scored by its distance from what the figure would be if nothing were
+unusual, such as two weekend days in seven.
+
+**In January and February the default is the year that just ended.**
