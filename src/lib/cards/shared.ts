@@ -3,6 +3,7 @@
 // anything, so the picture on your disk and the one a friend sees are the same.
 
 import { dateKey } from "../aggregate";
+import { decodeYear, encodeYear } from "./code";
 import type { AgentTypeId, TokenYear } from "../tokenYear/types";
 import type { Source } from "../types";
 import { TOP_LEVEL, type Mark } from "./lettering";
@@ -24,7 +25,6 @@ export interface SharedYear {
   busiestTokens: number;
   activeDays: number;
   type: AgentTypeId;
-  peakShare: number;
   lateShare: number;
   streak: number;
   cacheHitRate: number;
@@ -35,13 +35,14 @@ export interface SharedYear {
 }
 
 /**
- * A day's height on the card. Square-rootish, so ordinary days still show beside a
- * huge one. Only the busiest day reaches the top.
+ * A day's height on the card, in proportion to its tokens, so that the bars add up to
+ * the total printed next to them. Only the busiest day reaches the top, and no active
+ * day is less than one step.
  */
 export function dayLevel(tokens: number, most: number): number {
   if (!(tokens > 0) || !(most > 0)) return 0;
   if (tokens >= most) return TOP_LEVEL;
-  return Math.min(TOP_LEVEL - 1, Math.max(1, Math.round(TOP_LEVEL * (tokens / most) ** 0.6)));
+  return Math.min(TOP_LEVEL - 1, Math.max(1, Math.round(TOP_LEVEL * (tokens / most))));
 }
 
 export const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
@@ -52,8 +53,7 @@ export function toShared(y: TokenYear, handle: string | null = null): SharedYear
   if (!first || !last || !y.type || !y.busiest) return null;
   const start = complete ? y.period.from : first;
   const most = y.busiest.tokens;
-  const axis = (id: string) => y.type!.axes.find((a) => a.id === id)!.value;
-  return {
+  const s: SharedYear = {
     handle,
     period: y.period.id,
     start,
@@ -66,14 +66,17 @@ export function toShared(y: TokenYear, handle: string | null = null): SharedYear
     busiestTokens: most,
     activeDays: y.totals.activeDays,
     type: y.type.id,
-    peakShare: axis("rhythm"),
-    lateShare: axis("clock"),
+    lateShare: y.type.axes.find((a) => a.id === "clock")!.value,
     streak: y.streak.days,
     cacheHitRate: y.totals.cacheHitRate,
     models: y.models.length,
     longestRun: y.longestRun?.replies ?? 0,
     tools: y.tools.map((x) => x.source),
   };
+  // Drawn from what a link would hold, so your picture and a friend's are one. Only
+  // periods too long for a link are drawn from the full figures.
+  const code = encodeYear(s);
+  return (code && decodeYear(code)) || s;
 }
 
 /** The date of the i-th day on the card. */

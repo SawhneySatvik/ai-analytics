@@ -69,7 +69,7 @@ export type StoryResult = { story: Story; problems: null } | { story: null; prob
 const NUMBER_WORDS =
   /\b(?:zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundreds?|thousands?|[mbtz]illions?|dozens?|percent|percentage|half|halves|thirds?|quarters?|twice|thrice|double|triple)\b/i;
 const COMPARISON = /\b(?:percentile|rank(?:ed|ing|s)?|average|than most|most (?:people|developers|users)|other (?:people|developers|users)|(?:any|every)one else)\b/i;
-const COMMON = new Set(["agent", "agents", "agentmon", "claude", "code", "codex", "coding", "opencode", "prompt", "prompts", "token", "tokens", "year", "test", "tests", "work", "main", "with", "this", "that"]);
+const COMMON = new Set(["agent", "agents", "agentmon", "claude", "code", "codex", "coding", "opencode", "prompt", "prompts", "token", "tokens", "year", "month", "test", "tests", "work", "main", "with", "this", "that"]);
 
 /** Every project in the logs, by the name of its folder. */
 export const projectNames = (snap: Snapshot): Set<string> => new Set(snap.messages.map((m) => projectDisplayName(m.projectPath)));
@@ -101,6 +101,7 @@ export function readStory(input: unknown, y: TokenYear, privateNames: Iterable<s
     const raw = v.trim();
     if (!raw) return bad("is empty. Leave it out instead.");
     if (raw.length > 2000) return bad(`is too long. Use at most ${limit} characters.`);
+    if (/^<.*>$/s.test(raw)) return bad("is still the example. Write your own line there.");
 
     const unknown = new Set<string>();
     const plain = raw.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (_, name: string) => {

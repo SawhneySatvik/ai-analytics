@@ -1,9 +1,9 @@
 // What to say when posting a card. First person, one thought, and the command, in
 // under 280 characters. The figures are the ones on the card.
 
-
+import { called } from "../tokenYear/period";
 import type { TokenYear } from "../tokenYear/types";
-import { pct, plural, TYPE_WORDS, twistWords } from "../tokenYear/words";
+import { fmtDay, pct, plural, TYPE_WORDS, twistWords } from "../tokenYear/words";
 import { dollars, totalLine, withTools } from "./parts";
 import type { Roast } from "./roast";
 import { busiestIndex, dayAt, type SharedYear } from "./shared";
@@ -23,7 +23,8 @@ function fit(quote: string, around: (q: string) => string): string {
 export function posterPost(s: SharedYear, command: string): string {
   const total = totalLine(s);
   if (s.activeDays === 1) return `${total} ${withTools(s.tools)}, all of it on one day. Everyone starts somewhere.\n\n${command}`;
-  return `${total} ${withTools(s.tools)}. Every bar is a day, and you can tell exactly what happened to me in ${monthOf(dayAt(s, busiestIndex(s)))}.\n\nYours: ${command}`;
+  const busiest = dayAt(s, busiestIndex(s));
+  return `${total} ${withTools(s.tools)}. Every bar is a day. ${s.days.length > 62 ? monthOf(busiest) : fmtDay(busiest)} has some explaining to do.\n\nMake yours: ${command}`;
 }
 
 export function typePost(y: TokenYear, s: SharedYear, command: string): string {
@@ -36,17 +37,20 @@ export function receiptPost(y: TokenYear, command: string): string {
   return `My coding agents ran up ${y.models.some((m) => m.listPrice == null) ? "at least " : ""}${dollars(y.totals.listPrice)} at API list prices. That's the sticker price, not my bill, and I'd like to keep it that way.\n\n${command}`;
 }
 
-export function twistPost(y: TokenYear, command: string): string {
-  return fit(twistWords(y.twists[0]).headline, (q) => `I had my year with coding agents counted. It opened with: "${q}"\n\nRude. Accurate. ${command}`);
+/** `own` is the line the person's agent wrote for the card. */
+export function twistPost(y: TokenYear, command: string, own?: string): string {
+  return fit(twistWords(y.twists[0]).headline, (q) => `I had my ${called(y.period.id).span} with coding agents counted. It opened with: "${q}"\n\n${own ?? "Rude. Accurate."} ${command}`);
 }
 
-export function roastPost(r: Roast, command: string): string {
-  return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our year together.` : "I asked for a summary of my year with coding agents."} "${q}"\n\n${r.lines.length > 1 ? "It gets worse. " : ""}${command}`);
+export function roastPost(r: Roast, period: string, command: string): string {
+  const { span } = called(period);
+  return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our ${span} together.` : `I asked for a summary of my ${span} with coding agents.`} "${q}"\n\n${r.by ? "We are still speaking." : "That was the summary."} ${command}`);
 }
 
-export function versusPost(a: SharedYear, b: SharedYear, command: string): string {
+/** `next` is the link to the match, or the command. X counts any link as 23 characters. */
+export function versusPost(a: SharedYear, b: SharedYear, next: string): string {
   const v = versus(a, b);
   const [x, y] = [a.handle ? `@${a.handle}` : "Me", b.handle ? `@${b.handle}` : "my friend"];
-  return `${x} ${v.a}, ${y} ${v.b}. Seven rounds of whose year with coding agents went better, and only one of them is about volume.\n\nWho's next? ${command}`;
+  return `${x} ${v.a}, ${y} ${v.b}. Seven rounds of whose ${called(a.period).span} with coding agents went better, and only one of them is about volume.\n\nWho's next? ${next}`;
 }
 

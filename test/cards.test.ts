@@ -78,9 +78,10 @@ describe("every card in every size", () => {
     expect(renderCard("versus", year(), { size: "wide" })).toBeNull();
   });
 
-  it("prints the command that makes the card", () => {
-    for (const { id } of TEMPLATES) expect(canDraw(commandFor(id))).toBe(true);
-    expect(commandFor("roast")).toBe("npx agentmon year --template roast");
+  it("prints one command, which makes every card", () => {
+    expect(commandFor("2026")).toBe("npx agentmon year");
+    expect(commandFor("2026-10")).toBe("npx agentmon month");
+    for (const id of ["2026", "2026-10"]) expect(canDraw(commandFor(id))).toBe(true);
   });
 });
 
@@ -90,6 +91,12 @@ describe("the same picture for everyone", () => {
     const s = toShared(y)!;
     expect(s.days.filter((d) => d.level > 0)).toHaveLength(y.totals.activeDays);
     s.days.forEach((d, i) => expect(d.level > 0).toBe((y.days.find((x) => x.date === dayAt(s, i))?.tokens ?? 0) > 0));
+  });
+
+  it("draws bars that add up to the printed total", () => {
+    const s = toShared(year())!;
+    const bars = s.days.reduce((n, d) => n + d.level, 0) / TOP_LEVEL;
+    expect((bars * s.busiestTokens) / s.tokens).toBeCloseTo(1, 1);
   });
 
   it("gives the full height to the busiest day alone", () => {
@@ -198,7 +205,7 @@ describe("type", () => {
 
 describe("versus", () => {
   it("counts the rounds it shows", () => {
-    const v = versus(shared(), shared({ handle: "bo", tokens: 1, streak: 99, lateShare: 0.01, peakShare: 0.11 }));
+    const v = versus(shared(), shared({ handle: "bo", tokens: 1, streak: 99, lateShare: 0.01 }));
     expect(v.rounds).toHaveLength(7);
     expect(v.a).toBe(v.rounds.filter((r) => r.winner === "a").length);
     expect(v.b).toBe(v.rounds.filter((r) => r.winner === "b").length);
@@ -237,8 +244,8 @@ describe("versus", () => {
   });
 
   it("has one round about volume and is won without it", () => {
-    const big = shared({ tokens: 9e12, streak: 1, cacheHitRate: 0.1, peakShare: 0.9, lateShare: 0.9 });
-    const small = shared({ handle: "bo", tokens: 1000, streak: 9, cacheHitRate: 0.95, peakShare: 0.2, lateShare: 0.05 });
+    const big = shared({ tokens: 9e12, streak: 1, cacheHitRate: 0.1, lateShare: 0.9 });
+    const small = shared({ handle: "bo", tokens: 1000, streak: 9, cacheHitRate: 0.95, lateShare: 0.05 });
     expect(versus(big, small).line).toMatch(/^@bo beats @ana/);
   });
 });
@@ -251,6 +258,12 @@ describe("words", () => {
     expect(twistWords({ id: "vanished", score: 1, values: { days: 20, from: "2026-07-01", back: "2026-07-22" } }, "me").headline).toBe("I vanished for 20 days.");
   });
 
+  it("teases nobody for a habit they do not have, and does not tell everyone one joke", () => {
+    const calm = vary((y) => { y.totals.prompts = 259; y.totals.activeDays = 28; });
+    expect(roastLines(calm).join(" ")).not.toMatch(/keyboard|punctuation/);
+    const firsts = new Set(Array.from({ length: 40 }, (_, i) => roastLines(vary((y) => { y.totals.activeDays = 28; y.totals.tokens += i * 7; }))[0]));
+    expect(firsts.size).toBeGreaterThanOrEqual(3);
+  });
   it("writes three roast lines that are true of the year", () => {
     const lines = roastLines(year());
     expect(lines).toHaveLength(3);
@@ -266,6 +279,16 @@ describe("words", () => {
     const lines = wrap("Long silence. One instruction. Then everything leaves the ground.", "bold", 40, 400);
     expect(lines.length).toBeGreaterThan(1);
     for (const l of lines) expect(measure(l, "bold", 40)).toBeLessThanOrEqual(400);
+  });
+
+  it("never ends a line inside a name", () => {
+    for (const [name, text] of [["Player one", "Dead heat: Player one 3, @leo 3"], ["Claude Code", "You keep Claude Code and Codex on the same days and hope"], ["Claude Code", "It was all Claude Code again"]]) {
+      for (let width = 240; width < 900; width += 10) {
+        const lines = wrap(text, "bold", 40, width);
+        expect(lines.join(" ")).toBe(text);
+        expect(lines.some((l) => l.includes(name)), `${width}: ${lines.join(" / ")}`).toBe(true);
+      }
+    }
   });
 });
 

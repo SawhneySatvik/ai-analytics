@@ -3,6 +3,7 @@
 
 import { fmtCompact, fmtNum } from "../format";
 import { sourceLabel } from "../models";
+import { parsePeriod } from "../tokenYear/period";
 import { coverageDates, fmtDay, MONTH_SHORT, plural, spanLabel } from "../tokenYear/words";
 import type { Source } from "../types";
 import { SIZES, type Size } from "./frame";
@@ -12,18 +13,23 @@ import { capHeight, drawText, fitSize, measure, wrap, type Face } from "./type";
 
 /** Margin, the line the lettering stands on, room at the top, and four type sizes. */
 export const GRID: Record<Size, { m: number; base: number; sky: number; line: number; small: number; month: number; pixel: number }> = {
-  wide: { m: 48, base: 536, sky: 28, line: 38, small: 19, month: 20, pixel: 4 },
-  tall: { m: 60, base: 1064, sky: 56, line: 52, small: 25, month: 25, pixel: 6 },
-  story: { m: 64, base: 1400, sky: 250, line: 60, small: 28, month: 27, pixel: 7 },
+  wide: { m: 48, base: 530, sky: 28, line: 38, small: 23, month: 23, pixel: 4 },
+  tall: { m: 60, base: 1032, sky: 56, line: 52, small: 31, month: 30, pixel: 6 },
+  story: { m: 64, base: 1372, sky: 250, line: 60, small: 34, month: 32, pixel: 7 },
 };
 
-const cover = (s: SharedYear) => ({ period: { label: s.period }, coverage: s }) as unknown as Parameters<typeof spanLabel>[0];
+const cover = (s: SharedYear) => ({ period: { label: parsePeriod(s.period)?.label ?? s.period }, coverage: s }) as unknown as Parameters<typeof spanLabel>[0];
 
-/** `in 2026` or `since 8 Jan`. */
+/** `in 2026` or `since 24 Nov 2026`. */
 export const spanLine = (s: SharedYear) => `${s.complete ? "in " : ""}${spanLabel(cover(s))}`;
-/** `1.97B tokens since 8 Jan`. */
+/** `1.97B tokens in 2026`. */
 export const totalLine = (s: SharedYear) => `${fmtCompact(s.tokens)} tokens ${spanLine(s)}`;
+/** The same with whose they are: `@mia used 1.97B tokens in 2026`. */
+export const whoLine = (s: SharedYear) => (s.handle ? `@${s.handle} used ${totalLine(s)}` : totalLine(s));
 export const datesLine = (s: SharedYear) => coverageDates(cover(s));
+/** Under a total. Most of it is text read again from cache, so that is said, and the line above already has the year or the first day. */
+export const countedLine = (s: SharedYear) =>
+  `cache included, ${withTools(s.tools)} on ${plural(s.activeDays, "day")}${!s.first || !s.last || s.first === s.last ? "" : s.complete ? `, ${fmtDay(s.first)} to ${fmtDay(s.last)}` : `, up to ${fmtDay(s.last)}`}`;
 export const factsLine = (s: SharedYear) => `${withTools(s.tools)} on ${plural(s.activeDays, "day")}, ${datesLine(s)}`;
 
 /** `$1,848`, `$24.6K`, or `$1.04` when cents matter. */
@@ -38,86 +44,98 @@ export function withTools(tools: Source[]): string {
   return `with ${tools.map(sourceLabel).join(" and ")}`;
 }
 
-const HOURS = ["before 8pm", "after 8pm"];
-const legendWidth = (size: number) => HOURS.reduce((n, name) => n + capHeight("text", size) * 1.05 + measure(name, "text", size) + size * 0.9, 0);
+/** What a bar colour means. */
+export type Key = [fill: string, name: string];
+/** A day is coloured by when most of its work happened. */
+export const dayKeys = (p: Palette): Key[] => [[p.day, "mostly before 8pm"], [p.night, "after"]];
+export const hourKeys = (p: Palette): Key[] => [[p.day, "before 8pm"], [p.night, "after 8pm"]];
 
-/** Both bar colours, named by when most of that day's work happened. */
-function legend(x: number, y: number, size: number, p: Palette): string {
+const SWATCH = 1.05;
+/** Said before a key whose colours are of days, so that a bar is explained too. */
+export const EACH_DAY = "Every bar is a day,";
+const leadWidth = (lead: string, size: number) => (lead ? measure(lead, "text", size) + size * 0.5 : 0);
+export const keysWidth = (keys: Key[], size: number, lead = "") => leadWidth(lead, size) + keys.reduce((n, [, name], i) => n + capHeight("text", size) * SWATCH + measure(name, "text", size) + (i ? size * 0.9 : 0), 0);
+
+export function drawKeys(keys: Key[], x: number, y: number, size: number, ink: string, lead = ""): string {
   const c = capHeight("text", size);
-  let at = x;
-  let out = "";
-  for (const [fill, name] of [[p.day, HOURS[0]], [p.night, HOURS[1]]]) {
+  let at = x + leadWidth(lead, size);
+  let out = lead ? drawText(lead, x, y, { face: "text", size, fill: ink }) : "";
+  for (const [fill, name] of keys) {
     out += `<rect x="${at.toFixed(1)}" y="${(y - c * 1.15).toFixed(1)}" width="${(c * 0.62).toFixed(1)}" height="${(c * 1.3).toFixed(1)}" fill="${fill}"/>`;
-    out += drawText(name, at + c * 1.05, y, { face: "text", size, fill: p.ink });
-    at += c * 1.05 + measure(name, "text", size) + size * 0.9;
+    out += drawText(name, at + c * SWATCH, y, { face: "text", size, fill: ink });
+    at += c * SWATCH + measure(name, "text", size) + size * 0.9;
   }
   return out;
 }
 
 /** Months under the days they belong to, or every week when there are only a few. */
 export function dates(s: SharedYear, left: number, right: number, y: number, dayWidth: number, size: number, fill: string): string {
-  const weekly = s.days.length <= 75;
-  const every = s.days.length <= 7 ? 1 : 7;
-  const step = s.days.length > 45 ? 14 : every;
+  const wide = (name: string) => measure(name, "bold", size) + size * 0.4;
+  let marks: { i: number; name: string }[];
+  if (s.days.length <= 75) {
+    const step = s.days.length > 45 ? 14 : s.days.length <= 7 ? 1 : 7;
+    marks = s.days.flatMap((_, i) => (i % step ? [] : [{ i, name: fmtDay(dayAt(s, i)) }]));
+  } else {
+    // Every month, or every second, third... from January, so the names stay evenly spaced.
+    const need = Math.max(...MONTH_SHORT.map(wide));
+    const step = [1, 2, 3, 4, 6].find((n) => n * 28 * dayWidth >= need) ?? 12;
+    marks = s.days.flatMap((_, i) => {
+      const date = dayAt(s, i);
+      const month = Number(date.slice(5, 7)) - 1;
+      return month % step || (i && !date.endsWith("-01")) ? [] : [{ i, name: MONTH_SHORT[month] }];
+    });
+    // A first month cut short gives way to the next one if they would touch.
+    if (marks[1] && (marks[1].i - marks[0].i) * dayWidth < wide(marks[0].name)) marks.shift();
+  }
   let out = "";
   let free = 0;
-  const marks = s.days.flatMap((_, i) => {
-    const date = dayAt(s, i);
-    if (weekly) return i % step ? [] : [{ i, name: fmtDay(date) }];
-    return i && !date.endsWith("-01") ? [] : [{ i, name: MONTH_SHORT[Number(date.slice(5, 7)) - 1] }];
-  });
-  marks.forEach(({ i, name }, n) => {
+  for (const { i, name } of marks) {
     const x = left + i * dayWidth;
-    const width = measure(name, "bold", size);
-    // A first month cut short gives way to the next one if they would touch.
-    const next = marks[n + 1];
-    if (x < free || (x + width > right && n > 0) || (!weekly && next && (next.i - i) * dayWidth < width + size * 0.4)) return;
+    if (x < free || (i && x + measure(name, "bold", size) > right)) continue;
     out += drawText(name, x, y, { face: "bold", size, fill });
-    free = x + width + size * 0.4;
-  });
+    free = x + wide(name);
+  }
   return out;
 }
 
 const lineAt = (size: Size) => GRID[size].base + GRID[size].month * 1.35 + GRID[size].line * 1.32;
-/** The lowest a card's own content may reach. */
-export const floorOf = (size: Size, legend = false) => lineAt(size) - GRID[size].line + (size === "wide" || legend ? 0 : GRID[size].small * 1.6);
 
 export interface Strip {
-  /** The card's message once more, in plain type. */
+  /** Whose card it is and what it says, once more, in plain type. */
   line: string;
-  handle: string | null;
   facts: string;
+  /** How to make your own. Anything but a command is set as words. */
   command: string;
-  /** Name the two bar colours. */
-  legend?: boolean;
+  /** What the bar colours mean, and words to go before that. */
+  keys?: Key[];
+  lead?: string;
 }
 
 export function strip(size: Size, p: Palette, o: Strip): string {
   const G = GRID[size];
   const right = SIZES[size].w - G.m;
-  const stacked = size !== "wide";
-  const lineY = lineAt(size) + (stacked && !o.legend ? G.small * 1.6 : 0);
-  let out = "";
-  const name = o.handle ? `@${o.handle}` : "";
   const room = right - G.m;
-  const lineSize = fitSize(o.line, "bold", name ? room * 0.68 : room, G.line, -0.01);
-  out += drawText(o.line, G.m, lineY, { face: "bold", size: lineSize, fill: p.ink, tracking: -0.01 });
-  const left = room - measure(o.line, "bold", lineSize, -0.01) - G.line;
-  if (name) out += drawText(name, right, lineY, { face: "bold", size: fitSize(name, "bold", left, G.line, -0.01), fill: p.ink, tracking: -0.01, anchor: "end" });
-
-  const smallY = lineY + G.small * 1.75;
-  const legendY = stacked ? smallY + G.small * 1.6 : smallY;
-  // The command is large enough to type from a phone.
-  const mono = G.small * (stacked ? 1.05 : 0.95);
-  const beside = measure(o.command, "mono", mono) + G.small * 1.5 + (o.legend ? legendWidth(G.small) + G.small * 1.3 : 0);
-  const free = stacked ? room : room - beside;
-  const facts = fitSize(o.facts, "text", free, G.small);
-  out += drawText(o.facts, G.m, smallY, { face: "text", size: facts, fill: p.ink });
-  if (o.legend) out += legend(stacked ? G.m : G.m + measure(o.facts, "text", facts) + G.small * 1.3, legendY, G.small, p);
-  if (stacked) out += drawText(o.command, G.m, (o.legend ? legendY : smallY) + G.small * 2.3, { face: "mono", size: fitSize(o.command, "mono", room, mono), fill: p.ink });
-  else if (name || o.command.length > 18) out += drawText(o.command, right, smallY, { face: "mono", size: mono, fill: p.ink, anchor: "end" });
-  else out += drawText(o.command, right, lineY, { face: "mono", size: G.small * 1.3, fill: p.ink, anchor: "end" });
-  return out;
+  const keys = o.keys ?? [];
+  const face: Face = o.command.startsWith("npx ") ? "mono" : "bold";
+  let out = "";
+  if (size === "wide") {
+    const lineY = lineAt(size);
+    const smallY = lineY + 40;
+    // Large enough to read, and to type from, when a phone shows the card at a third of its size.
+    const call = 36;
+    out += drawText(o.command, right, lineY, { face, size: call, fill: p.ink, anchor: "end" });
+    out += drawText(o.line, G.m, lineY, { face: "bold", size: fitSize(o.line, "bold", room - measure(o.command, face, call) - G.line, G.line, -0.01), fill: p.ink, tracking: -0.01 });
+    const side = keys.length ? keysWidth(keys, G.small) : 0;
+    out += drawText(o.facts, G.m, smallY, { face: "text", size: fitSize(o.facts, "text", room - side - (side ? G.small * 1.4 : 0), 29), fill: p.ink });
+    return out + drawKeys(keys, right - side, smallY, G.small, p.ink);
+  }
+  let y = lineAt(size) + (keys.length ? 0 : G.small * 0.8);
+  out += drawText(o.line, G.m, y, { face: "bold", size: fitSize(o.line, "bold", room, G.line, -0.01), fill: p.ink, tracking: -0.01 });
+  y += G.small * 1.6;
+  out += drawText(o.facts, G.m, y, { face: "text", size: fitSize(o.facts, "text", room, G.small), fill: p.ink });
+  if (keys.length) out += drawKeys(keys, G.m, (y += G.small * 1.45), G.small, p.ink, o.lead);
+  const call = G.small * 1.3;
+  return out + drawText(o.command, G.m, y + G.small * 2, { face, size: fitSize(o.command, face, room, call), fill: p.ink });
 }
 
 export interface Block {

@@ -1,9 +1,7 @@
-// The local dashboard serves session titles and project paths with no login, so
-// the API answers this machine only. Binding to 127.0.0.1 stops other computers;
-// these checks stop other websites open in the same browser, including ones that
-// point their own domain at 127.0.0.1 (DNS rebinding).
-
-import { NextResponse } from "next/server";
+// `agentmon web` serves session titles and project folders with no login, so it
+// answers this machine only. Listening on 127.0.0.1 stops other computers; these
+// checks stop other websites open in the same browser, including ones that point
+// their own domain at 127.0.0.1 (DNS rebinding).
 
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -16,27 +14,17 @@ function hostOf(value: string | null): string | null {
   }
 }
 
-export function isLocalRequest(headers: Headers): boolean {
+/** Asked for by an address on this machine. Enough for the empty page, so that a link to it opens. */
+export function isLocalHost(headers: Headers): boolean {
   const host = hostOf(headers.get("host"));
-  if (!host || !LOCAL.has(host.replace(/:\d+$/, ""))) return false;
-  const origin = headers.get("origin");
-  if (origin && hostOf(origin) !== host) return false;
-  const site = headers.get("sec-fetch-site");
-  return !site || site === "same-origin" || site === "none";
+  return !!host && LOCAL.has(host.replace(/:\d+$/, ""));
 }
 
-type Handler = (req: Request) => Promise<Response>;
-
-/** Wrap an API route: refuse foreign callers, and turn failures into JSON. */
-export function localOnly(handler: Handler): Handler {
-  return async (req) => {
-    if (!isLocalRequest(req.headers)) {
-      return NextResponse.json({ error: "agentmon answers this computer only" }, { status: 403 });
-    }
-    try {
-      return await handler(req);
-    } catch (err) {
-      return NextResponse.json({ error: err instanceof Error ? err.message : "could not read usage" }, { status: 500 });
-    }
-  };
+/** And not by a page of another site. Needed for anything that holds data. */
+export function isLocalRequest(headers: Headers): boolean {
+  if (!isLocalHost(headers)) return false;
+  const origin = headers.get("origin");
+  if (origin && hostOf(origin) !== hostOf(headers.get("host"))) return false;
+  const site = headers.get("sec-fetch-site");
+  return !site || site === "same-origin" || site === "none";
 }

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { mergeFiles } from "@/lib/sources/merge";
 import { ClaudeParser, classifyClaudePath } from "@/lib/sources/claudeParse";
 import { parseStream } from "@/lib/sources/lines";
+import { buildTokenYear } from "@/lib/tokenYear/build";
+import { parsePeriod } from "@/lib/tokenYear/period";
 import { claude, claudeFile, claudeUsage, iso, lines, prompt, reply, snapshotOf, sum } from "./support/logs";
 
 describe("a response is counted once", () => {
@@ -153,5 +155,63 @@ describe("files that are damaged, unfinished or huge", () => {
     expect(sum(parsed.messages)).toBe(7);
     expect(sent).toBeGreaterThan(constants.MAX_STRING_LENGTH);
     expect(parsed.lines).toBeGreaterThan(3000);
+  });
+});
+
+describe("an answer to a question", () => {
+  const u = claudeUsage({ in: 1, out: 1 });
+  const answered = (id: string, at: number) => prompt([{ type: "tool_result", tool_use_id: id, content: "The user answered" }], { timestamp: iso(at) });
+
+  it("ends a run, and is not a prompt", () => {
+    const snap = snapshotOf(
+      claude(
+        prompt("build the cart"),
+        reply("m1", u, { at: 1000, tools: [["t1", "Read"]] }),
+        answered("t1", 1500), // a file, not a person
+        reply("m2", u, { at: 2000, tools: [["q1", "AskUserQuestion"]] }),
+        answered("q1", 3000),
+        reply("m3", u, { at: 4000 }),
+      ),
+    );
+    expect(snap.prompts.map((p) => !!p.answer)).toEqual([false, true]);
+    expect(snap.sessionMeta.s1.userPromptCount).toBe(1);
+    const y = buildTokenYear(snap, parsePeriod("2026")!);
+    expect(y.totals.prompts).toBe(1);
+    expect(y.longestRun?.replies).toBe(2);
+  });
+
+  it("is counted once when the session is copied", () => {
+    const rows = [reply("m1", u, { tools: [["q1", "AskUserQuestion"]] }), answered("q1", 10)];
+    const snap = snapshotOf(claudeFile("-work-shop/a.jsonl", lines(...rows)), claudeFile("-work-shop/b.jsonl", lines(...rows)));
+    expect(snap.prompts).toHaveLength(1);
+  });
+});
+
+describe("what a reply was doing", () => {
+  const u = claudeUsage({ in: 1, out: 1 });
+  const servers = (...rows: unknown[]) => snapshotOf(claude(...rows)).messages.map((m) => m.mcpServer);
+
+  it("credits an MCP server with the reply that reads its answer, not the one that asks", () => {
+    expect(servers(reply("m1", u, { at: 1, tools: [["t1", "mcp__github__search"]] }), reply("m2", u, { at: 2 }), reply("m3", u, { at: 3 }))).toEqual([null, "github", null]);
+  });
+
+  it("does not believe a log that keeps naming a server long after the call", () => {
+    // Claude Code before 2.1.222.
+    const stuck = { attributionMcpServer: "github" };
+    expect(servers(reply("m1", u, { at: 1, tools: [["t1", "mcp__github__search"]] }), reply("m2", u, { at: 2, line: stuck }), reply("m3", u, { at: 3, line: stuck }))).toEqual([null, "github", null]);
+  });
+
+  it("spells a server as the log does, and finds the call behind an error", () => {
+    const rows = [
+      reply("m1", u, { at: 1, tools: [["t1", "Read"], ["t2", "mcp__claude_ai_Gmail__list"]] }),
+      reply("m2", claudeUsage({}), { at: 2, model: "<synthetic>" }),
+      reply("m3", u, { at: 3, line: { attributionMcpServer: "claude.ai Gmail" } }),
+    ];
+    expect(servers(...rows)).toEqual([null, null, "claude.ai Gmail"]);
+  });
+
+  it("keeps the skill and the effort that the log names", () => {
+    const [m] = snapshotOf(claude(reply("m1", u, { line: { attributionSkill: "code-review", effort: "xhigh" } }))).messages;
+    expect(m).toMatchObject({ skill: "code-review", effort: "xhigh" });
   });
 });

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { renderCard, SIZE_IDS } from "../src/lib/cards";
 import { buildTokenYear } from "../src/lib/tokenYear/build";
 import { parsePeriod } from "../src/lib/tokenYear/period";
+import { storyGuide } from "../src/lib/tokenYear/report";
 import { placeholders, projectNames, readStory, STORY_LIMITS } from "../src/lib/tokenYear/story";
+import { axisWords } from "../src/lib/tokenYear/words";
 import { hostileSnapshot, leaks } from "./support/hostile";
 
 const snap = hostileSnapshot();
@@ -68,6 +70,13 @@ describe("a story written by an agent", () => {
     expect(leaks(problem("The Acme Merger saga"))).toEqual([]);
   });
 
+  it("tells the agent how the Type card reads a figure, so the two cannot disagree", () => {
+    const guide = storyGuide(year).split("\n");
+    for (const [i, name] of ["repliesPerPrompt", "topDaysShare", "nightShare"].entries()) {
+      expect(guide.find((l) => l.includes(`{{${name}}}`))).toContain(`the Type card says "${axisWords(year.type!.axes[i]).verdict}"`);
+    }
+  });
+
   it("refuses claims about other people", () => {
     expect(problem("More than most developers manage.")).toContain("anyone else");
     expect(problem("A top percentile grudge.")).toContain("anyone else");
@@ -114,6 +123,6 @@ describe("a story written by an agent", () => {
         expect(card.svg).not.toMatch(/NaN|undefined/);
       }
     }
-    expect(renderCard("roast", year, { size: "wide", words: story!.words })!.alt).toContain("Written by OpenCode, who was there");
+    expect(renderCard("roast", year, { size: "wide", words: story!.words })!.alt).toContain("roasted by OpenCode, who was there");
   });
 });

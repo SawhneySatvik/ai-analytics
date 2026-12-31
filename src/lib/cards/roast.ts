@@ -21,10 +21,10 @@ const LAYOUT: Record<Size, { top: number; width: number; height: number; max: nu
   story: { top: 260, width: 952, height: 650, max: 108, pixel: 46, feet: 1450 },
 };
 
-export const signature = (by: string | null) => (by ? `Written by ${by}, who was there` : "Written by agentmon, from counts alone");
+export const signature = (by: string | null) => (by ? `roasted by ${by}, who was there` : "roasted by agentmon, from counts alone");
 
 export function roastAlt(r: Roast, s: SharedYear): string {
-  return `Roast${s.handle ? ` of @${s.handle}` : ""}. ${r.lines.join(" ")} ${signature(r.by)}.`;
+  return `${s.handle ? `@${s.handle}` : "Me"}, ${signature(r.by)}. ${r.lines.join(" ")}`;
 }
 
 export function roast(y: TokenYear, s: SharedYear, size: Size, command: string, written?: Roast): string {
@@ -57,6 +57,6 @@ export function roast(y: TokenYear, s: SharedYear, size: Size, command: string, 
     out += b.svg;
     at = b.bottom + sizes(head)[1] * (i ? 0.95 : 1.15);
   });
-  out += strip(size, p, { line: signature(r.by), handle: s.handle, facts: factsLine(s), command });
+  out += strip(size, p, { line: `${s.handle ? `@${s.handle}` : "Me"}, ${signature(r.by)}`, facts: factsLine(s), command });
   return card(size, p, roastAlt(r, s), out);
 }

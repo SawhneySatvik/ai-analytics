@@ -68,20 +68,26 @@ export function fitSize(s: string, face: Face, width: number, max: number, track
   return w > 0 ? Math.min(max, width / w) : max;
 }
 
+/** Names that read badly when a line ends inside them. */
+const NAMES = /\b(Claude Code|Player one|Player two)\b/g;
+const HELD = "\u00a0";
+
 /** Break into lines no wider than `width`, evening them out so no word is left alone. */
 export function wrap(s: string, face: Face, size: number, width: number, tracking = 0): string[] {
-  const words = s.split(/\s+/).filter(Boolean);
+  const words = s.split(/\s+/).filter(Boolean).join(" ").replace(NAMES, (n) => n.replace(" ", HELD)).split(" ").filter(Boolean);
+  const wide = (line: string) => measure(line.replaceAll(HELD, " "), face, size, tracking);
   const greedy = (limit: number) => {
     const lines: string[] = [];
     for (const w of words) {
       const last = lines[lines.length - 1];
-      if (last !== undefined && measure(`${last} ${w}`, face, size, tracking) <= limit) lines[lines.length - 1] = `${last} ${w}`;
+      if (last !== undefined && wide(`${last} ${w}`) <= limit) lines[lines.length - 1] = `${last} ${w}`;
       else lines.push(w);
     }
     return lines;
   };
+  const asText = (lines: string[]) => lines.map((l) => l.replaceAll(HELD, " "));
   const lines = greedy(width);
-  if (lines.length < 2) return lines;
+  if (lines.length < 2) return asText(lines);
   // Narrow the measure while the line count holds.
   let lo = width / 2;
   let hi = width;
@@ -90,5 +96,13 @@ export function wrap(s: string, face: Face, size: number, width: number, trackin
     if (greedy(mid).length > lines.length) lo = mid;
     else hi = mid;
   }
-  return greedy(hi);
+  const out = greedy(hi);
+  // No word stands alone at the end.
+  const [above, last] = out.slice(-2);
+  const cut = above.lastIndexOf(" ");
+  if (!last.includes(" ") && above.indexOf(" ") !== cut) {
+    const both = `${above.slice(cut + 1)} ${last}`;
+    if (wide(both) <= width) out.splice(-2, 2, above.slice(0, cut), both);
+  }
+  return asText(out);
 }

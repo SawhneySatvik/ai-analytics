@@ -1,5 +1,6 @@
 // Six cards from one Token Year.
 
+import { called } from "../tokenYear/period";
 import type { TokenYear } from "../tokenYear/types";
 import { roastLines } from "../tokenYear/words";
 import type { Size } from "./frame";
@@ -15,8 +16,8 @@ import { versusAlt, versusCard } from "./versus";
 export const TEMPLATES = [
   { id: "poster", name: "Poster", about: "Your total, bent into shape by your days" },
   { id: "type", name: "Type", about: "One of eight agent types, from three measurements" },
-  { id: "receipt", name: "Receipt", about: "The year itemised at API list prices" },
-  { id: "twist", name: "Plot twist", about: "The most unusual true thing about your year" },
+  { id: "receipt", name: "Receipt", about: "What it came to, itemized at API list prices" },
+  { id: "twist", name: "Plot twist", about: "The most unusual true thing about you" },
   { id: "roast", name: "Roast", about: "A few lines from the agent who was there" },
   { id: "versus", name: "Versus", about: "You and a friend, seven rounds, one verdict" },
 ] as const;
@@ -38,6 +39,8 @@ export interface CardOptions {
   words?: CardWords;
   /** The other person, for Versus. */
   rival?: SharedYear;
+  /** Where the match can be seen, for the post that goes with Versus. */
+  link?: string | null;
   /** Printed on the card. Left out, it is the command that makes this card. */
   command?: string;
 }
@@ -49,7 +52,7 @@ export interface Card {
   post: string;
 }
 
-export const commandFor = (id: TemplateId) => (id === "poster" ? "npx agentmon year" : id === "versus" ? "npx agentmon year --vs <link>" : `npx agentmon year --template ${id}`);
+export const commandFor = (period: string) => `npx agentmon ${called(period).command}`;
 
 /**
  * Null when there is nothing to draw: an empty period, a Receipt when no model has a
@@ -59,7 +62,7 @@ export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card |
   const s = toShared(y, o.handle ?? null);
   if (!s) return null;
   const { size, words } = o;
-  const command = o.command ?? commandFor(id);
+  const command = o.command ?? commandFor(s.period);
   switch (id) {
     case "poster":
       return { svg: poster(s, size, command), alt: posterAlt(s), post: posterPost(s, command) };
@@ -68,13 +71,13 @@ export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card |
     case "receipt":
       return y.totals.listPrice < 0.005 ? null : { svg: receipt(y, s, size, command), alt: receiptAlt(y, s), post: receiptPost(y, command) };
     case "twist":
-      return { svg: twist(y, s, size, command, words?.twist), alt: twistAlt(y.twists[0], s), post: twistPost(y, command) };
+      return { svg: twist(y, s, size, command, words?.twist), alt: twistAlt(y.twists[0], s), post: twistPost(y, command, words?.twist) };
     case "roast": {
       const r = words?.roast ?? { lines: roastLines(y), by: null };
-      return { svg: roast(y, s, size, command, r), alt: roastAlt(r, s), post: roastPost(r, command) };
+      return { svg: roast(y, s, size, command, r), alt: roastAlt(r, s), post: roastPost(r, s.period, command) };
     }
     case "versus":
-      return o.rival ? { svg: versusCard(s, o.rival, size, command), alt: versusAlt(s, o.rival), post: versusPost(s, o.rival, command) } : null;
+      return o.rival ? { svg: versusCard(s, o.rival, size, command), alt: versusAlt(s, o.rival), post: versusPost(s, o.rival, o.link ?? command) } : null;
   }
 }
 

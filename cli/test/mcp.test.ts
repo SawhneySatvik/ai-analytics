@@ -44,7 +44,7 @@ describe("the protocol", () => {
   it("marks only the drawing tool as one that writes", async () => {
     const { tools } = (await c.ask("tools/list")).result;
     expect(tools.map((t: any) => [t.name, t.annotations.readOnlyHint])).toEqual([
-      ["token_year", true], ["render_card", false], ["usage_summary", true], ["what_drove_spend", true], ["compare_periods", true],
+      ["token_year", true], ["render_card", false], ["share_link", true], ["usage_summary", true], ["what_drove_spend", true], ["compare_periods", true],
     ]);
     for (const t of tools) expect(t.inputSchema, t.name).toMatchObject({ type: "object", additionalProperties: false });
   });
@@ -74,7 +74,7 @@ describe("the tools", () => {
   it("draw a card with the agent's words and say where it is", async () => {
     const r = await c.call("render_card", { period: "2026", card: "roast", handle: "mia_builds", story: { by: "codex", roast: ["{{streakDays}} days in a row. Even I was tired."] } });
     expect(r.isError).toBe(false);
-    expect(r.text).toContain("Written by Codex, who was there");
+    expect(r.text).toContain("roasted by Codex, who was there");
     const path = r.text.match(/^Roast: (.*)$/m)![1];
     expect(path).toBe(join(home, "token-year-2026", "roast.png"));
     expect(existsSync(path)).toBe(true);
@@ -86,6 +86,18 @@ describe("the tools", () => {
     }
   });
 
+  it("show what a link holds before making it, and answer a friend's", async () => {
+    const asked = await c.call("share_link", { period: "2026", handle: "mia_builds" });
+    expect(asked.text).toContain("@mia_builds");
+    expect(asked.text).not.toContain("https://");
+    const link = (await c.call("share_link", { period: "2026", handle: "mia_builds", agreed: true })).text.match(/https:\S+/)![0];
+    const match = await c.call("render_card", { card: "versus", handle: "leo", vs: link });
+    expect(match).toMatchObject({ isError: false, text: expect.stringMatching(/Dead heat: @leo 0, @mia_builds 0/) });
+    expect(match.text).toContain(`/${link.split("/y/")[1]}\n`);
+    expect(await c.call("render_card", { card: "versus" })).toMatchObject({ isError: true, text: expect.stringContaining("pass vs") });
+    expect(await c.call("render_card", { vs: "https://evil.example/y/1abc" })).toMatchObject({ isError: true, text: expect.stringContaining("not a complete") });
+  });
+
   it("compare two months", async () => {
     const { text } = await c.call("compare_periods", { from: "2026-09", to: "2026-10" });
     expect(text).toMatch(/^Tokens: \S+ then \S+ \(\+\d+%\)$/m);
@@ -94,7 +106,7 @@ describe("the tools", () => {
 });
 
 describe("a history full of private text", () => {
-  it("stays private, except project names when they are asked for", async () => {
+  it("stays private, except the names that are asked for", async () => {
     const hostile = newHome();
     writeHostileHome(hostile);
     const h = connect(hostile);
@@ -111,8 +123,8 @@ describe("a history full of private text", () => {
     expect(answers[1].text).toContain("8 replies");
     expect(leaks(answers)).toEqual([]);
     expect(leaks(contents(join(hostile, "token-year-2026")))).toEqual([]);
-    expect(readdirSync(hostile).sort()).toEqual([".claude", ".codex", "token-year-2026"]);
-    expect(leaks(await h.call("what_drove_spend", { period, project_names: true }))).toEqual(["acme-merger"]);
+    expect(readdirSync(hostile).sort()).toEqual([".agentmon", ".claude", ".codex", "token-year-2026"]);
+    expect(leaks(await h.call("what_drove_spend", { period, names: true })).sort()).toEqual(["acme-merger", "zebra-agent", "zebra-server", "zebra-skill"]);
     expect(await h.close()).toEqual({ code: 0, err: "" });
     remove(hostile);
   });

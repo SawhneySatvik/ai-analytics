@@ -54,6 +54,9 @@ function concat(parts: Uint8Array[]): Uint8Array {
 /** Cuts a stream of chunks, split anywhere, into lines. */
 export class LineSplitter {
   private carry: Uint8Array[] = [];
+  private seen = 0;
+  /** Bytes up to the end of the last whole line. */
+  at = 0;
   constructor(private parser: FileParser) {}
 
   push(chunk: Uint8Array): void {
@@ -67,6 +70,8 @@ export class LineSplitter {
       } else this.emit(part);
       start = end + 1;
     }
+    if (start) this.at = this.seen + start;
+    this.seen += chunk.length;
     // Copy the tail (Buffer.slice would only make a view): streams reuse memory.
     if (start < chunk.length) this.carry.push(Uint8Array.prototype.slice.call(chunk, start));
   }
