@@ -1,7 +1,7 @@
 {
   "name": "agentmon",
-  "version": "0.1.0",
-  "description": "A fast terminal dashboard for your local AI coding usage — Claude Code, Codex, and OpenCode.",
+  "version": "0.3.0",
+  "description": "Token Year: your year with coding agents as cards to post, plus a terminal dashboard. Counts local Claude Code, Codex and OpenCode logs; uploads nothing.",
   "author": "Satvik Sawhney (https://satviksawhney.vercel.app)",
   "homepage": "https://github.com/SawhneySatvik/ai-analytics#readme",
   "repository": {
@@ -22,16 +22,19 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22.15"
   },
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "tsup"
+    "test": "vitest run",
+    "prepack": "tsup"
   },
   "keywords": [
+    "token-year",
+    "recap",
     "cli",
     "tui",
     "ink",
@@ -46,17 +49,17 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "ink": "^6.0.0",
-    "react": "^19.0.0"
-  },
-  "optionalDependencies": {
-    "@resvg/resvg-js": "^2.6.2"
+    "@resvg/resvg-wasm": "^2.6.2",
+    "ink": "^8.0.0",
+    "react": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@types/react": "^19.0.0",
-    "ink-testing-library": "^4.0.0",
+    "@types/react": "^19.3.4",
+    "@xterm/headless": "^6.0.0",
+    "string-width": "^8.3.0",
     "tsup": "^8.3.5",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,117 +1,104 @@
-import { render } from "ink";
+import { SOURCE_ORDER } from "@core/models";
+import { closest, describeOptions, oneOf, parse, parseSince, SCOPES, UsageError, type Options } from "./args.js";
+import { summaryJson, summaryText } from "./commands/summary.js";
+import { ledgerNotice, loadSnapshot, type Filters } from "./data.js";
+import { CREDIT_LINE, STAR_LINE, VERSION } from "./meta.js";
+import { THEMES } from "./ui/theme.js";
 
-import { App, type InitialOptions } from "./app.js";
-import { MouseProvider } from "./mouse.js";
-import { RANGES, SOURCES, SCOPES } from "./components/FilterBar.js";
-import { loadSnapshot, derive, tok, type Filters, type Derived } from "./data.js";
-import type { Snapshot } from "@core/types";
-import { fmtCompact, fmtNum, fmtPct, fmtUSD } from "@core/format";
-import { VERSION, CREDIT_LINE, STAR_LINE } from "./meta.js";
+const OPTIONS: Options = {
+  from: { value: "<when>", help: "all, an age like 7d, 24h or 6w, or a date like 2026-11-18" },
+  source: { value: "<tool>", help: "all, claude, codex or opencode" },
+  scope: { value: "<scope>", help: "all, main or subagent" },
+  json: { help: "print a JSON summary and exit" },
+  theme: { value: "<look>", help: "dark, light or none; found from the terminal when left out" },
+  "no-color": { help: "no colors (NO_COLOR works too)" },
+  help: { short: "h", help: "show this help" },
+  version: { short: "v", help: "print the version" },
+};
 
-const HELP = `agentmon — terminal dashboard for your AI coding usage
+// Loaded only when asked for, so each starts as fast as it can.
+const COMMANDS: Record<string, { help: string; load: () => Promise<(argv: string[]) => Promise<number>> }> = {
+  year: { help: "your Token Year: the year as cards to post", load: async () => (await import("./commands/year.js")).year },
+  month: { help: "the same for a month", load: async () => (await import("./commands/year.js")).month },
+  web: { help: "the dashboard in your browser", load: async () => (await import("./commands/web.js")).web },
+  doctor: { help: "what the numbers cover, and what they leave out", load: async () => (await import("./commands/doctor.js")).doctor },
+  ledger: { help: "the record that outlives your logs: on, off, delete", load: async () => (await import("./commands/ledger.js")).ledger },
+  mcp: { help: "lets your coding agent ask about your usage", load: async () => (await import("./commands/mcp.js")).mcp },
+};
+
+const HELP = `agentmon: your AI coding usage, read on your own machine
 
 Usage
-  agentmon [options]
+  agentmon [options]            the dashboard
+${Object.entries(COMMANDS)
+  .map(([name, c]) => `  ${`agentmon ${name}`.padEnd(30)}${c.help}`)
+  .join("\n")}
 
 Options
-  --from <range>     all | 24h | 7d | 14d | 30d        (default: all)
-  --source <tool>    claude | codex | opencode          (default: all)
-  --scope <scope>    all | main | subagent              (default: all)
-  --json             print a JSON summary and exit (no TUI)
-  --no-color         disable colors
-  -h, --help         show this help
-  -v, --version      print version
+${describeOptions(OPTIONS)}
 
-Keys (in the TUI)
-  1-5 / Tab / arrows  switch screens      up/down or j k  move selection
-  Enter               open detail         Esc             back
-  f  date range       s  source           r  refresh
-  ?  help             q / Ctrl-C  quit
+Keys
+  1-5, Tab   sections: Year, Spend, Sessions, Projects, Habits
+  Ctrl-K     jump to any screen, project, session or model
+  /  search   o  sort   f  only this   x  clear   ?  all keys   q  quit
 
-Reads ~/.claude, ~/.codex and OpenCode on-device. Nothing leaves your machine.
+Reads ~/.claude, ~/.codex and OpenCode. Nothing leaves your machine.
 
 ${CREDIT_LINE}
 ${STAR_LINE}
 `;
 
-function optValue(argv: string[], name: string, def: string): string {
-  const i = argv.indexOf(name);
-  const next = argv[i + 1];
-  return i >= 0 && next && !next.startsWith("-") ? next : def;
+export async function main(argv: string[]): Promise<number> {
+  try {
+    return await run(argv);
+  } catch (e) {
+    if (!(e instanceof UsageError)) throw e;
+    process.stderr.write(`${e.message}\nRun agentmon --help to see every option.\n`);
+    return 2;
+  }
 }
 
-export async function main(argv: string[]): Promise<void> {
-  const has = (f: string) => argv.includes(f);
-  if (has("-h") || has("--help")) {
+async function run(argv: string[]): Promise<number> {
+  if (Object.hasOwn(COMMANDS, argv[0] ?? "")) {
+    const code = await (await COMMANDS[argv[0]].load())(argv.slice(1));
+    // These two say it themselves, or have nobody to say it to.
+    if (argv[0] !== "mcp" && argv[0] !== "web" && !argv.includes("--json")) process.stderr.write(ledgerNotice());
+    return code;
+  }
+  const args = parse(argv, OPTIONS);
+  if (args.has("help")) {
     process.stdout.write(HELP);
-    return;
+    return 0;
   }
-  if (has("-v") || has("--version")) {
+  if (args.has("version")) {
     process.stdout.write(`agentmon ${VERSION}\n${CREDIT_LINE}\n${STAR_LINE}\n`);
-    return;
+    return 0;
+  }
+  if (args.positionals.length) {
+    const word = args.positionals[0];
+    const near = Object.hasOwn(COMMANDS, word) ? word : closest(word, Object.keys(COMMANDS));
+    throw new UsageError(`Unknown command "${word}".${near === word ? ` Put it first: agentmon ${word}.` : near ? ` Did you mean agentmon ${near}?` : ""}`);
   }
 
-  const rangeArg = optValue(argv, "--from", "all").toLowerCase();
-  const sourceArg = optValue(argv, "--source", "all").toLowerCase();
-  const scopeArg = optValue(argv, "--scope", "all").toLowerCase();
-
-  let rangeIdx = RANGES.findIndex((r) => r.label.toLowerCase() === rangeArg);
-  if (rangeIdx < 0) rangeIdx = 0;
-  let sourceIdx = SOURCES.findIndex((s) => (s ?? "all") === sourceArg);
-  if (sourceIdx < 0) sourceIdx = 0;
-  let scopeIdx = SCOPES.findIndex((s) => s === scopeArg);
-  if (scopeIdx < 0) scopeIdx = 0;
-  const initial: InitialOptions = { rangeIdx, sourceIdx, scopeIdx };
-
-  // Non-interactive paths: --json, or when either stream is not a TTY (piped
-  // output, or no interactive stdin — Ink's keyboard handling needs raw mode).
-  if (has("--json") || !process.stdout.isTTY || !process.stdin.isTTY) {
-    const filters: Filters = {
-      from: RANGES[rangeIdx].days ? Date.now() - RANGES[rangeIdx].days! * 86_400_000 : undefined,
-      source: (SOURCES[sourceIdx] ?? undefined) as Filters["source"],
-      scope: SCOPES[scopeIdx],
-    };
-    const snap = await loadSnapshot(false);
-    const d = derive(snap, filters);
-    if (has("--json")) printJson(snap, d);
-    else printStatic(d);
-    return;
-  }
-
-  const app = render(
-    <MouseProvider>
-      <App initial={initial} />
-    </MouseProvider>,
-  );
-  await app.waitUntilExit();
-}
-
-function printJson(snap: Snapshot, d: Derived): void {
-  const out = {
-    builtAt: snap.builtAt,
-    summary: d.summary,
-    models: d.models.map((m) => ({ key: m.key, label: m.label, messages: m.messageCount, tokens: tok(m.usage), cost: m.cost })),
-    sources: d.sources.map((s) => ({ source: s.source, label: s.label, messages: s.messageCount, tokens: tok(s.usage), cost: s.cost })),
-    topProjects: d.projects.slice(0, 10).map((p) => ({ name: p.projectName, tokens: tok(p.usage), cost: p.cost, sessions: p.sessionCount })),
+  const source = oneOf("source", args.values.source, ["all", ...SOURCE_ORDER] as const);
+  const filters: Filters = {
+    from: parseSince(args.values.from),
+    source: source === "all" ? undefined : source,
+    scope: oneOf("scope", args.values.scope, SCOPES) ?? "all",
   };
-  process.stdout.write(JSON.stringify(out, null, 2) + "\n");
-}
 
-function printStatic(d: Derived): void {
-  const s = d.summary;
-  const top = [...d.models].sort((a, b) => tok(b.usage) - tok(a.usage))[0];
-  const lines = [
-    "agentmon — AI coding usage",
-    `  Tokens     ${fmtCompact(s.totalTokens)}`,
-    `  Est. cost  ${fmtUSD(s.cost)}`,
-    `  Messages   ${fmtNum(s.messageCount)}`,
-    `  Sessions   ${fmtNum(s.sessionCount)}`,
-    `  Projects   ${fmtNum(s.projectCount)}`,
-    `  Cache hit  ${fmtPct(s.cacheHitRate)}`,
-    top ? `  Top model  ${top.label} (${fmtPct(tok(top.usage) / (s.totalTokens || 1))})` : "",
-    "",
-    "  (run in an interactive terminal for the full dashboard)",
-    `  ${STAR_LINE}`,
-  ].filter(Boolean);
-  process.stdout.write(lines.join("\n") + "\n");
+  const theme = oneOf("theme", args.values.theme ?? (process.env.AGENTMON_THEME || undefined), THEMES);
+
+  // The dashboard needs a real terminal at both ends; anything else gets plain text.
+  if (args.has("json") || !process.stdout.isTTY || !process.stdin.isTTY || process.env.TERM === "dumb") {
+    const snap = await loadSnapshot();
+    const json = args.has("json");
+    process.stdout.write(json ? JSON.stringify(summaryJson(snap, filters), null, 2) + "\n" : summaryText(snap, filters));
+    if (!json) process.stderr.write(ledgerNotice());
+    return 0;
+  }
+
+  const { startDashboard } = await import("./dashboard.js");
+  await startDashboard({ filters, from: args.values.from ?? "all", theme });
+  return 0;
 }

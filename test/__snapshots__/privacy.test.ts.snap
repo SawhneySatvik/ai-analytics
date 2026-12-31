@@ -1,0 +1,112 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a Token Year > has exactly these fields, so adding one is a decision 1`] = `
+{
+  "busiest": {
+    "date": "string",
+    "late": "number",
+    "prompts": "number",
+    "replies": "number",
+    "tokens": "number",
+    "tools": "number",
+  },
+  "coverage": {
+    "complete": "boolean",
+    "first": "string",
+    "gaps": "boolean",
+    "last": "string",
+    "lostPrompts": "number",
+    "unpriced": [
+      {
+        "label": "string",
+        "tokens": "number",
+      },
+    ],
+    "unreadFiles": "number",
+  },
+  "days": [
+    {
+      "date": "string",
+      "late": "number",
+      "prompts": "number",
+      "replies": "number",
+      "tokens": "number",
+      "tools": "number",
+    },
+  ],
+  "hours": [
+    "number",
+  ],
+  "longestRun": {
+    "date": "string",
+    "minutes": "number",
+    "replies": "number",
+  },
+  "models": [
+    {
+      "key": "string",
+      "label": "string",
+      "listPrice": "object",
+      "replies": "number",
+      "share": "number",
+      "tokens": "number",
+    },
+  ],
+  "period": {
+    "days": "number",
+    "from": "string",
+    "id": "string",
+    "label": "string",
+    "ongoing": "boolean",
+    "to": "string",
+  },
+  "streak": {
+    "days": "number",
+    "from": "string",
+    "to": "string",
+  },
+  "tools": [
+    {
+      "first": "string",
+      "label": "string",
+      "last": "string",
+      "listPrice": "number",
+      "replies": "number",
+      "share": "number",
+      "source": "string",
+      "tokens": "number",
+    },
+  ],
+  "totals": {
+    "activeDays": "number",
+    "cacheHitRate": "number",
+    "cacheRead": "number",
+    "cacheWrite": "number",
+    "helperTokens": "number",
+    "input": "number",
+    "listPrice": "number",
+    "listPriceUncached": "number",
+    "output": "number",
+    "projects": "number",
+    "prompts": "number",
+    "replies": "number",
+    "sessions": "number",
+    "tokens": "number",
+    "toolCalls": "number",
+  },
+  "type": {
+    "axes": [
+      {
+        "high": "boolean",
+        "id": "string",
+        "value": "number",
+      },
+    ],
+    "id": "string",
+  },
+  "version": "number",
+  "weekdays": [
+    "number",
+  ],
+}
+`;

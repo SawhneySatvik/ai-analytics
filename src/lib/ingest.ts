@@ -1,4 +1,3 @@
-import { projectDisplayName } from "./projectPath";
 import { finalizeSnapshot } from "./snapshot";
 import type { Snapshot } from "./types";
 import { getEnabledLoaders } from "./sources";
@@ -18,10 +17,8 @@ export async function buildSnapshot(discovered?: DiscoverResult[]): Promise<Snap
   const results: LoaderResult[] = [];
   const loadWarnings: string[] = [];
   for (const loader of loaders) {
-    const d = discMap.get(loader.source);
-    if (d && !d.present) continue;
     try {
-      results.push(await loader.load(d));
+      results.push(await loader.load(discMap.get(loader.source)));
     } catch (err) {
       loadWarnings.push(
         `Failed to read ${loader.source} data: ${err instanceof Error ? err.message : "unknown error"}`,
@@ -30,6 +27,3 @@ export async function buildSnapshot(discovered?: DiscoverResult[]): Promise<Snap
   }
   return finalizeSnapshot(results, { startedAt: started, extraWarnings: loadWarnings });
 }
-
-export { finalizeSnapshot };
-export { projectDisplayName };
