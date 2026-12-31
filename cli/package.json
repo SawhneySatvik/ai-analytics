@@ -30,7 +30,7 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "tsup"
+    "prepack": "tsup"
   },
   "keywords": [
     "token-year",
