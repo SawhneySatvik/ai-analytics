@@ -6,15 +6,13 @@ import "./globals.css";
 import { DashboardProvider } from "@/components/dashboard-context";
 import { SnapshotProvider } from "@/components/snapshot-provider";
 import { Shell } from "@/components/Shell";
+import { SITE_URL } from "@/lib/site";
 
-// Set NEXT_PUBLIC_SITE_URL on the host to your real domain so OG/Twitter image
-// URLs resolve absolutely; the fallback keeps previews working out of the box.
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://agentmon.vercel.app";
 const DESCRIPTION =
   "agentmon turns your local Claude Code, Codex & OpenCode transcripts into a beautiful tokens, cost, models, sessions and activity dashboard — on your machine, nothing uploaded.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "agentmon — local-first AI coding usage analytics",
     template: "%s · agentmon",
@@ -35,7 +33,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "agentmon",
-    url: SITE,
+    url: SITE_URL,
     title: "agentmon — local-first AI coding usage analytics",
     description: DESCRIPTION,
   },

@@ -38,6 +38,7 @@ const SEGS: { x: number; w: number; gi: number; oi: number }[] = (() => {
 
 export function FilterBar({
   rangeIdx,
+  customRange,
   sourceIdx,
   scopeIdx,
   onPickRange,
@@ -46,7 +47,9 @@ export function FilterBar({
   row = 1,
   compact = false,
 }: {
+  /** -1 while a custom `--from` range is in effect. */
   rangeIdx: number;
+  customRange: string;
   sourceIdx: number;
   scopeIdx: number;
   onPickRange: (i: number) => void;
@@ -61,7 +64,7 @@ export function FilterBar({
 
   // Compact: one group of active values; clicking a value cycles that group.
   const cgroups = [
-    { label: "Days", value: GROUPS[0].opts[rangeIdx], len: RANGES.length, idx: rangeIdx },
+    { label: "Days", value: GROUPS[0].opts[rangeIdx] ?? customRange, len: RANGES.length, idx: rangeIdx },
     { label: "Src", value: GROUPS[1].opts[sourceIdx], len: SOURCES.length, idx: sourceIdx },
     { label: "Scope", value: GROUPS[2].opts[scopeIdx], len: SCOPES.length, idx: scopeIdx },
   ];
@@ -126,6 +129,7 @@ export function FilterBar({
           ))}
         </Box>
       ))}
+      {rangeIdx < 0 ? <Text color={palette.accent}>from {customRange}</Text> : null}
     </Box>
   );
 }

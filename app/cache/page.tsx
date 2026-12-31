@@ -24,7 +24,7 @@ export default function CachePage() {
       />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Kpi label="Cache hit rate" value={fmtPct(summary.cacheHitRate)} sub="reads / (reads + writes)" />
+        <Kpi label="Cache hit rate" value={fmtPct(summary.cacheHitRate)} sub="reads / all prompt tokens" />
         <Kpi label="Cache read" value={fmtCompact(summary.usage.cacheRead)} sub="tokens served from cache" />
         <Kpi label="Cache write" value={fmtCompact(summary.usage.cacheCreate)} sub="tokens written to cache" />
         <Kpi label="Est. savings" value={fmtUSD(summary.cacheSavings)} accent sub="vs no caching" />

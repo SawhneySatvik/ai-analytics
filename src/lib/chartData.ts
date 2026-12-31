@@ -1,6 +1,7 @@
 // Pure, client-safe transforms from API records to chart-friendly rows.
 import type { DailyRecord, ModelRecord } from "./types";
 import type { SourceRecord } from "./aggregate";
+import { cacheHitRate } from "./usage";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -31,7 +32,6 @@ export interface DailyRow {
 export function flattenDaily(daily: DailyRecord[]): DailyRow[] {
   return daily.map((d) => {
     const u = d.usage;
-    const cacheDenom = u.cacheRead + u.cacheCreate;
     return {
       date: d.date,
       input: u.input,
@@ -44,7 +44,7 @@ export function flattenDaily(daily: DailyRecord[]): DailyRow[] {
       messages: d.messageCount,
       sessions: d.sessionCount,
       toolCalls: d.toolCallCount,
-      cacheHitRate: cacheDenom > 0 ? u.cacheRead / cacheDenom : 0,
+      cacheHitRate: cacheHitRate(u),
     };
   });
 }

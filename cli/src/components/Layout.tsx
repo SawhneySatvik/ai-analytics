@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Box, Text } from "ink";
 
 import { palette } from "../theme.js";
@@ -45,17 +45,16 @@ export function TabBar({
 
   // Segments (text + click x-range). Full: "N Name" each. Compact: numbers with
   // the active tab expanded inline (positions shift with `active`).
-  const segs: { i: number; start: number; text: string }[] = [];
-  if (compact) {
+  const segs = useMemo(() => {
+    if (!compact) return SCREENS.map((_, i) => ({ i, start: TAB_STARTS[i], text: TAB_LABELS[i] }));
     let x = 1 + 8 + 2; // paddingX + "agentmon" + 2 spaces
-    for (let i = 0; i < SCREENS.length; i++) {
-      const text = i === active ? `‹${i + 1} ${SCREENS[i]}›` : `${i + 1}`;
-      segs.push({ i, start: x, text });
+    return SCREENS.map((name, i) => {
+      const text = i === active ? `‹${i + 1} ${name}›` : `${i + 1}`;
+      const start = x;
       x += text.length + 1;
-    }
-  } else {
-    for (let i = 0; i < SCREENS.length; i++) segs.push({ i, start: TAB_STARTS[i], text: TAB_LABELS[i] });
-  }
+      return { i, start, text };
+    });
+  }, [compact, active]);
 
   useEffect(
     () =>
@@ -63,7 +62,7 @@ export function TabBar({
         if (cy !== row) return;
         for (const s of segs) if (cx >= s.start && cx < s.start + s.text.length) return void onPick(s.i);
       }),
-    [onClick, onPick, row, compact, active],
+    [onClick, onPick, row, segs],
   );
   const hovered = hoverY === row ? segs.find((s) => hoverX >= s.start && hoverX < s.start + s.text.length)?.i ?? -1 : -1;
 
@@ -97,7 +96,7 @@ export function Footer({ hints, status }: { hints: string; status: string }) {
   );
 }
 
-export function HelpOverlay() {
+export function HelpOverlay({ warnings }: { warnings: string[] }) {
   const rows: [string, string][] = [
     ["1–9 / Tab / ← →", "switch screens (or click a tab)"],
     ["↑ ↓  or  j k", "move selection (or click a row)"],
@@ -116,6 +115,12 @@ export function HelpOverlay() {
   ];
   return (
     <Box flexDirection="column">
+      {warnings.map((w) => (
+        <Text key={w} color={palette.warn} wrap="wrap">
+          ! {w}
+        </Text>
+      ))}
+      {warnings.length ? <Box height={1} /> : null}
       <Text bold color={palette.accent}>
         Keyboard
       </Text>

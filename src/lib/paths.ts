@@ -3,10 +3,6 @@ import path from "node:path";
 
 import type { Source } from "./types";
 
-// Re-exported from the pure module so existing `import { ... } from "./paths"`
-// call-sites keep working while the browser path imports them Node-free.
-export { decodeProjectDir, projectDisplayName } from "./projectPath";
-
 function envDir(name: string, fallback: string): string {
   const v = process.env[name];
   return v && v.trim().length > 0 ? v : fallback;
@@ -20,7 +16,6 @@ export const CLAUDE_HOME = envDir("CLAUDE_HOME", path.join(os.homedir(), ".claud
 
 export const PROJECTS_DIR = path.join(CLAUDE_HOME, "projects");
 export const HISTORY_FILE = path.join(CLAUDE_HOME, "history.jsonl");
-export const STATS_CACHE_FILE = path.join(CLAUDE_HOME, "stats-cache.json");
 
 /**
  * OpenAI Codex CLI data dir (override with CODEX_HOME). Sessions are JSONL
@@ -28,6 +23,7 @@ export const STATS_CACHE_FILE = path.join(CLAUDE_HOME, "stats-cache.json");
  */
 export const CODEX_HOME = envDir("CODEX_HOME", path.join(os.homedir(), ".codex"));
 export const CODEX_SESSIONS_DIR = path.join(CODEX_HOME, "sessions");
+export const CODEX_ARCHIVE_DIR = path.join(CODEX_HOME, "archived_sessions");
 export const CODEX_HISTORY_FILE = path.join(CODEX_HOME, "history.jsonl");
 
 /**

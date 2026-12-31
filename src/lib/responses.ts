@@ -40,6 +40,7 @@ function snapshotMeta(snap: Snapshot): SnapshotMeta {
     duplicateLineCount: snap.duplicateLineCount,
     malformedLineCount: snap.malformedLineCount,
     warnings: snap.warnings,
+    health: snap.health,
   };
 }
 

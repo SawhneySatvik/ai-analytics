@@ -21,10 +21,12 @@ import { Cache } from "./screens/Cache.js";
 import { Wrapped } from "./screens/Wrapped.js";
 
 export interface InitialOptions {
-  rangeIdx: number;
-  sourceIdx: number;
-  scopeIdx: number;
+  filters: Filters;
+  /** `--from` as typed; anything but a preset starts as a custom range. */
+  range: string;
 }
+
+const sinceDays = (days: number | null) => (days ? Date.now() - days * 86_400_000 : undefined);
 
 const SCREEN_COMPS: ((p: ScreenProps) => React.ReactNode)[] = [
   Overview,
@@ -48,9 +50,9 @@ export function App({ initial }: { initial: InitialOptions }) {
   const [refreshing, setRefreshing] = useState(false);
   const [screen, setScreen] = useState(0);
   const [help, setHelp] = useState(false);
-  const [rangeIdx, setRangeIdx] = useState(initial.rangeIdx);
-  const [sourceIdx, setSourceIdx] = useState(initial.sourceIdx);
-  const [scopeIdx, setScopeIdx] = useState(initial.scopeIdx);
+  const [rangeIdx, setRangeIdx] = useState(() => RANGES.findIndex((r) => r.label.toLowerCase() === initial.range.toLowerCase()));
+  const [sourceIdx, setSourceIdx] = useState(() => SOURCES.indexOf(initial.filters.source ?? null));
+  const [scopeIdx, setScopeIdx] = useState(() => SCOPES.indexOf(initial.filters.scope ?? "all"));
 
   useEffect(() => {
     let alive = true;
@@ -89,11 +91,11 @@ export function App({ initial }: { initial: InitialOptions }) {
 
   const filters = useMemo<Filters>(
     () => ({
-      from: RANGES[rangeIdx].days ? Date.now() - RANGES[rangeIdx].days! * 86_400_000 : undefined,
+      from: rangeIdx < 0 ? initial.filters.from : sinceDays(RANGES[rangeIdx].days),
       source: (SOURCES[sourceIdx] ?? undefined) as Filters["source"],
       scope: SCOPES[scopeIdx],
     }),
-    [rangeIdx, sourceIdx, scopeIdx],
+    [rangeIdx, sourceIdx, scopeIdx, initial],
   );
 
   const d: Derived | null = useMemo(() => (snap ? derive(snap, filters) : null), [snap, filters]);
@@ -148,7 +150,10 @@ export function App({ initial }: { initial: InitialOptions }) {
   const contentHeight = Math.max(6, rows - 7);
   const props: ScreenProps = { d, snap, width: cols, height: contentHeight, contentTop: CONTENT_TOP, compact };
   const Active = SCREEN_COMPS[screen] ?? Overview;
-  const status = refreshing
+  const problems = snap.warnings.length;
+  const status = problems && !refreshing
+    ? `! ${problems} ${problems === 1 ? "note" : "notes"} on this data · press ?`
+    : refreshing
     ? "⟳ ingesting…"
     : compact
       ? `ingested ${relativeTime(snap.builtAt)}`
@@ -163,6 +168,7 @@ export function App({ initial }: { initial: InitialOptions }) {
       <Box height={1} />
       <FilterBar
         rangeIdx={rangeIdx}
+        customRange={initial.range}
         sourceIdx={sourceIdx}
         scopeIdx={scopeIdx}
         onPickRange={setRangeIdx}
@@ -172,7 +178,7 @@ export function App({ initial }: { initial: InitialOptions }) {
         compact={compact}
       />
       <Box flexGrow={1} flexDirection="column" paddingX={1} paddingTop={1}>
-        {help ? <HelpOverlay /> : <Active {...props} />}
+        {help ? <HelpOverlay warnings={snap.warnings} /> : <Active {...props} />}
       </Box>
       <Footer hints={hints} status={status} />
     </Box>

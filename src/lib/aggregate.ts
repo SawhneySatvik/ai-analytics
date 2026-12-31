@@ -1,13 +1,6 @@
 import { projectDisplayName } from "./projectPath";
-import {
-  MODEL_ORDER,
-  SOURCE_ORDER,
-  modelColorFor,
-  modelKey,
-  sourceColor,
-  sourceLabel,
-} from "./models";
-import { isPricedFor, uncachedCostFor } from "./pricing";
+import { SOURCE_ORDER, compareModelKeys, modelColor, sourceColor, sourceLabel } from "./models";
+import { uncachedCost } from "./pricing";
 import {
   addUsage,
   billableExCacheRead,
@@ -16,7 +9,6 @@ import {
   totalTokens,
 } from "./usage";
 import type {
-  CanonicalModel,
   DailyRecord,
   Filters,
   HistoryEntry,
@@ -24,21 +16,38 @@ import type {
   ModelRecord,
   ModelTag,
   ProjectRecord,
+  PromptRecord,
   SessionMeta,
   SessionRecord,
   Source,
   TokenUsage,
 } from "./types";
 
-/** Stable grouping key + display tag for a message's model (any source). */
 function tagOf(m: MessageRecord): ModelTag {
-  const key = modelKey(m.provider, m.model, m.rawModel);
-  return { key, label: m.modelLabel, color: modelColorFor(m.provider, m.model, key) };
+  return { key: m.model, label: m.modelLabel, color: modelColor(m.model) };
 }
+
+/** Advisor calls are billed but happen inside another response, so they are not turns. */
+const turns = (m: MessageRecord) => (m.isAdvisor ? 0 : 1);
+
+const two = (n: number) => (n < 10 ? `0${n}` : String(n));
 
 /** YYYY-MM-DD in the machine's local timezone (matches user intuition). */
 export function dateKey(ts: number): string {
-  return new Date(ts).toLocaleDateString("en-CA");
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** Every date from `first` to `last`, inclusive, as local YYYY-MM-DD keys. */
+export function dateRange(first: string, last: string): string[] {
+  const out: string[] = [];
+  const [y, m, d] = first.split("-").map(Number);
+  const day = new Date(y, m - 1, d, 12); // noon: immune to daylight-saving shifts
+  while (dateKey(day.getTime()) <= last) {
+    out.push(dateKey(day.getTime()));
+    day.setDate(day.getDate() + 1);
+  }
+  return out;
 }
 
 // ── filtering ────────────────────────────────────────────────────────────────
@@ -57,12 +66,23 @@ export function applyFilters(messages: MessageRecord[], f: Filters): MessageReco
   });
 }
 
+/** Prompts have no model, branch or subagent, so only the other filters apply. */
+export function applyPromptFilters(prompts: PromptRecord[], f: Filters): PromptRecord[] {
+  return prompts.filter(
+    (p) =>
+      (f.from == null || p.ts >= f.from) &&
+      (f.to == null || p.ts <= f.to) &&
+      (!f.project || p.projectPath === f.project) &&
+      (!f.source || p.source === f.source),
+  );
+}
+
 // ── headline summary ─────────────────────────────────────────────────────────
 
 export interface Summary {
   usage: TokenUsage;
   totalTokens: number;
-  billableTokens: number; // excludes cache reads (stats-cache definition)
+  billableTokens: number; // excludes cache reads
   cost: number;
   uncachedCost: number; // hypothetical cost with no caching
   cacheSavings: number;
@@ -89,6 +109,7 @@ export function summarize(messages: MessageRecord[]): Summary {
   let mainTokens = 0;
   let subagentTokens = 0;
   let subagentMessageCount = 0;
+  let messageCount = 0;
   const sessions = new Set<string>();
   const projects = new Set<string>();
   const days = new Set<string>();
@@ -98,12 +119,13 @@ export function summarize(messages: MessageRecord[]): Summary {
   for (const m of messages) {
     addUsage(usage, m.usage);
     cost += m.cost;
-    uncached += uncachedCostFor(m.usage, m.provider, m.model, m.rawModel);
+    uncached += m.priced ? uncachedCost(m.usage, m) : 0;
+    messageCount += turns(m);
     toolCallCount += m.toolCalls.length;
     const tt = totalTokens(m.usage);
     if (m.isSidechain) {
       subagentTokens += tt;
-      subagentMessageCount++;
+      subagentMessageCount += turns(m);
     } else {
       mainTokens += tt;
     }
@@ -124,7 +146,7 @@ export function summarize(messages: MessageRecord[]): Summary {
     uncachedCost: uncached,
     cacheSavings: Math.max(0, uncached - cost),
     cacheHitRate: cacheHitRate(usage),
-    messageCount: messages.length,
+    messageCount,
     toolCallCount,
     sessionCount: sessions.size,
     projectCount: projects.size,
@@ -163,12 +185,11 @@ export function dailySeries(messages: MessageRecord[]): DailyRecord[] {
     }
     addUsage(d.usage, m.usage);
     d.cost += m.cost;
-    d.messageCount++;
+    d.messageCount += turns(m);
     d.toolCallCount += m.toolCalls.length;
     d._sessions.add(m.sessionId);
     const tt = totalTokens(m.usage);
-    const key = modelKey(m.provider, m.model, m.rawModel);
-    d.tokensByModel[key] = (d.tokensByModel[key] ?? 0) + tt;
+    d.tokensByModel[m.model] = (d.tokensByModel[m.model] ?? 0) + tt;
     d.tokensBySource[m.source] = (d.tokensBySource[m.source] ?? 0) + tt;
   }
   const out = [...map.values()].map((d) => {
@@ -186,34 +207,28 @@ export function dailySeries(messages: MessageRecord[]): DailyRecord[] {
 export function modelBreakdown(messages: MessageRecord[]): ModelRecord[] {
   const map = new Map<string, ModelRecord>();
   for (const m of messages) {
-    const key = modelKey(m.provider, m.model, m.rawModel);
-    let r = map.get(key);
+    let r = map.get(m.model);
     if (!r) {
       r = {
-        key,
-        model: m.model,
+        key: m.model,
         label: m.modelLabel,
-        color: modelColorFor(m.provider, m.model, key),
-        source: m.source,
-        provider: m.provider,
+        color: modelColor(m.model),
+        sources: [],
+        vendor: m.vendor,
         messageCount: 0,
         usage: emptyUsage(),
         cost: 0,
-        priced: isPricedFor(m.provider, m.model, m.rawModel),
+        priced: true,
       };
-      map.set(key, r);
+      map.set(m.model, r);
     }
-    r.messageCount++;
+    r.messageCount++; // for a model, an advisor call is a call like any other
+    if (!r.sources.includes(m.source)) r.sources.push(m.source);
+    if (!m.priced) r.priced = false;
     addUsage(r.usage, m.usage);
     r.cost += m.cost;
   }
-  // Claude models keep their canonical order; other providers follow, by tokens.
-  return [...map.values()].sort((a, b) => {
-    const ai = a.provider === "anthropic" ? MODEL_ORDER.indexOf(a.model) : Infinity;
-    const bi = b.provider === "anthropic" ? MODEL_ORDER.indexOf(b.model) : Infinity;
-    if (ai !== bi) return ai - bi;
-    return totalTokens(b.usage) - totalTokens(a.usage);
-  });
+  return [...map.values()].sort((a, b) => compareModelKeys(a.key, b.key));
 }
 
 // ── source (CLI tool) breakdown ──────────────────────────────────────────────
@@ -245,7 +260,7 @@ export function sourceBreakdown(messages: MessageRecord[]): SourceRecord[] {
       };
       map.set(m.source, r);
     }
-    r.messageCount++;
+    r.messageCount += turns(m);
     addUsage(r.usage, m.usage);
     r.cost += m.cost;
     r._sessions.add(m.sessionId);
@@ -279,7 +294,7 @@ export function projectBreakdown(messages: MessageRecord[]): ProjectRecord[] {
       };
       map.set(m.projectPath, p);
     }
-    p.messageCount++;
+    p.messageCount += turns(m);
     p.toolCallCount += m.toolCalls.length;
     addUsage(p.usage, m.usage);
     p.cost += m.cost;
@@ -335,13 +350,13 @@ export function sessionList(
       };
       map.set(m.sessionId, s);
     }
-    s.messageCount++;
+    s.messageCount += turns(m);
     s.toolCallCount += m.toolCalls.length;
     addUsage(s.usage, m.usage);
     s.cost += m.cost;
     const tag = tagOf(m);
     if (!s._models.has(tag.key)) s._models.set(tag.key, tag);
-    if (m.isSidechain) s.subagentMessageCount++;
+    if (m.isSidechain) s.subagentMessageCount += turns(m);
     if (m.ts > 0) {
       if (!s.firstTs || m.ts < s.firstTs) s.firstTs = m.ts;
       if (m.ts > s.lastTs) s.lastTs = m.ts;
@@ -349,9 +364,7 @@ export function sessionList(
   }
   const out = [...map.values()].map((s) => {
     s.durationMs = s.lastTs && s.firstTs ? Math.max(0, s.lastTs - s.firstTs) : 0;
-    s.models = [...s._models.values()].sort(
-      (a, b) => MODEL_ORDER.indexOf(a.key as CanonicalModel) - MODEL_ORDER.indexOf(b.key as CanonicalModel),
-    );
+    s.models = [...s._models.values()].sort((a, b) => compareModelKeys(a.key, b.key));
     const { _models, ...rest } = s;
     void _models;
     return rest;
@@ -408,7 +421,7 @@ export function subagentBreakdown(messages: MessageRecord[]): SubagentStat[] {
       s = { agentType: key, messageCount: 0, tokens: 0, cost: 0 };
       map.set(key, s);
     }
-    s.messageCount++;
+    s.messageCount += turns(m);
     s.tokens += totalTokens(m.usage);
     s.cost += m.cost;
   }
@@ -429,7 +442,7 @@ export function branchBreakdown(messages: MessageRecord[]): {
       b = { branch: key, messageCount: 0, tokens: 0, cost: 0 };
       map.set(key, b);
     }
-    b.messageCount++;
+    b.messageCount += turns(m);
     b.tokens += totalTokens(m.usage);
     b.cost += m.cost;
   }
@@ -449,7 +462,7 @@ export function speedBreakdown(messages: MessageRecord[]): {
       s = { speed: key, messageCount: 0, tokens: 0 };
       map.set(key, s);
     }
-    s.messageCount++;
+    s.messageCount += turns(m);
     s.tokens += totalTokens(m.usage);
   }
   return [...map.values()].sort((a, b) => b.messageCount - a.messageCount);
@@ -483,10 +496,10 @@ export function hourWeekdayHeatmap(messages: MessageRecord[]): {
       c = { weekday, hour, messages: 0, tokens: 0 };
       grid.set(key, c);
     }
-    c.messages++;
+    c.messages += turns(m);
     c.tokens += totalTokens(m.usage);
-    hourTotals[hour]++;
-    weekdayTotals[weekday]++;
+    hourTotals[hour] += turns(m);
+    weekdayTotals[weekday] += turns(m);
   }
   return { cells: [...grid.values()], hourTotals, weekdayTotals };
 }
@@ -508,6 +521,7 @@ export function commandStats(
     if (f.from != null && h.timestamp < f.from) continue;
     if (f.to != null && h.timestamp > f.to) continue;
     if (f.project && h.project !== f.project) continue;
+    if (f.source && h.source !== f.source) continue;
     const d = h.display.trim();
     if (d.startsWith("/")) {
       const cmd = d.split(/\s+/)[0];
@@ -528,7 +542,8 @@ export function commandStats(
 export interface TimelinePoint {
   ts: number;
   timestamp: string;
-  model: CanonicalModel;
+  model: string;
+  modelLabel: string;
   input: number;
   output: number;
   cacheCreate: number;
@@ -547,6 +562,7 @@ export function sessionTimeline(messages: MessageRecord[]): TimelinePoint[] {
       ts: m.ts,
       timestamp: m.timestamp,
       model: m.model,
+      modelLabel: m.modelLabel,
       input: m.usage.input,
       output: m.usage.output,
       cacheCreate: m.usage.cacheCreate,
@@ -563,7 +579,7 @@ export function sessionTimeline(messages: MessageRecord[]): TimelinePoint[] {
 export interface FilterOptions {
   projects: { path: string; name: string; tokens: number }[];
   sources: { source: Source; label: string }[];
-  models: CanonicalModel[];
+  models: { key: string; label: string }[];
   branches: string[];
   minTs: number | null;
   maxTs: number | null;
@@ -576,7 +592,7 @@ export function filterOptions(messages: MessageRecord[]): FilterOptions {
     tokens: totalTokens(p.usage),
   }));
   const sources = sourceBreakdown(messages).map((s) => ({ source: s.source, label: s.label }));
-  const models = modelBreakdown(messages).map((m) => m.model);
+  const models = modelBreakdown(messages).map((m) => ({ key: m.key, label: m.label }));
   const branchSet = new Set<string>();
   let minTs: number | null = null;
   let maxTs: number | null = null;

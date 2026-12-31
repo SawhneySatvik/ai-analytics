@@ -5,7 +5,6 @@ import { useDashboard, type ClientFilters } from "./dashboard-context";
 import { modelLabel } from "@/lib/models";
 import { fmtCompact } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { CanonicalModel } from "@/lib/types";
 
 const DAY = 86_400_000;
 
@@ -96,7 +95,7 @@ export function FilterBar() {
     chips.push({ key: "project", label: `project · ${p?.name ?? "—"}`, clear: () => setFilters({ project: undefined }) });
   }
   if (filters.model) {
-    chips.push({ key: "model", label: `model · ${modelLabel(filters.model as CanonicalModel)}`, clear: () => setFilters({ model: undefined }) });
+    chips.push({ key: "model", label: `model · ${modelLabel(filters.model)}`, clear: () => setFilters({ model: undefined }) });
   }
   if (filters.branch) {
     chips.push({ key: "branch", label: `branch · ${filters.branch}`, clear: () => setFilters({ branch: undefined }) });
@@ -163,8 +162,8 @@ export function FilterBar() {
         <Select value={filters.model ?? ""} onChange={(v) => setFilters({ model: v || undefined })}>
           <option value="">All models</option>
           {opts?.models.map((m) => (
-            <option key={m} value={m}>
-              {modelLabel(m as CanonicalModel)}
+            <option key={m.key} value={m.key}>
+              {m.label}
             </option>
           ))}
         </Select>

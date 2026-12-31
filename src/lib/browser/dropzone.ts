@@ -4,7 +4,7 @@
 
 import type { SourceFile } from "./loaders";
 
-const isData = (name: string) => name.endsWith(".jsonl") || name.endsWith(".meta.json");
+const isData = (name: string) => /\.(jsonl|jsonl\.zst|meta\.json)$/.test(name);
 
 // Don't descend into notoriously huge / irrelevant trees if someone drops a
 // large parent folder by mistake.
@@ -25,7 +25,7 @@ async function walk(entry: FileSystemEntry, path: string, out: SourceFile[]): Pr
     const fileEntry = entry as FileSystemFileEntry;
     out.push({
       relPath: path,
-      read: () => new Promise<File>((res, rej) => fileEntry.file(res, rej)).then((f) => f.text()),
+      open: () => new Promise<File>((res, rej) => fileEntry.file(res, rej)),
     });
     return;
   }
@@ -54,5 +54,5 @@ export async function sourceFilesFromDataTransfer(dt: DataTransfer): Promise<Sou
   // no entries API — use the flat file list
   return Array.from(dt.files)
     .filter((f) => isData(f.name))
-    .map((f) => ({ relPath: f.name, read: () => f.text() }));
+    .map((f) => ({ relPath: f.name, open: async () => f }));
 }

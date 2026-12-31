@@ -1,16 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 
 import { OPENCODE_DB_FILE } from "../paths";
-import { prettyModelLabel } from "../models";
+import { identifyModel } from "../models";
+import { projectRoot } from "../projectPath";
 import { emptyUsage } from "../usage";
-import type { SessionMeta, TokenUsage } from "../types";
-import {
-  emptyDiagnostics,
-  type DiscoverResult,
-  type LoaderResult,
-  type RawMessage,
-  type SourceLoader,
-} from "./types";
+import type { TokenUsage } from "../types";
+import { emptyDiagnostics, type DiscoverResult, type LoaderResult, type SourceLoader } from "./types";
 
 // ── format ───────────────────────────────────────────────────────────────────
 // OpenCode persists everything in a SQLite DB (~/.local/share/opencode/opencode.db):
@@ -39,32 +34,24 @@ interface SqliteDB {
 }
 type DatabaseSyncCtor = new (path: string, opts?: { readOnly?: boolean }) => SqliteDB;
 
-async function openReadOnly(file: string): Promise<SqliteDB | null> {
-  try {
-    // Built from parts (not a literal) so esbuild — used to bundle the CLI — can't
-    // statically strip the `node:` prefix into a broken `import("sqlite")`. The
-    // webpackIgnore comment keeps Next/webpack from trying to bundle it either; at
-    // runtime both just import the real `node:sqlite` builtin.
-    const spec = ["node", "sqlite"].join(":");
-    const mod = (await import(/* webpackIgnore: true */ spec)) as unknown as { DatabaseSync: DatabaseSyncCtor };
-    return new mod.DatabaseSync(file, { readOnly: true });
-  } catch {
-    return null; // experimental module unavailable / open failed → no-op
-  }
+async function openReadOnly(file: string): Promise<SqliteDB> {
+  // Built from parts (not a literal) so esbuild — used to bundle the CLI — can't
+  // statically strip the `node:` prefix into a broken `import("sqlite")`. The
+  // webpackIgnore comment keeps Next/webpack from trying to bundle it either; at
+  // runtime both just import the real `node:sqlite` builtin.
+  const spec = ["node", "sqlite"].join(":");
+  const mod = (await import(/* webpackIgnore: true */ spec)) as unknown as { DatabaseSync: DatabaseSyncCtor };
+  return new mod.DatabaseSync(file, { readOnly: true });
 }
 
 function hasTable(db: SqliteDB, name: string): boolean {
-  try {
-    return (
-      db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").all(name).length > 0
-    );
-  } catch {
-    return false;
-  }
+  return db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").all(name).length > 0;
 }
 
 interface MsgData {
   role?: string;
+  agent?: string;
+  mode?: string;
   modelID?: string;
   providerID?: string;
   cost?: number;
@@ -89,138 +76,165 @@ function usageFrom(t: NonNullable<MsgData["tokens"]>): TokenUsage {
   return u;
 }
 
-async function load(discovered?: DiscoverResult): Promise<LoaderResult> {
-  const diag = emptyDiagnostics();
-  const messages: RawMessage[] = [];
-  const sessionMeta = new Map<string, SessionMeta>();
+interface SessionRow {
+  parent: string | null;
+  directory: string;
+  title: string | null;
+  created: number;
+  updated: number;
+}
 
-  const present = discovered ? discovered.present : existsSync(OPENCODE_DB_FILE);
-  if (!present) return { messages, sessionMeta, history: [], diagnostics: diag };
+/** Hosts that run on the user's own machine, and models the host gives away. */
+const LOCAL_HOST = /^(ollama|lmstudio|lm-studio|llama\.?cpp|vllm|local)/i;
+const isFree = (provider: string, model: string) => LOCAL_HOST.test(provider) || /[-:]free$/i.test(model);
 
-  const db = await openReadOnly(OPENCODE_DB_FILE);
-  if (!db) return { messages, sessionMeta, history: [], diagnostics: diag };
+function columns(db: SqliteDB, table: string): Set<string> {
+  return new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((r) => str(r.name)));
+}
 
-  try {
-    if (!hasTable(db, "message") || !hasTable(db, "session")) {
-      return { messages, sessionMeta, history: [], diagnostics: diag };
-    }
-
-    // session metadata (directory/title/timing) keyed by id
-    const sessions = new Map<
-      string,
-      { directory: string; title: string | null; timeCreated: number; timeUpdated: number }
-    >();
-    for (const r of db.prepare(
-      "SELECT id, directory, title, time_created, time_updated FROM session",
-    ).all()) {
-      sessions.set(str(r.id), {
+function readSessions(db: SqliteDB): Map<string, SessionRow> {
+  const parent = columns(db, "session").has("parent_id") ? "parent_id" : "NULL";
+  const rows = db.prepare(`SELECT id, ${parent} AS parent, directory, title, time_created, time_updated FROM session`);
+  return new Map(
+    rows.all().map((r) => [
+      str(r.id),
+      {
+        parent: str(r.parent) || null,
         directory: str(r.directory),
-        title: typeof r.title === "string" && r.title ? r.title : null,
-        timeCreated: num(r.time_created),
-        timeUpdated: num(r.time_updated),
-      });
-    }
+        title: str(r.title) || null,
+        created: num(r.time_created),
+        updated: num(r.time_updated),
+      },
+    ]),
+  );
+}
 
-    // tool-call names per message (best-effort)
-    const toolsByMsg = new Map<string, string[]>();
-    if (hasTable(db, "part")) {
-      try {
-        for (const r of db
-          .prepare(
-            "SELECT message_id AS mid, json_extract(data,'$.tool') AS tool FROM part WHERE json_extract(data,'$.type')='tool'",
-          )
-          .all()) {
-          const mid = str(r.mid);
-          const tool = str(r.tool);
-          if (!mid || !tool) continue;
-          const arr = toolsByMsg.get(mid) ?? [];
-          arr.push(tool);
-          toolsByMsg.set(mid, arr);
-        }
-      } catch {
-        /* json_extract unavailable / shape differs → no tool names */
-      }
-    }
-
-    const userPrompts = new Map<string, number>();
-
-    for (const row of db
-      .prepare("SELECT id, session_id, time_created, data FROM message ORDER BY time_created")
-      .all()) {
-      diag.lineCount++;
-      let d: MsgData;
-      try {
-        d = JSON.parse(str(row.data)) as MsgData;
-      } catch {
-        diag.malformedLineCount++;
-        continue;
-      }
-
-      const sessionId = str(row.session_id);
-      if (d.role === "user") {
-        userPrompts.set(sessionId, (userPrompts.get(sessionId) ?? 0) + 1);
-        continue;
-      }
-      if (d.role !== "assistant" || !d.tokens) continue;
-
-      diag.assistantLineCount++;
-      const usage = usageFrom(d.tokens);
-      const sess = sessions.get(sessionId);
-      const ts = num(d.time?.created) || num(row.time_created);
-      const providerID = str(d.providerID);
-      const modelID = str(d.modelID);
-      const messageId = str(row.id);
-
-      messages.push({
-        messageId,
-        uuid: messageId,
-        requestId: null,
-        sessionId,
-        projectPath: d.path?.cwd || sess?.directory || "",
-        ts,
-        timestamp: ts ? new Date(ts).toISOString() : "",
-        source: "opencode",
-        provider: "opencode",
-        model: "unknown",
-        rawModel: providerID ? `${providerID}/${modelID}` : modelID || "unknown",
-        modelLabel: prettyModelLabel(modelID),
-        usage,
-        recordedCost: typeof d.cost === "number" ? d.cost : undefined,
-        isSidechain: false,
-        agentType: null,
-        toolCalls: toolsByMsg.get(messageId) ?? [],
-        serviceTier: null,
-        speed: null,
-        version: null,
-        gitBranch: null,
-      });
-    }
-
-    // session metadata for every session that produced messages
-    const seen = new Set(messages.map((m) => m.sessionId));
-    for (const id of seen) {
-      const s = sessions.get(id);
-      sessionMeta.set(id, {
-        sessionId: id,
-        source: "opencode",
-        projectPath: s?.directory || "",
-        firstTs: s?.timeCreated ?? 0,
-        lastTs: s?.timeUpdated ?? 0,
-        userPromptCount: userPrompts.get(id) ?? 0,
-        title: s?.title ?? null,
-        fileCount: 1,
-      });
-    }
-    diag.fileCount = sessionMeta.size;
-  } finally {
-    try {
-      db.close();
-    } catch {
-      /* already closed */
-    }
+function readToolNames(db: SqliteDB): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  if (!hasTable(db, "part")) return out;
+  const rows = db.prepare(
+    "SELECT message_id AS mid, json_extract(data,'$.tool') AS tool FROM part WHERE json_extract(data,'$.type')='tool'",
+  );
+  for (const r of rows.all()) {
+    const mid = str(r.mid);
+    const tool = str(r.tool);
+    if (mid && tool) out.set(mid, [...(out.get(mid) ?? []), tool]);
   }
+  return out;
+}
 
-  return { messages, sessionMeta, history: [], diagnostics: diag };
+function read(db: SqliteDB, result: LoaderResult): void {
+  if (!hasTable(db, "message") || !hasTable(db, "session")) return;
+  const { diagnostics: diag, messages, prompts, sessionMeta } = result;
+  const sessions = readSessions(db);
+  const tools = readToolNames(db);
+
+  /** The session a person opened, above any subagent sessions. */
+  const rootOf = (id: string): string => {
+    const seen = new Set<string>();
+    while (sessions.get(id)?.parent && !seen.has(id)) {
+      seen.add(id);
+      id = sessions.get(id)!.parent!;
+    }
+    return id;
+  };
+
+  const rows = db.prepare("SELECT id, session_id, time_created, data FROM message ORDER BY time_created");
+  for (const row of rows.all()) {
+    diag.lineCount++;
+    let d: MsgData;
+    try {
+      d = JSON.parse(str(row.data)) as MsgData;
+    } catch {
+      diag.malformedLineCount++;
+      continue;
+    }
+    const own = str(row.session_id);
+    const sessionId = rootOf(own);
+    const session = sessions.get(sessionId);
+    const isSidechain = own !== sessionId;
+    const projectPath = projectRoot(session?.directory || d.path?.cwd || "");
+    const ts = num(d.time?.created) || num(row.time_created);
+
+    let meta = sessionMeta.get(sessionId);
+    if (!meta) {
+      meta = {
+        sessionId,
+        source: "opencode",
+        projectPath,
+        firstTs: session?.created ?? ts,
+        lastTs: session?.updated ?? ts,
+        userPromptCount: 0,
+        title: session?.title ?? null,
+        fileCount: 1,
+      };
+      sessionMeta.set(sessionId, meta);
+    }
+
+    if (d.role === "user" && !isSidechain) {
+      meta.userPromptCount++;
+      prompts.push({ ts, sessionId, source: "opencode", projectPath });
+    }
+    if (d.role !== "assistant" || !d.tokens) continue;
+
+    diag.assistantLineCount++;
+    const provider = str(d.providerID);
+    const modelId = str(d.modelID);
+    const model = identifyModel(modelId);
+    const id = str(row.id);
+    // OpenCode records 0 for subscription logins too, which is not a price. Keep a
+    // recorded 0 only where the tokens really were free; otherwise use list prices.
+    const recorded = num(d.cost);
+    messages.push({
+      messageId: id,
+      uuid: id,
+      requestId: null,
+      sessionId,
+      projectPath,
+      ts,
+      timestamp: ts ? new Date(ts).toISOString() : "",
+      source: "opencode",
+      vendor: model.vendor,
+      model: model.key,
+      rawModel: provider ? `${provider}/${modelId}` : modelId || "unknown",
+      modelLabel: model.label,
+      usage: usageFrom(d.tokens),
+      recordedCost: recorded > 0 || isFree(provider, modelId) ? recorded : undefined,
+      isSidechain,
+      agentType: isSidechain ? str(d.agent) || str(d.mode) || "subagent" : null,
+      toolCalls: tools.get(id) ?? [],
+      serviceTier: null,
+      speed: null,
+      version: null,
+      gitBranch: null,
+    });
+  }
+  diag.fileCount = 1;
+}
+
+async function load(discovered?: DiscoverResult): Promise<LoaderResult> {
+  const result: LoaderResult = {
+    messages: [],
+    prompts: [],
+    sessionMeta: new Map(),
+    history: [],
+    unread: [],
+    diagnostics: emptyDiagnostics(),
+  };
+  if (!(discovered ? discovered.present : existsSync(OPENCODE_DB_FILE))) return result;
+
+  let db: SqliteDB | null = null;
+  try {
+    db = await openReadOnly(OPENCODE_DB_FILE);
+    read(db, result);
+  } catch (e) {
+    const bytes = statSync(OPENCODE_DB_FILE, { throwIfNoEntry: false })?.size ?? 0;
+    const reason = e instanceof Error ? e.message : String(e);
+    result.unread.push({ source: "opencode", file: OPENCODE_DB_FILE, bytes, reason });
+  } finally {
+    db?.close();
+  }
+  return result;
 }
 
 export const opencodeLoader: SourceLoader = {

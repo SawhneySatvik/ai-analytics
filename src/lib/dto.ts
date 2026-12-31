@@ -2,6 +2,7 @@
 // erased at build time, so importing these into client components is safe.
 import type {
   DailyRecord,
+  DataHealth,
   ModelRecord,
   ProjectRecord,
   SessionRecord,
@@ -27,6 +28,7 @@ export interface SnapshotMeta {
   duplicateLineCount: number;
   malformedLineCount: number;
   warnings: string[];
+  health: DataHealth;
 }
 
 export interface BranchStat {
@@ -89,16 +91,6 @@ export interface SessionDetailResponse {
   models: ModelRecord[];
 }
 
-export interface MetaResponse {
-  builtAt: number;
-  buildMs: number;
-  timezone: string;
-  fileCount: number;
-  lineCount: number;
-  assistantLineCount: number;
-  distinctMessageCount: number;
-  duplicateLineCount: number;
-  malformedLineCount: number;
-  warnings: string[];
+export interface MetaResponse extends SnapshotMeta {
   options: FilterOptions;
 }

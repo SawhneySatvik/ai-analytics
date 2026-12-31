@@ -38,9 +38,9 @@ export default function ModelsPage() {
         <span className="flex items-center gap-2 font-medium text-fg">
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />
           {m.label}
-          {!m.priced && m.model !== "synthetic" && (
+          {!m.priced && (
             <span className="font-mono text-[9px] uppercase text-amber-500">
-              {m.provider === "anthropic" ? "unpriced" : "est. rate"}
+              no list price
             </span>
           )}
         </span>
@@ -72,7 +72,7 @@ export default function ModelsPage() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
-          <PanelTitle title="Model adoption over time" hint="Daily tokens per model — watch the 4.7 → 4.8 transition" />
+          <PanelTitle title="Model adoption over time" hint="Daily tokens per model" />
           <StackedAreaChart data={modelData} xKey="date" series={modelSeries} xFormat={fmtDayLabel} height={280} />
         </Card>
         <div className="space-y-5">

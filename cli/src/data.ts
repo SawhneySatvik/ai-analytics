@@ -2,7 +2,10 @@
 // snapshot once, then derives the same aggregates the web uses — entirely
 // in-memory, so navigation and filtering are instant.
 
+import { existsSync } from "node:fs";
+
 import { getSnapshot } from "@core/cache";
+import { setParseWorker } from "@core/sources/pool";
 import {
   applyFilters,
   summarize,
@@ -24,7 +27,6 @@ import type {
   TimelinePoint,
   SubagentStat,
 } from "@core/aggregate";
-import { enabledSources } from "@core/paths";
 import type {
   Snapshot,
   Filters,
@@ -82,13 +84,13 @@ export interface ScreenProps {
   compact: boolean;
 }
 
+// Present in the published bundle; absent when running from source.
+const worker = new URL("./worker.js", import.meta.url);
+if (existsSync(worker)) setParseWorker(worker);
+
 /** Build (or rebuild, when `force`) the snapshot from the enabled sources. */
 export async function loadSnapshot(force = false): Promise<Snapshot> {
   return getSnapshot(force);
-}
-
-export function sourcesInUse(): string[] {
-  return enabledSources();
 }
 
 /** Apply filters and compute everything the screens need, in one pass. */

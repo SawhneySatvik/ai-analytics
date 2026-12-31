@@ -1,6 +1,6 @@
 {
   "name": "agentmon",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A fast terminal dashboard for your local AI coding usage — Claude Code, Codex, and OpenCode.",
   "author": "Satvik Sawhney (https://satviksawhney.vercel.app)",
   "homepage": "https://github.com/SawhneySatvik/ai-analytics#readme",
@@ -22,13 +22,14 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22.15"
   },
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "prepublishOnly": "tsup"
   },
   "keywords": [
@@ -57,6 +58,7 @@
     "@types/react": "^19.0.0",
     "ink-testing-library": "^4.0.0",
     "tsup": "^8.3.5",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
   }
 }

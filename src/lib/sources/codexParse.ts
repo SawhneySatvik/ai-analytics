@@ -1,183 +1,295 @@
-// Pure Codex-rollout parser — no filesystem. Per-turn usage is derived by
-// DIFFING the cumulative `total_token_usage` between successive token_count
-// events (per file). Shared by the Node loader and the browser loader.
+// Codex rollout parser. Pure: it sees lines, never files.
+//
+// Two generations of usage log exist, and one rollout can hold both:
+//   • token_usage_record — one per API response, with its response id. Exact.
+//   • token_count        — a running total for the thread. Older rollouts only
+//                          have these, so usage is the change between totals.
+//
+// A forked or resumed thread starts its running total at the PARENT's total.
+// Reading that as usage repeats everything the parent did. So the first total only sets a baseline,
+// using the size of the last call to know what was new.
 
-import { prettyModelLabel } from "../models";
+import { identifyModel } from "../models";
 import { emptyUsage } from "../usage";
-import type { HistoryEntry, SessionMeta, TokenUsage } from "../types";
-import { emptyDiagnostics, type LoaderDiagnostics, type RawMessage } from "./types";
+import type { HistoryEntry, TokenUsage } from "../types";
+import { newParsedFile, type FileParser, type Line, type ParsedFile } from "./types";
+
+type Json = Record<string, unknown>;
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
-interface CumUsage {
+interface Counts {
   input: number;
   cached: number;
+  written: number;
   output: number;
   reasoning: number;
-  total: number;
 }
 
-function readCum(info: Record<string, unknown>): CumUsage | null {
-  const t = info.total_token_usage as Record<string, unknown> | undefined;
-  if (!t) return null;
+function counts(v: unknown): Counts {
+  const t = (v ?? {}) as Json;
   return {
     input: num(t.input_tokens),
     cached: num(t.cached_input_tokens),
+    written: num(t.cache_write_input_tokens),
     output: num(t.output_tokens),
     reasoning: num(t.reasoning_output_tokens),
-    total: num(t.total_tokens),
   };
 }
 
-function deltaUsage(prev: CumUsage, cur: CumUsage): TokenUsage {
-  const dInput = Math.max(0, cur.input - prev.input);
-  const dCached = Math.max(0, cur.cached - prev.cached);
-  const dOutput = Math.max(0, cur.output - prev.output);
-  const dReasoning = Math.max(0, cur.reasoning - prev.reasoning);
+const minus = (a: Counts, b: Counts): Counts => ({
+  input: Math.max(0, a.input - b.input),
+  cached: Math.max(0, a.cached - b.cached),
+  written: Math.max(0, a.written - b.written),
+  output: Math.max(0, a.output - b.output),
+  reasoning: Math.max(0, a.reasoning - b.reasoning),
+});
+
+/** Codex includes cached and written tokens in `input`; split them out. */
+function toUsage(c: Counts): TokenUsage {
   const u = emptyUsage();
-  u.input = Math.max(0, dInput - dCached);
-  u.cacheRead = dCached;
-  u.output = dOutput;
-  u.reasoning = dReasoning;
+  u.cacheRead = c.cached;
+  u.cacheCreate = c.written;
+  u.input = Math.max(0, c.input - c.cached - c.written);
+  u.output = c.output;
+  u.reasoning = c.reasoning;
   return u;
 }
 
-function sessionIdFromName(baseName: string): string {
-  const m = baseName.match(/rollout-.*?-([0-9a-f-]{36})\.jsonl$/i);
-  return m?.[1] ?? baseName.replace(/\.jsonl$/, "");
+// Messages, reasoning and tool output are most of a rollout and are never decoded.
+const WANTED = [
+  '"type":"session_meta"',
+  '"type":"turn_context"',
+  '"type":"thread_settings_applied"',
+  '"type":"token_usage_record"',
+  '"type":"token_count"',
+  '"type":"raw_response_completed"',
+  '"type":"user_message"',
+  '"type":"UserMessage"',
+];
+const CALLS = ['"type":"function_call"', '"type":"custom_tool_call"', '"type":"web_search_call"', '"type":"local_shell_call"'];
+
+function isRelevant(l: Line): boolean {
+  if (WANTED.some((w) => l.has(w)) || CALLS.some((c) => l.has(c))) return true;
+  return !l.has('"type":"');
 }
 
-export interface CodexAcc {
-  messages: RawMessage[];
-  sessionMeta: Map<string, SessionMeta>;
-  diag: LoaderDiagnostics;
+function firstText(content: unknown): string | null {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return null;
+  for (const b of content as (Json | null)[]) {
+    const t = str(b?.text);
+    if (t) return t;
+  }
+  return null;
 }
 
-export function newCodexAcc(): CodexAcc {
-  return { messages: [], sessionMeta: new Map(), diag: emptyDiagnostics() };
+export function threadIdFromName(baseName: string): string {
+  const stem = baseName.replace(/\.jsonl(\.zst)?$/, "");
+  return stem.match(/([0-9a-f]{8}-[0-9a-f-]{27})$/i)?.[1] ?? stem;
 }
 
-/** Parse one rollout file's text into the shared accumulator. */
-export function parseCodexText(text: string, baseName: string, acc: CodexAcc): void {
-  const { messages, sessionMeta, diag } = acc;
-  const fileTag = baseName.replace(/\.jsonl$/, "");
-  let sessionId = sessionIdFromName(baseName);
-  let cwd = "";
-  let model = "unknown";
-  let prev: CumUsage = { input: 0, cached: 0, output: 0, reasoning: 0, total: 0 };
-  let turnIndex = 0;
-  let pendingTools: string[] = [];
-  let firstTs = Infinity;
-  let lastTs = -Infinity;
-  let userPromptCount = 0;
-  let title: string | null = null;
+export class CodexParser implements FileParser {
+  private out: ParsedFile;
+  private threadId: string;
+  private agentType: string | null = null;
+  private branch: string | null = null;
+  private version: string | null = null;
+  private sawMeta = false;
+  private model = "";
+  private effort: string | null = null;
+  private previous: Counts | null = null;
+  private covered = false; // the next running total already has its own record
+  private pending: { names: string[]; ids: string[] } = { names: [], ids: [] };
+  private recorded = new Set<string>();
+  private reviews = new Map<string, { usage: Counts; ts: number; stamp: string; model: string }>();
+  private items = new Set<string>();
 
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    diag.lineCount++;
-    let o: { timestamp?: string; type?: string; payload?: Record<string, unknown> };
+  constructor(baseName: string) {
+    this.threadId = threadIdFromName(baseName);
+    this.out = newParsedFile("codex", baseName, this.threadId);
+  }
+
+  line(l: Line): void {
+    const { out } = this;
+    out.lines++;
+    if (!isRelevant(l)) return;
+    let o: { timestamp?: string; type?: string; payload?: Json };
     try {
-      o = JSON.parse(line);
+      o = JSON.parse(l.text());
     } catch {
-      diag.malformedLineCount++;
-      continue;
+      out.malformedLines++;
+      return;
     }
-    const payload = o.payload ?? {};
-    const ts = typeof o.timestamp === "string" ? Date.parse(o.timestamp) : NaN;
+    const p = o.payload ?? {};
+    const stamp = str(o.timestamp) ?? "";
+    const ts = Date.parse(stamp);
     if (Number.isFinite(ts)) {
-      if (ts < firstTs) firstTs = ts;
-      if (ts > lastTs) lastTs = ts;
+      if (ts < out.firstTs) out.firstTs = ts;
+      if (ts > out.lastTs) out.lastTs = ts;
     }
 
     switch (o.type) {
-      case "session_meta": {
-        if (typeof payload.id === "string" && payload.id) sessionId = payload.id;
-        if (typeof payload.cwd === "string") cwd = payload.cwd;
-        break;
+      case "session_meta":
+        return this.meta(p);
+      case "turn_context":
+        this.settings(p.model, p.effort);
+        out.cwd ||= str(p.cwd) ?? "";
+        return;
+      case "response_item":
+        return this.toolCall(p);
+      case "token_usage_record": {
+        const id = str(p.response_id) ?? `${this.threadId}:r${this.recorded.size}`;
+        if (this.recorded.has(id)) return;
+        this.recorded.add(id);
+        this.covered = true;
+        return this.emit(id, counts(p.usage), ts, stamp);
       }
-      case "turn_context": {
-        if (typeof payload.model === "string" && payload.model) model = payload.model;
-        if (typeof payload.cwd === "string" && payload.cwd) cwd = payload.cwd;
-        break;
-      }
-      case "response_item": {
-        if (payload.type === "function_call" && typeof payload.name === "string") {
-          pendingTools.push(payload.name);
-        }
-        break;
-      }
-      case "event_msg": {
-        const pType = payload.type;
-        if (pType === "user_message") {
-          userPromptCount++;
-          if (!title && typeof payload.message === "string") {
-            title = payload.message.replace(/\s+/g, " ").trim().slice(0, 120) || null;
-          }
-        } else if (pType === "token_count") {
-          diag.assistantLineCount++;
-          const info = payload.info as Record<string, unknown> | null | undefined;
-          if (!info) break;
-          const cur = readCum(info);
-          if (!cur) break;
-          if (cur.total <= prev.total) {
-            prev = cur;
-            pendingTools = [];
-            break;
-          }
-          const usage = deltaUsage(prev, cur);
-          prev = cur;
-          const tools = pendingTools;
-          pendingTools = [];
-          messages.push({
-            messageId: `${fileTag}:${turnIndex}`,
-            uuid: `${fileTag}:${turnIndex}`,
-            requestId: null,
-            sessionId,
-            projectPath: cwd,
-            ts: Number.isFinite(ts) ? ts : 0,
-            timestamp: typeof o.timestamp === "string" ? o.timestamp : "",
-            source: "codex",
-            provider: "openai",
-            model: "unknown",
-            rawModel: model,
-            modelLabel: prettyModelLabel(model),
-            usage,
-            isSidechain: false,
-            agentType: null,
-            toolCalls: tools,
-            serviceTier: null,
-            speed: null,
-            version: null,
-            gitBranch: null,
-          });
-          turnIndex++;
-        }
-        break;
-      }
+      case "event_msg":
+        return this.event(p, ts, stamp);
     }
   }
 
-  if (turnIndex > 0 || userPromptCount > 0) {
-    const existing = sessionMeta.get(sessionId);
-    const sm: SessionMeta = existing ?? {
-      sessionId,
-      source: "codex",
-      projectPath: cwd,
-      firstTs: Number.isFinite(firstTs) ? firstTs : 0,
-      lastTs: Number.isFinite(lastTs) ? lastTs : 0,
-      userPromptCount: 0,
-      title: null,
-      fileCount: 0,
-    };
-    if (cwd) sm.projectPath = cwd;
-    if (Number.isFinite(firstTs)) sm.firstTs = Math.min(sm.firstTs || firstTs, firstTs);
-    if (Number.isFinite(lastTs)) sm.lastTs = Math.max(sm.lastTs, lastTs);
-    sm.userPromptCount += userPromptCount;
-    if (!sm.title && title) sm.title = title;
-    sm.fileCount += 1;
-    sessionMeta.set(sessionId, sm);
+  private event(p: Json, ts: number, stamp: string): void {
+    switch (p.type) {
+      case "thread_settings_applied": {
+        const s = (p.thread_settings ?? {}) as Json;
+        return this.settings(s.model, s.reasoning_effort);
+      }
+      case "raw_response_completed": {
+        const id = str(p.response_id);
+        if (!id || !p.token_usage) return;
+        this.covered = true;
+        const model = str((p.guardian as Json | undefined)?.model) ?? "";
+        this.reviews.set(id, { usage: counts(p.token_usage), ts, stamp, model });
+        return;
+      }
+      case "user_message":
+        return this.prompt(str(p.message), `${this.threadId}:p${this.out.prompts.length}`, ts);
+      case "item_completed": {
+        const item = (p.item ?? {}) as Json;
+        if (item.type !== "UserMessage") return;
+        const id = str(item.id) ?? `${this.threadId}:p${this.out.prompts.length}`;
+        return this.prompt(firstText(item.content), id, ts);
+      }
+      case "token_count":
+        return this.runningTotal((p.info ?? null) as Json | null, ts, stamp);
+    }
   }
-  diag.fileCount++;
+
+  private meta(p: Json): void {
+    // A forked rollout repeats its parent's session_meta after its own.
+    if (this.sawMeta) return;
+    this.sawMeta = true;
+    const { out } = this;
+    this.threadId = str(p.id) ?? this.threadId;
+    const source = p.source as Json | string | undefined;
+    const sub = typeof source === "object" ? ((source?.subagent ?? null) as Json | string | null) : null;
+    const spawn = typeof sub === "object" ? ((sub?.thread_spawn ?? null) as Json | null) : null;
+    const parent = str(p.parent_thread_id) ?? str(spawn?.parent_thread_id);
+    out.isSidechain = sub != null || p.thread_source === "subagent" || p.thread_source === "guardian_review";
+    // session_id names the thread the person started, whatever the nesting depth.
+    out.sessionId = str(p.session_id) ?? (out.isSidechain ? parent : null) ?? this.threadId;
+    if (out.isSidechain) {
+      const other = typeof sub === "string" ? sub : str(sub?.other);
+      this.agentType = str(p.agent_role) ?? str(spawn?.agent_role) ?? other ?? "subagent";
+    }
+    out.cwd = str(p.cwd) ?? "";
+    out.root = out.cwd || null;
+    this.branch = str((p.git as Json | undefined)?.branch);
+    this.version = str(p.cli_version);
+  }
+
+  private settings(model: unknown, effort: unknown): void {
+    this.model = str(model) ?? this.model;
+    this.effort = str(effort) ?? this.effort;
+  }
+
+  private prompt(text: string | null, id: string, ts: number): void {
+    const { out } = this;
+    const t = text?.replace(/\s+/g, " ").trim();
+    // Older versions log injected context (<environment_context>…) as a user turn.
+    if (out.isSidechain || !t || /^<[a-z_]+>/.test(t) || this.items.has(id)) return;
+    this.items.add(id);
+    out.prompts.push({ id, ts });
+    if (!out.title) {
+      out.title = t.slice(0, 120);
+      out.titleRank = 1;
+    }
+  }
+
+  private toolCall(p: Json): void {
+    const type = str(p.type) ?? "";
+    if (!type.endsWith("_call")) return;
+    const name = str(p.name) ?? type.replace(/_call$/, "");
+    this.pending.names.push(str(p.namespace) ? `${p.namespace}.${name}` : name);
+    this.pending.ids.push(str(p.call_id) ?? str(p.id) ?? `${this.threadId}:t${this.out.lines}`);
+  }
+
+  private runningTotal(info: Json | null, ts: number, stamp: string): void {
+    if (!info?.total_token_usage) return;
+    const total = counts(info.total_token_usage);
+    const before = this.previous ?? (info.last_token_usage ? minus(total, counts(info.last_token_usage)) : counts(null));
+    this.previous = total;
+    const isCovered = this.covered;
+    this.covered = false;
+    const delta = minus(total, before);
+    if (isCovered || delta.input + delta.output === 0) return;
+    this.emit(`${this.threadId}:c${this.out.messages.length}`, delta, ts, stamp);
+  }
+
+  private emit(id: string, c: Counts, ts: number, stamp: string, rawModel = this.model): void {
+    const { out, pending } = this;
+    const model = identifyModel(rawModel);
+    this.pending = { names: [], ids: [] };
+    out.assistantLines++;
+    out.messages.push({
+      messageId: id,
+      uuid: id,
+      requestId: null,
+      sessionId: "",
+      projectPath: "",
+      ts: Number.isFinite(ts) ? ts : 0,
+      timestamp: stamp,
+      source: "codex",
+      vendor: model.vendor,
+      model: model.key,
+      rawModel: rawModel || "unknown",
+      modelLabel: model.label,
+      usage: toUsage(c),
+      isSidechain: false,
+      agentType: null,
+      toolCalls: pending.names,
+      toolIds: pending.ids,
+      serviceTier: null,
+      speed: null,
+      effort: this.effort,
+      version: this.version,
+      gitBranch: this.branch,
+    });
+  }
+
+  finish(): ParsedFile {
+    const { out } = this;
+    for (const [id, r] of this.reviews) {
+      if (!this.recorded.has(id)) this.emit(id, r.usage, r.ts, r.stamp, r.model || this.model);
+    }
+    // Usage logged before the first turn_context belongs to the model named next.
+    const named = out.messages.find((m) => m.model !== "unknown");
+    for (const m of out.messages) {
+      m.sessionId = out.sessionId;
+      m.isSidechain = out.isSidechain;
+      m.agentType = this.agentType;
+      if (m.model === "unknown" && named) {
+        m.model = named.model;
+        m.rawModel = named.rawModel;
+        m.modelLabel = named.modelLabel;
+        m.vendor = named.vendor;
+      }
+    }
+    return out;
+  }
 }
 
 export function parseCodexHistory(text: string): HistoryEntry[] {
@@ -187,10 +299,10 @@ export function parseCodexHistory(text: string): HistoryEntry[] {
     try {
       const o = JSON.parse(line) as { session_id?: string; ts?: number; text?: string };
       if (typeof o.text === "string" && typeof o.ts === "number") {
-        out.push({ display: o.text, timestamp: o.ts * 1000, project: "", sessionId: o.session_id ?? "" });
+        out.push({ source: "codex", display: o.text, timestamp: o.ts * 1000, project: "", sessionId: o.session_id ?? "" });
       }
     } catch {
-      /* skip */
+      /* one bad history line only affects command counts */
     }
   }
   return out;

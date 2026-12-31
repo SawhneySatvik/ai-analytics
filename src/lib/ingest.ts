@@ -1,4 +1,3 @@
-import { projectDisplayName } from "./projectPath";
 import { finalizeSnapshot } from "./snapshot";
 import type { Snapshot } from "./types";
 import { getEnabledLoaders } from "./sources";
@@ -30,6 +29,3 @@ export async function buildSnapshot(discovered?: DiscoverResult[]): Promise<Snap
   }
   return finalizeSnapshot(results, { startedAt: started, extraWarnings: loadWarnings });
 }
-
-export { finalizeSnapshot };
-export { projectDisplayName };

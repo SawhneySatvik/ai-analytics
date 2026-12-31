@@ -21,12 +21,13 @@ function run(cmd, args, env) {
 }
 
 // 1. refresh the bundled demo dataset
-if (run(process.execPath, [join(root, "scripts", "gen-demo.mjs")], process.env) !== 0) {
+if (run(join(root, "node_modules", ".bin", "tsx"), [join(root, "scripts", "gen-demo.ts")], process.env) !== 0) {
   process.exit(1);
 }
 
 // 2. stash app/api, export, restore
 let moved = false;
+let code = 1;
 try {
   if (existsSync(apiDir)) {
     if (existsSync(stash)) rmSync(stash, { recursive: true, force: true });
@@ -34,17 +35,19 @@ try {
     moved = true;
   }
 
-  const code = run(nextBin, ["build"], {
+  code = run(nextBin, ["build"], {
     ...process.env,
     BUILD_TARGET: "static",
     NEXT_PUBLIC_STATIC_MODE: "1",
   });
-  if (code !== 0) process.exit(code);
 } finally {
   if (moved) {
     if (existsSync(apiDir)) rmSync(apiDir, { recursive: true, force: true });
     renameSync(stash, apiDir);
   }
 }
+
+// Exit only now: leaving inside `try` would skip putting app/api back.
+if (code !== 0) process.exit(code);
 
 console.log("\n✓ Static site exported to out/  (deploy this directory)");
