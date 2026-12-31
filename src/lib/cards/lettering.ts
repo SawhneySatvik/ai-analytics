@@ -232,7 +232,7 @@ export function drawSwell(text: string, days: Mark[], s: Shape): Drawing {
     const x = s.x + i * dayWidth;
     const foot = heightAt(x + (dayWidth - gap) / 2) + rest;
     // A light day in a busy stretch may not clear the letters; it keeps a stub, so no day vanishes.
-    const len = d.level ? Math.max(s.rise * 0.03, s.low + (s.rise * d.level) / TOP_LEVEL - foot) : 0;
+    const len = d.level ? Math.max(s.rise * 0.03, Math.min(dayWidth - gap, s.rise * 0.06), s.low + (s.rise * d.level) / TOP_LEVEL - foot) : 0;
     if (len) {
       // Bars sit flush on the slope below them.
       const x2 = x + dayWidth - gap;

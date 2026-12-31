@@ -8,7 +8,7 @@ import { dayAt, dayLevel } from "../src/lib/cards/shared";
 import { canDraw, measure, wrap } from "../src/lib/cards/type";
 import { evidence } from "../src/lib/cards/twist";
 import { axisPosition } from "../src/lib/cards/typeCard";
-import { BOARD, boardColours, palettesFor, versus } from "../src/lib/cards/versus";
+import { BOARD, boardColours, palettesFor, versus, versusAlt, versusCard } from "../src/lib/cards/versus";
 import { buildTokenYear } from "../src/lib/tokenYear/build";
 import { parsePeriod } from "../src/lib/tokenYear/period";
 import type { AgentTypeId, TokenYear } from "../src/lib/tokenYear/types";
@@ -215,6 +215,20 @@ describe("versus", () => {
     const [x, y] = [versus(a, b), versus(b, a)];
     expect([x.a, x.b]).toEqual([y.b, y.a]);
     expect(x.line).toBe(y.line);
+  });
+
+  it("counts days off over the dates it prints, not up to today", () => {
+    // Ten days on the calendar, active on the first five; the last five are still to come.
+    const days = Array.from({ length: 10 }, (_, i) => ({ level: i < 5 && i !== 2 ? 9 : 0, late: false }));
+    const s = shared({ start: "2026-12-01", first: "2026-12-01", last: "2026-12-05", days, activeDays: 4, gaps: false });
+    expect(versus(s, shared({ handle: "bo" })).rounds.find((r) => r.label === "Touched grass")!.a).toBe("20%");
+  });
+
+  it("puts the winner first, whoever made the card", () => {
+    const [win, lose] = [shared({ handle: "win", streak: 99, models: 40 }), shared({ handle: "lose", streak: 1, models: 1 })];
+    const mine = versusCard(win, lose, "wide", "x");
+    expect(versusCard(lose, win, "wide", "x")).toBe(mine);
+    expect(versusAlt(lose, win)).toMatch(/^@win beats @lose, 2 to 0/);
   });
 
   it("does not call missing logs days off", () => {

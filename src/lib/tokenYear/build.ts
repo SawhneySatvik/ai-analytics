@@ -33,7 +33,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   const inPeriod = (day: string) => day >= period.from && day <= period.to;
   const days = new Map<string, YearDay>();
   if (period.days) {
-    for (const date of dateRange(period.from, period.to)) days.set(date, { date, tokens: 0, late: 0, replies: 0, prompts: 0 });
+    for (const date of dateRange(period.from, period.to)) days.set(date, { date, tokens: 0, late: 0, replies: 0, prompts: 0, tools: 0 });
   }
 
   const usage = emptyUsage();
@@ -78,7 +78,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
     replyHours[hour] += reply;
     replyWeekdays[at.getDay()] += reply;
     (hoursOfDay.get(date) ?? hoursOfDay.set(date, new Set()).get(date)!).add(hour);
-    (toolsOfDay.get(date) ?? toolsOfDay.set(date, new Set()).get(date)!).add(m.source);
+    day.tools = (toolsOfDay.get(date) ?? toolsOfDay.set(date, new Set()).get(date)!).add(m.source).size;
     if (reply) (own.get(m.sessionId) ?? own.set(m.sessionId, []).get(m.sessionId)!).push(m.ts);
 
     const name = publicModel(m);
@@ -195,7 +195,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
       streak,
       modelShares: yearModels.filter((m) => m.key !== OTHER.key).map((m) => ({ key: m.key, share: m.share })),
       modelSwitches: countSwitches(monthModels),
-      bothToolsDays: [...toolsOfDay.values()].filter((s) => s.size > 1).length,
+      bothToolsDays: active.filter((d) => d.tools > 1).length,
       fullestDay: fullest(hoursOfDay),
     }),
   };

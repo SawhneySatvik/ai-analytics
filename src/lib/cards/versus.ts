@@ -26,8 +26,19 @@ export interface Verdict {
   line: string;
 }
 
-/** Unknown when logs are missing: a deleted day is not a day off. */
-const daysOff = (s: SharedYear) => (s.gaps ? null : 1 - s.activeDays / Math.max(1, s.days.length));
+/**
+ * Share of the dates printed on the card with no activity. Unknown when logs are
+ * missing: a deleted day is not a day off.
+ */
+function daysOff(s: SharedYear): number | null {
+  if (s.gaps) return null;
+  let span = 0;
+  s.days.forEach((_, i) => {
+    const day = dayAt(s, i);
+    if (day >= s.first && day <= s.last) span++;
+  });
+  return 1 - s.activeDays / Math.max(1, span);
+}
 
 export function versus(a: SharedYear, b: SharedYear): Verdict {
   const measures: [string, (s: SharedYear) => number | null, (v: number) => string][] = [
@@ -114,15 +125,21 @@ const LAYOUT: Record<Size, { m: number; from: number; to: number; sky: number; f
   story: { m: 64, from: 560, to: 1310, sky: 240, foot: 300, score: 170, name: 50, small: 28, head: 78 },
 };
 
-export function versusAlt(a: SharedYear, b: SharedYear): string {
+/** The winner goes first, so the scores read in the order of the headline. */
+function ranked(a: SharedYear, b: SharedYear): [SharedYear, SharedYear, Verdict] {
   const v = versus(a, b);
+  return v.b > v.a ? [b, a, versus(b, a)] : [a, b, v];
+}
+
+export function versusAlt(x: SharedYear, y: SharedYear): string {
+  const [, , v] = ranked(x, y);
   return `${v.line}. ${v.rounds.map((r) => `${r.label}: ${r.a} to ${r.b}.`).join(" ")}`;
 }
 
-export function versusCard(a: SharedYear, b: SharedYear, size: Size, command: string): string {
+export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: string): string {
+  const [a, b, v] = ranked(x, y);
   const { w, h } = SIZES[size];
   const L = LAYOUT[size];
-  const v = versus(a, b);
   const [pa, pb] = palettesFor(a.type, b.type);
   const right = w - L.m;
   const wide = size === "wide";
@@ -203,7 +220,9 @@ export function versusCard(a: SharedYear, b: SharedYear, size: Size, command: st
     });
   }
   const [noteY, noteInk] = wide ? [L.sky + capHeight("bold", L.name), pa.ink] : [h - L.foot + L.small * 1.9, pb.ink];
-  out += drawText("Each year to its own scale", right, noteY, { face: "text", size: L.small, fill: noteInk, anchor: "end" });
+  const tied = v.rounds.filter((q) => !q.winner).length;
+  const note = `${tied ? `${plural(tied, "round")} tied. ` : ""}Each year to its own scale`;
+  out += drawText(note, right, noteY, { face: "text", size: wide ? L.small : fitSize(note, "text", (right - L.m) * 0.36, L.small), fill: noteInk, anchor: "end" });
   const mono = L.small * (wide ? 0.95 : 1);
   if (wide) out += drawText(command, right, h - L.foot, { face: "mono", size: mono, fill: pb.ink, anchor: "end" });
   else out += drawText(command, L.m, h - L.foot + L.small * 1.9, { face: "mono", size: fitSize(command, "mono", (right - L.m) * 0.62, mono), fill: pb.ink });

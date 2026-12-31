@@ -87,7 +87,7 @@ export const TYPE_WORDS: Record<AgentTypeId, { name: string; line: string }> = {
   dispatcher: { name: "The Dispatcher", line: "Hands out the work in the morning. Expects it back by evening." },
   lighthouse: { name: "The Lighthouse Keeper", line: "Sets the light, keeps the watch, rarely speaks." },
   launch: { name: "The Launch Director", line: "Long silence. One instruction. Then everything leaves the ground." },
-  storm: { name: "The Storm Chaser", line: "Waits for the big night, then lets it run until morning." },
+  storm: { name: "The Storm Chaser", line: "Waits for the big night, then lets it run." },
 };
 
 export function axisWords(a: Axis): { ends: [string, string]; verdict: string; measured: string } {
@@ -137,7 +137,7 @@ export function twistWords(t: Twist, voice: "you" | "me" = "you"): { headline: s
     case "helpers":
       return { headline: `${pct(n("share"))} of the tokens went to ${my} agent's agents.`, detail: `${I} hired one. It hired the rest.` };
     case "bothSides":
-      return { headline: `${I} played rival agents against each other on ${plural(n("days"), "day")}.`, detail: `Two tools, same day, ${fmtNum(n("days"))} days out of ${fmtNum(n("active"))}.` };
+      return { headline: `${I} used rival agents on the same day, ${plural(n("days"), "time")}.`, detail: `Out of ${plural(n("active"), "active day")}. They have not been introduced.` };
     case "loyal":
       return { headline: `${I} tried ${n("models")} models. One got ${pct(n("share"))} of the tokens.`, detail: `It was ${modelLabel(s("model"))}.` };
     case "switches":
@@ -170,13 +170,17 @@ export function roastLines(y: TokenYear): string[] {
   if (t.activeDays === 1) {
     return ["One active day.", "That is not a year with coding agents. That is a first date.", "Call it back."];
   }
+  // Two people with the same habit should not get the same joke. The choice follows
+  // from their totals, so one person always gets the same lines.
+  let turn = 0;
+  const pick = (...lines: string[]) => lines[Math.floor((t.tokens + t.prompts) / 2 ** turn++) % lines.length];
   const all: [boolean, string][] = [
-    [!!leash && !leash.high && leash.value >= 2 && leash.value < 10, `You check in every ${Math.round(leash?.value ?? 2)} replies. Toddlers with scissors get more space.`],
-    [!!leash && leash.high, `${fmtNum(Math.round(leash?.value ?? 0))} replies per prompt. You say one thing and leave the room.`],
-    [!!clock && clock.high, `${pct(clock?.value ?? 0)} of your prompts came after 8pm. Morning you must have questions.`],
-    [models.length >= 8, `${models.length} models tried. At least you commit to git.`],
-    [y.streak.days >= 21, `${y.streak.days} days in a row. Houseplants have been shown less commitment.`],
-    [!!rhythm && rhythm.high, `${pct(rhythm?.value ?? 0)} of the tokens went on a tenth of your days. The rest was planning, presumably.`],
+    [!!leash && !leash.high && leash.value >= 2 && leash.value < 10, `You check in every ${Math.round(leash?.value ?? 2)} replies. ${pick("Toddlers with scissors get more space.", "I was just about to say something.")}`],
+    [!!leash && leash.high, `${fmtNum(Math.round(leash?.value ?? 0))} replies per prompt. ${pick("You say one thing and leave the room.", "You delegate like someone leaving the country.")}`],
+    [!!clock && clock.high, `${pct(clock?.value ?? 0)} of your prompts came after 8pm. ${pick("Morning-you has questions.", "The day was for meetings, I assume.")}`],
+    [models.length >= 8, `${models.length} models tried. ${pick("They compare notes.", "Somewhere a benchmark chart has your fingerprints on it.")}`],
+    [y.streak.days >= 21, `${y.streak.days} days in a row. ${pick("Houseplants have been shown less commitment.", "Your gym would love to hear how.")}`],
+    [!!rhythm && rhythm.high, `${pct(rhythm?.value ?? 0)} of the tokens went on a tenth of your days. ${pick("The rest was planning, presumably.", "Deadlines remain undefeated.")}`],
     [t.prompts > 0, `${plural(t.prompts, "prompt")}. Your keyboard would like a word.`],
     [true, `${plural(t.activeDays, "day")} together. We should get matching hoodies.`],
   ];

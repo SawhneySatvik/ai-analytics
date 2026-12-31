@@ -20,6 +20,8 @@ export interface YearDay {
   late: number;
   replies: number;
   prompts: number;
+  /** How many different tools were used. */
+  tools: number;
 }
 
 export interface YearModel {

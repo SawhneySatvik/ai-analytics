@@ -136,6 +136,18 @@ tie. Touched grass is not judged when session logs are missing. A reviewer asked
 fewer rounds with one meaning each; seven stay because the brief asks for them, and
 the result is now the headline so the rounds are there for whoever wants them.
 
+**On Versus the winner is on top**, whoever made the card, so the scores read in the
+order of the headline and both people get the same picture. Days off are counted over
+the dates printed on the card.
+
+**A close call is not shouted.** On the Type card neither end of a scale is bold when
+the measurement sits next to our cut-off.
+
+**The second review changed facts, not only looks.** Someone seeing the cards for the
+first time pointed out that using two tools on one day is not "playing them against
+each other", and that a share of days off did not match the dates beside it. Both were
+fixed, and the first now shows the days in question.
+
 **Cards say "I", the terminal says "you".** "41% of your prompts" on a posted card
 would be talking to that person's followers.
 

@@ -6,7 +6,7 @@ import { pct, plural, twistWords } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { TOP_LEVEL } from "./lettering";
 import { PALETTES, type Palette } from "./palette";
-import { block, dates, factsLine, GRID, spanLine, strip } from "./parts";
+import { block, dates, factsLine, GRID, strip } from "./parts";
 import { dayAt, type SharedYear } from "./shared";
 import { hourAxis, hourMarks } from "./typeCard";
 import { capHeight, drawText, fitSize } from "./type";
@@ -66,8 +66,11 @@ export function evidence(t: Twist, y: TokenYear, s: SharedYear): Evidence {
       return hours((h) => h === n("hour"));
     case "helpers":
       return split(n("share"), [pct(n("share")), "My agent's agents"], [pct(1 - n("share")), "My agent"]);
-    case "bothSides":
-      return split(n("days") / n("active"), [plural(n("days"), "day"), "Both"], [plural(n("active") - n("days"), "day"), "Only one"]);
+    case "bothSides": {
+      const both = new Set(y.days.filter((d) => d.tools > 1).map((d) => d.date));
+      const on = (i: number) => both.has(dayAt(s, i));
+      return days(on, levels.reduce((b, l, i) => (on(i) && (b < 0 || l > levels[b]) ? i : b), -1));
+    }
     case "rereading":
       return split(n("ratio") / (n("ratio") + 1), [fmtNum(Math.round(n("ratio"))), "Read from cache"], ["1", "Written"]);
     case "loyal":
@@ -95,11 +98,13 @@ function draw(e: Evidence, s: SharedYear, size: Size, p: Palette): string {
   if (e.kind === "parts") {
     const h = H * 0.86;
     let x = G.m;
+    // One size for every figure that has room, small enough for a hanging y.
+    const sizes = e.parts.map((q) => fitSize(q.value, "bold", width * q.share - G.month * 1.6, h * 0.5)).filter((z) => z >= G.month);
+    const figure = Math.min(...sizes);
     e.parts.forEach((part) => {
       const w = Math.max(3, width * part.share);
       out += `<rect x="${x.toFixed(1)}" y="${(G.base - h).toFixed(1)}" width="${Math.max(2, w - 4).toFixed(1)}" height="${h.toFixed(1)}" fill="${part.on ? p.day : p.ink}"/>`;
-      const figure = fitSize(part.value, "bold", w - G.month * 1.6, h * 0.5);
-      if (figure >= G.month) out += drawText(part.value, x + G.month * 0.8, G.base - G.month * 0.8, { face: "bold", size: figure, fill: p.paper, tracking: -0.02 });
+      if (fitSize(part.value, "bold", w - G.month * 1.6, h * 0.5) >= G.month) out += drawText(part.value, x + G.month * 0.8, G.base - Math.max(G.month * 0.8, figure * 0.34), { face: "bold", size: figure, fill: p.paper, tracking: -0.02 });
       const label = fitSize(part.label, "bold", w - 10, G.month);
       if (label >= G.month * 0.8) out += drawText(part.label, x, G.base + G.month * 1.35, { face: "bold", size: label, fill: p.ink });
       else if (part === e.parts[e.parts.length - 1]) out += drawText(part.label, G.m + width, G.base + G.month * 1.35, { face: "bold", size: G.month, fill: p.ink, anchor: "end" });
@@ -152,6 +157,6 @@ export function twist(y: TokenYear, s: SharedYear, size: Size, command: string, 
   const head = block(words.headline, G.m, L.top, width, L.words, { max: L.max, fill: p.ink, leading: 1.02 });
   const gap = L.detail * 0.9;
   const say = block(detail ?? words.detail, G.m, head.bottom + gap + capHeight("text", L.detail) * 0.4, width, L.detail * 2.4, { max: L.detail, fill: p.ink, face: "text", leading: 1.24 });
-  const out = head.svg + say.svg + draw(evidence(t, y, s), s, size, p) + strip(size, p, { line: `My plot twist ${spanLine(s)}`, handle: s.handle, facts: factsLine(s), command });
+  const out = head.svg + say.svg + draw(evidence(t, y, s), s, size, p) + strip(size, p, { line: "The plot twist of my Token Year", handle: s.handle, facts: factsLine(s), command });
   return card(size, p, twistAlt(t, s), out);
 }

@@ -53,9 +53,10 @@ function axis(a: Axis, x: number, y: number, width: number, head: number, p: Pal
   const rail = y;
   let out = `<path d="M${x} ${rail}h${width}" stroke="${p.ink}" stroke-width="3"/><path d="M${x + width / 2} ${rail - 8}v16" stroke="${p.ink}" stroke-width="3"/>`;
   out += `<rect x="${(at - mark / 2).toFixed(1)}" y="${(rail - mark / 2).toFixed(1)}" width="${mark.toFixed(1)}" height="${mark.toFixed(1)}" fill="${a.id === "clock" && a.high ? p.night : p.day}" stroke="${p.paper}" stroke-width="4"/>`;
-  // The end that fits is set in bold, the other in regular.
-  out += drawText(w.ends[0], x, rail + head * 1.5, { face: a.high ? "text" : "bold", size: head, fill: p.ink });
-  out += drawText(w.ends[1], x + width, rail + head * 1.5, { face: a.high ? "bold" : "text", size: head, fill: p.ink, anchor: "end" });
+  // The end that fits is set in bold. Neither is when it was too close to call loudly.
+  const close = Math.abs(axisPosition(a) - 0.5) < 0.06;
+  out += drawText(w.ends[0], x, rail + head * 1.5, { face: a.high || close ? "text" : "bold", size: head, fill: p.ink });
+  out += drawText(w.ends[1], x + width, rail + head * 1.5, { face: a.high && !close ? "bold" : "text", size: head, fill: p.ink, anchor: "end" });
   return out;
 }
 

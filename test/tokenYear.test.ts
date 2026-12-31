@@ -136,7 +136,7 @@ describe("agent type", () => {
 
 describe("plot twist", () => {
   const quiet: TwistFacts = {
-    days: Array.from({ length: 60 }, (_, i) => ({ date: new Date(Date.UTC(2026, 0, 1 + i, 12)).toISOString().slice(0, 10), tokens: 100, late: 0, replies: 1, prompts: 1 })),
+    days: Array.from({ length: 60 }, (_, i) => ({ date: new Date(Date.UTC(2026, 0, 1 + i, 12)).toISOString().slice(0, 10), tokens: 100, late: 0, replies: 1, prompts: 1, tools: 1 })),
     lostDays: new Set(), gaps: false, hours: new Array(24).fill(10), weekdays: new Array(7).fill(10), tokens: 6000, prompts: 240, cacheRead: 5000, output: 100,
     helperTokens: 0, longestRun: null, streak: { days: 3, from: null, to: null }, modelShares: [], modelSwitches: 0, bothToolsDays: 0, fullestDay: null,
   };
