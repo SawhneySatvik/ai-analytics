@@ -4,7 +4,7 @@ Notable changes to **agentmon** (the `agentmon` terminal CLI) and the web
 dashboard. This project follows [Semantic Versioning](https://semver.org).
 agentmon reads local logs and uploads nothing.
 
-## [0.3.0] — unreleased — Token Year
+## [0.3.0] — 2026-12-31 — Token Year
 
 The first release after 0.1.1. There is no 0.2.0.
 
