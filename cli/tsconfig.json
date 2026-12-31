@@ -14,7 +14,8 @@
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
-      "@core/*": ["../src/lib/*"]
+      "@core/*": ["../src/lib/*"],
+      "@/*": ["../src/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"]

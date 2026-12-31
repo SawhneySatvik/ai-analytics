@@ -41,7 +41,7 @@ export function twistPost(y: TokenYear, command: string): string {
 }
 
 export function roastPost(r: Roast, command: string): string {
-  return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our year together.` : "I asked for a summary of my year with coding agents."} "${q}"\n\nIt gets worse. ${command}`);
+  return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our year together.` : "I asked for a summary of my year with coding agents."} "${q}"\n\n${r.lines.length > 1 ? "It gets worse. " : ""}${command}`);
 }
 
 export function versusPost(a: SharedYear, b: SharedYear, command: string): string {

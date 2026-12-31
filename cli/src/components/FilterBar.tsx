@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Box, Text } from "ink";
 
+import { SCOPES } from "../args.js";
 import { palette } from "../theme.js";
 import { useMouse } from "../mouse.js";
 
@@ -12,7 +13,6 @@ export const RANGES: { label: string; days: number | null }[] = [
   { label: "30d", days: 30 },
 ];
 export const SOURCES: (string | null)[] = [null, "claude", "codex", "opencode"];
-export const SCOPES = ["all", "main", "subagent"] as const;
 
 const GROUPS = [
   { label: "Days", opts: RANGES.map((r) => r.label) },

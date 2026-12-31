@@ -164,3 +164,43 @@ write down why, so those choices are recorded here and in `DESIGN.md`.
 
 **The nine old templates, the emoji personas and the badges page are gone.** They
 said different things about the same person than the new agent type does.
+
+## The command, the skill and the MCP server
+
+**Cards go to `~/token-year-2026`, not the current folder.** An agent usually runs the
+command inside a repository, where twenty pictures would be a nuisance and could be
+committed. Where the home folder cannot be written to, they go to the temp folder.
+
+**The paste prompt says `agentmon@latest`, cards print `agentmon`.** `npx agentmon` uses
+an older copy if one is installed globally, and 0.1.1 has no `year`. A card has to be
+short, and a person typing it can read the error.
+
+**The prompt carries the command.** An agent told only to open a web page and follow it
+is right to be careful. The page explains; the command works without it, and prints the
+next step.
+
+**Agents write words, never figures.** A story names figures as `{{placeholders}}`.
+Digits, number words, unknown placeholders, comparisons with other people, links and
+project names are refused, with every problem listed at once so one retry is enough.
+"One" is allowed, since "one more thing" is not a claim.
+
+**`token_year` is for recaps, `usage_summary` for questions.** The first comes with the
+rules for writing a story, which would be noise in an answer about last month.
+
+**The MCP server is written here.** The official library adds about 95 packages to
+something mostly run through npx. The server has only tools, so the protocol is one
+file. It speaks both the revision with a handshake and the 2026-07-28 one without, and
+is checked against the official clients of each.
+
+**It reads no logs until asked something.** Clients give a server a few seconds to say
+what it can do; that takes 40 ms.
+
+**It does not reuse `agentmon --json`,** which names projects. Project names leave only
+through `what_drove_spend`, and only with `project_names`.
+
+**The Claude Code plugin is called `token-year`.** Another project uses the AgentMon
+name, so we do not take `/agentmon` there. The skill is `make-token-year`, because Codex
+shows a model only the name at first.
+
+**The skill and `year.md` are one text,** kept equal by a test, so an agent gets the
+same instructions whichever way it arrives.

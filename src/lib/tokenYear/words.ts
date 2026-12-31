@@ -40,6 +40,10 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)
 
 // ── what the logs cover ──────────────────────────────────────────────────────
 
+/** Logs that start this soon into a period still count as the whole of it. */
+export const GRACE_DAYS = 7;
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
 /** How a surface names the span: `2026`, or `since 24 Nov` when logs start late. */
 export function spanLabel(y: Pick<TokenYear, "period" | "coverage">): string {
   const { period, coverage } = y;
@@ -64,7 +68,8 @@ export function coverageNotes(y: TokenYear): string[] {
     out.push(`${plural(c.lostPrompts, "earlier prompt")} had their session logs deleted, so this is less than you really did.`);
   }
   const starts = [...new Set(tools.map((t) => t.first))].sort();
-  if (starts.length > 1) out.push(`Logs start on ${tools.map((t) => `${fmtDay(t.first)} for ${t.label}`).join(", ")}.`);
+  // A day or two apart in January is just the holidays.
+  if (starts.length > 1 && daysBetween(y.period.from, starts.at(-1)!) >= GRACE_DAYS) out.push(`The first activity is ${tools.map((t) => `${fmtDay(t.first)} for ${t.label}`).join(", ")}.`);
   if (c.unreadFiles) out.push(`${plural(c.unreadFiles, "log file")} could not be read and ${c.unreadFiles === 1 ? "is" : "are"} not counted.`);
   if (c.unpriced.length) {
     const tokens = c.unpriced.reduce((n, u) => n + u.tokens, 0);

@@ -14,6 +14,41 @@ compare them.
 transcripts on *your* machine and aggregates them locally — there is no upload and
 no analytics back-end.
 
+## Token Year
+
+Your year with coding agents as cards to post: a Poster, a Type, a Receipt, a Plot twist
+and a Roast. Paste this into Claude Code, Codex or OpenCode:
+
+```text
+Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. Then do what it prints to add a short roast in your own words, and show me the Poster. How it works: https://agentmon-ai-analytics.vercel.app/year.md
+```
+
+Or run it yourself:
+
+```bash
+npx agentmon@latest year
+```
+
+It draws the cards on your machine, in sizes for X, LinkedIn and stories, and opens them.
+Cards hold totals, dates and model names, never project names or prompts.
+
+agentmon sends nothing anywhere. If an agent runs it, the totals it prints become part of
+that conversation, so they go to the model provider your agent uses. The agent writes
+words only: every figure on a card is filled in by agentmon.
+
+### For your agent
+
+| | |
+| --- | --- |
+| Skill, for any agent | `npx skills add SawhneySatvik/ai-analytics --skill make-token-year -g` |
+| Claude Code plugin | `/plugin marketplace add SawhneySatvik/ai-analytics`, then `/plugin install token-year@agentmon` |
+| MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon mcp` |
+| MCP, Codex | `codex mcp add agentmon -- npx -y agentmon mcp` |
+
+The MCP server has five tools: `token_year`, `render_card`, `usage_summary`,
+`what_drove_spend` and `compare_periods`. `npx agentmon mcp --help` has the OpenCode
+settings.
+
 ## Three ways to use it
 
 | | What | Reads your data |

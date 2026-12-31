@@ -1,10 +1,12 @@
 // Cards as files. The picture is drawn here, on this machine, from outlines, so it
 // needs no fonts and no network.
 
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
-import type { Card } from "@core/cards";
+import { renderCard, SIZE_IDS, TEMPLATES, type Card, type CardOptions, type Size, type TemplateId } from "@core/cards";
+import type { TokenYear } from "@core/tokenYear/types";
 
 /** PNG bytes, or null where the optional image renderer has no build. */
 export async function toPng(svg: string): Promise<Uint8Array | null> {
@@ -22,6 +24,46 @@ export async function saveCard(card: Card, dir: string, name: string): Promise<s
   const path = join(dir, `${name}.${png ? "png" : "svg"}`);
   await writeFile(path, png ?? card.svg);
   return path;
+}
+
+/** The same place whichever folder the command runs in, so nothing lands in a repository. */
+export const defaultFolder = (period: string) => join(homedir(), `token-year-${period}`);
+
+export interface MadeCard {
+  id: TemplateId;
+  name: string;
+  /** Path of each size. */
+  files: Partial<Record<Size, string>>;
+  alt: string;
+  post: string;
+}
+
+export interface MakeOptions extends Omit<CardOptions, "size"> {
+  templates?: readonly TemplateId[];
+  sizes?: readonly Size[];
+}
+
+/** Draw cards into a folder. Cards with nothing to show are left out. */
+export async function makeCards(year: TokenYear, dir: string, o: MakeOptions = {}): Promise<MadeCard[]> {
+  const { templates = TEMPLATES.map((t) => t.id), sizes = SIZE_IDS, ...options } = o;
+  await mkdir(dir, { recursive: true });
+  const made: MadeCard[] = [];
+  for (const { id, name } of TEMPLATES.filter((t) => templates.includes(t.id))) {
+    const files: MadeCard["files"] = {};
+    let card: Card | null = null;
+    for (const size of sizes) {
+      card = renderCard(id, year, { ...options, size });
+      if (card) files[size] = await saveCard(card, dir, size === "wide" ? id : `${id}-${size}`);
+    }
+    if (card) made.push({ id, name, files, alt: card.alt, post: card.post });
+  }
+  return made;
+}
+
+/** False over SSH, in CI and where there is no screen, so nothing hangs or surprises. */
+export function canOpen(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.CI || env.SSH_CONNECTION || env.SSH_TTY) return false;
+  return process.platform === "darwin" || process.platform === "win32" || !!(env.DISPLAY || env.WAYLAND_DISPLAY);
 }
 
 /** Open a file or page with whatever the system uses for it. */

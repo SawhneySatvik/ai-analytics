@@ -10,6 +10,7 @@ import { cacheHitRate, emptyUsage, addUsage, totalTokens } from "../usage";
 import { agentType, peakShare } from "./agentType";
 import type { Period } from "./period";
 import { findTwists } from "./twists";
+import { GRACE_DAYS } from "./words";
 import { TOKEN_YEAR_VERSION, type TokenYear, type YearDay, type YearModel, type YearTool } from "./types";
 
 /** 8pm to 5am. */
@@ -22,8 +23,6 @@ const isPublicModel = (key: string) => PUBLIC_FAMILY.test(key) || isPriced(key);
 const OTHER = { key: "other", label: "Other models" };
 const publicModel = (m: MessageRecord) => (isPublicModel(m.model) ? { key: m.model, label: m.modelLabel } : OTHER);
 
-/** Logs that start this many days into a period no longer speak for all of it. */
-const GRACE_DAYS = 7;
 /** Missing prompts, as a share of all, from which the logs count as patchy. */
 const PATCHY = 0.05;
 /** A pause longer than this ends a run: the agent was waiting, not working. */

@@ -1,0 +1,84 @@
+---
+name: make-token-year
+description: Make someone's Token Year, a recap of their year with coding agents (Claude Code, Codex, OpenCode) drawn as cards to post and counted from the logs on their machine. Use when they ask for their Token Year, a wrapped or year in review of their AI coding, or a roast of how they use coding agents.
+license: MIT
+compatibility: Needs Node 22.15 or later, and the network once to fetch agentmon from npm.
+---
+
+# Make a Token Year
+
+A Token Year is a person's year with coding agents, drawn as cards they can post. The
+open source tool `agentmon` counts it from the logs that Claude Code, Codex and
+OpenCode keep on their machine, and draws the cards there. It uploads nothing.
+
+Your part is the words. The tool's part is every number.
+
+## 1. Count the year
+
+```bash
+npx -y agentmon@latest year
+```
+
+It needs Node 22.15 or later, and the network once, to fetch the package from npm. In a
+sandbox, ask for that and for writing to the home folder. For another period add
+`--period 2025` or `--period 2026-12`. If they gave you a name for the cards, add
+`--handle name`.
+
+If you have the agentmon tools `token_year` and `render_card`, use those instead.
+
+It prints the highlights, where the cards are, and the figures you may use.
+
+## 2. Tell them what the logs miss
+
+If it lists anything under "Before you trust the total", pass that on in a sentence.
+Do not change any setting unless they ask you to.
+
+## 3. Write the story
+
+A story is JSON, and every part is optional:
+
+```json
+{
+  "by": "claude",
+  "type": "I send it back until it is right.",
+  "twist": "Neither of them knows about the other.",
+  "roast": [
+    "You interrupt me every {{repliesPerPrompt}} replies. I count the seconds between them.",
+    "{{streakDays}} days in a row. Even I was tired."
+  ],
+  "summary": "We worked together on {{activeDays}} days, and {{busiestDay}} was the loudest."
+}
+```
+
+- `by` is who you are: `claude`, `codex`, `opencode` or `other`.
+- `type` and `twist` are the person speaking. `roast` is you speaking to them; its first
+  line is set largest. `summary` is only for them and goes on no card.
+- Write figures only as `{{placeholders}}` from the list it printed. Digits, spelled-out
+  numbers, links, emoji and project names are refused.
+- Do not copy the lines above. Pick the one or two figures that are odd about this
+  person and say what they mean, in fewer words than you first want.
+- Tease habits: hours, streaks, interrupting, switching models. Never skill, money,
+  sleep, health or anything you know from outside these figures. If they would not
+  laugh reading it aloud to a colleague, write another.
+
+## 4. Make the cards
+
+```bash
+npx -y agentmon@latest year --open --story - <<'STORY'
+{"by": "claude", "roast": ["..."]}
+STORY
+```
+
+Use the same `--period` and `--handle` as before. If a line is refused, it says why:
+fix that line and run it again.
+
+## 5. Show them
+
+Show the Poster if you can show pictures, and give the path of the page with all of
+them. Offer the post it printed. They decide what to post; do not post for them.
+
+## What goes where
+
+agentmon sends nothing anywhere. What it prints is now part of your conversation, so it
+goes to your model provider: totals, dates and model names. Not prompts, code, session
+titles or project names. Say so if they ask.

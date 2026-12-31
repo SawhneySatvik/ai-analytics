@@ -116,8 +116,17 @@ describe("honest coverage", () => {
       work({ day: "2026-02-01" }),
       codexFile("rollout-a.jsonl", { ...event("session_meta", { id: "a", cwd: "/w" }), timestamp: local("2026-05-01").toISOString() }, { ...event("turn_context", { model: "codex-auto-review" }), timestamp: local("2026-05-01").toISOString() }, { ...event("token_usage_record", { response_id: "r", usage: codexUsage(2_000_000, 0, 0) }), timestamp: local("2026-05-01").toISOString() }),
     ]);
-    expect(coverageNotes(y).join(" ")).toMatch(/1 May for Codex.*1 Feb for Claude Code.*2\.00M tokens have no public price \(Codex Auto Review\)/s);
+    expect(coverageNotes(y).join(" ")).toMatch(/The first activity is 1 May for Codex.*1 Feb for Claude Code.*2\.00M tokens have no public price \(Codex Auto Review\)/s);
     expect(y.models[0].listPrice).toBeNull();
+  });
+
+  it("does not mention tools that all start within a week of the period", () => {
+    const codex = (day: string) => {
+      const timestamp = local(day).toISOString();
+      return codexFile("rollout-a.jsonl", { ...event("session_meta", { id: "a", cwd: "/w" }), timestamp }, { ...event("turn_context", { model: "gpt-6-sol" }), timestamp }, { ...event("token_usage_record", { response_id: "r", usage: codexUsage(2_000, 0, 0) }), timestamp });
+    };
+    expect(coverageNotes(year([work({ day: "2026-01-01" }), codex("2026-01-06")]))).toEqual([]);
+    expect(coverageNotes(year([work({ day: "2026-01-01" }), codex("2026-01-09")]))).toHaveLength(1);
   });
 });
 

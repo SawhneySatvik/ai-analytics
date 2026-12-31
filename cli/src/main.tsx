@@ -1,6 +1,5 @@
 import { SOURCE_ORDER } from "@core/models";
-import { SCOPES } from "./components/FilterBar.js";
-import { describeOptions, oneOf, parse, parseSince, UsageError, type Options } from "./args.js";
+import { closest, describeOptions, oneOf, parse, parseSince, SCOPES, UsageError, type Options } from "./args.js";
 import { summaryJson, summaryText } from "./commands/summary.js";
 import { loadSnapshot, type Filters } from "./data.js";
 import { CREDIT_LINE, STAR_LINE, VERSION } from "./meta.js";
@@ -15,10 +14,19 @@ const OPTIONS: Options = {
   version: { short: "v", help: "print the version" },
 };
 
+// Loaded only when asked for, so each starts as fast as it can.
+const COMMANDS: Record<string, { help: string; load: () => Promise<(argv: string[]) => Promise<number>> }> = {
+  year: { help: "your Token Year: the year as cards to post", load: async () => (await import("./commands/year.js")).year },
+  mcp: { help: "lets your coding agent ask about your usage", load: async () => (await import("./commands/mcp.js")).mcp },
+};
+
 const HELP = `agentmon: your AI coding usage, read on your own machine
 
 Usage
-  agentmon [options]
+  agentmon [options]            the dashboard
+${Object.entries(COMMANDS)
+  .map(([name, c]) => `  ${`agentmon ${name}`.padEnd(30)}${c.help}`)
+  .join("\n")}
 
 Options
 ${describeOptions(OPTIONS)}
@@ -45,6 +53,7 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 async function run(argv: string[]): Promise<number> {
+  if (Object.hasOwn(COMMANDS, argv[0] ?? "")) return (await COMMANDS[argv[0]].load())(argv.slice(1));
   const args = parse(argv, OPTIONS);
   if (args.has("help")) {
     process.stdout.write(HELP);
@@ -54,7 +63,11 @@ async function run(argv: string[]): Promise<number> {
     process.stdout.write(`agentmon ${VERSION}\n${CREDIT_LINE}\n${STAR_LINE}\n`);
     return 0;
   }
-  if (args.positionals.length) throw new UsageError(`Unknown command "${args.positionals[0]}".`);
+  if (args.positionals.length) {
+    const word = args.positionals[0];
+    const near = Object.hasOwn(COMMANDS, word) ? word : closest(word, Object.keys(COMMANDS));
+    throw new UsageError(`Unknown command "${word}".${near === word ? ` Put it first: agentmon ${word}.` : near ? ` Did you mean agentmon ${near}?` : ""}`);
+  }
 
   const source = oneOf("source", args.values.source, ["all", ...SOURCE_ORDER] as const);
   const filters: Filters = {

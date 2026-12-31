@@ -4,7 +4,9 @@ import { defineConfig } from "vitest/config";
 
 process.env.TZ = "America/Los_Angeles";
 
+const root = path.dirname(fileURLToPath(import.meta.url));
+
 export default defineConfig({
-  resolve: { alias: { "@core": path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/lib") } },
+  resolve: { alias: { "@core": path.join(root, "../src/lib"), "@": path.join(root, "../src") } },
   test: { include: ["test/**/*.test.ts?(x)"], testTimeout: 60_000, globalSetup: "test/build.ts" },
 });
