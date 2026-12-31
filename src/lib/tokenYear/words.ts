@@ -3,6 +3,7 @@
 
 import { fmtCompact, fmtNum } from "../format";
 import { modelLabel } from "../models";
+import { called } from "./period";
 import type { AgentTypeId, Axis, TokenYear, Twist, YearDay } from "./types";
 
 export const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -15,6 +16,9 @@ export function fmtDay(day: string): string {
   const [, m, d] = parts(day);
   return `${d} ${MONTH_SHORT[m - 1]}`;
 }
+
+/** With its year: 5 Jun 2026. */
+export const fmtDate = (day: string) => `${fmtDay(day)} ${day.slice(0, 4)}`;
 
 export function weekdayOf(day: string): string {
   const [y, m, d] = parts(day);
@@ -79,8 +83,8 @@ export function coverageNotes(y: TokenYear): string[] {
 }
 
 /** How to have more to show next time. We say how; we do not change settings. */
-export const KEEP_HISTORY_TIP =
-  "By default, Claude Code deletes session logs after 30 days. To keep a year, set \"cleanupPeriodDays\": 400 in ~/.claude/settings.json.";
+export const keepHistoryTip = (remembers: boolean) =>
+  `By default, Claude Code deletes session logs after 30 days. ${remembers ? "agentmon remembers the ones it has read, so run it at least every 4 weeks, or" : "To keep a year,"} set "cleanupPeriodDays": 400 in ~/.claude/settings.json.`;
 
 // ── agent type ───────────────────────────────────────────────────────────────
 
@@ -181,7 +185,7 @@ export function roastLines(y: TokenYear): string[] {
   const rhythm = axis("rhythm");
   const clock = axis("clock");
   if (t.activeDays === 1) {
-    return ["One active day.", "That is not a year with coding agents. That is a first date.", "Call it back."];
+    return ["One active day.", `That is not ${called(y.period.id).kind}. That is a first date.`, "Call it back."];
   }
   // Two people with the same habit should not get the same joke. The choice follows
   // from their totals, so one person always gets the same lines.

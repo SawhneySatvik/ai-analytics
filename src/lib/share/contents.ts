@@ -33,12 +33,26 @@ export function columns(rows: { label: string; text: string }[]): string[] {
 }
 
 /** The result of a match, for a terminal or an agent. */
-export function matchText(mine: SharedYear, theirs: SharedYear): { line: string; rows: { label: string; text: string }[] } {
-  const [, , v] = ranked(mine, theirs);
+export function matchText(mine: SharedYear, theirs: SharedYear): { line: string; dates: string; rows: { label: string; text: string }[] } {
+  const [first, second, v] = ranked(mine, theirs);
   const width = Math.max(...v.rounds.map((r) => r.a.length));
   return {
     line: v.line,
+    dates: `Counted: ${v.names[0]} ${datesLine(first)}, ${v.names[1]} ${datesLine(second)}`,
     rows: v.rounds.map((r) => ({ label: r.label, text: `${r.a.padStart(width)} to ${r.b}${r.winner ? `, ${v.names[r.winner === "a" ? 0 : 1]}` : ", tied"}` })),
   };
 }
 
+/** The link that answers a friend's, and what it says about the person sending it. */
+export function linkBack(link: string, toName: string): string[] {
+  return [
+    "The link to send back, which opens to the match:",
+    link,
+    "",
+    "It holds both years. This is everything in yours:",
+    ...columns(linkContents(link)).map((l) => `  ${l}`),
+    NOT_IN_LINK,
+    LINK_PRIVACY,
+    ...(readLink(link)!.mine.handle ? [] : [`There is no name on it, or on the card. ${toName}`]),
+  ];
+}

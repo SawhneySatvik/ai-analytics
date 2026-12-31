@@ -11,7 +11,7 @@ import {
   parseAgentMeta,
   parseClaudeHistory,
 } from "../sources/claudeParse";
-import { CodexParser, parseCodexHistory } from "../sources/codexParse";
+import { CodexParser, parseCodexHistory, parseCodexNames } from "../sources/codexParse";
 import { parseStream } from "../sources/lines";
 import { mergeFiles } from "../sources/merge";
 import { finalizeSnapshot } from "../snapshot";
@@ -163,6 +163,7 @@ const HEAD_BYTES = 64 * 1024;
 export async function ingestSourceFiles(files: SourceFile[], onProgress?: ProgressFn): Promise<Snapshot> {
   const agentTypes = new Map<string, string>();
   const histories: SourceFile[] = [];
+  const names = new Map<string, string>();
   const transcripts: { sf: SourceFile; kind: Source | null; rel: string }[] = [];
   // The same rollout reached through two connected folders is one session.
   const rollouts = new Set<string>();
@@ -173,6 +174,10 @@ export async function ingestSourceFiles(files: SourceFile[], onProgress?: Progre
     const projects = segIndex(relPath, "projects");
     const inCodex = segIndex(relPath, "sessions") >= 0 || segIndex(relPath, "archived_sessions") >= 0;
     if (name === "history.jsonl") histories.push(sf);
+    else if (name === "session_index.jsonl") {
+      const text = await sf.open().then((b) => b.text(), () => "");
+      for (const [id, n] of parseCodexNames(text)) names.set(id, n);
+    }
     else if (relPath.endsWith(".meta.json")) {
       const type = await sf.open().then((b) => b.text()).then(parseAgentMeta, () => null);
       if (type) agentTypes.set(relPath.replace(/\.meta\.json$/, ".jsonl"), type);
@@ -229,7 +234,7 @@ export async function ingestSourceFiles(files: SourceFile[], onProgress?: Progre
   const results: LoaderResult[] = [];
   for (const source of ["claude", "codex"] as const) {
     if (!parsed[source].length && !unread[source].length) continue;
-    results.push(mergeFiles(parsed[source], { history: history[source], unread: unread[source] }));
+    results.push(mergeFiles(parsed[source], { history: history[source], names, unread: unread[source] }));
   }
 
   const extraWarnings = results.length

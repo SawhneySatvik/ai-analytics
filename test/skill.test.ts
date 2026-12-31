@@ -29,10 +29,13 @@ describe("the skill", () => {
     expect(head.split("\n").map((l) => l.split(":")[0])).toEqual(["name", "description", "license", "compatibility"]);
   });
 
-  it("shows an example the command accepts", () => {
+  it("shows an example the command accepts once it is filled in, and refuses as it stands", () => {
     const year = buildTokenYear(hostileSnapshot(), parsePeriod("2026", Date.UTC(2026, 11, 31, 20))!);
-    const example = JSON.parse(page.match(/```json\n([\s\S]*?)```/)![1]);
-    expect(readStory(example, year, []).problems).toBeNull();
+    const example = page.match(/```json\n([\s\S]*?)```/)![1];
+    expect(readStory(JSON.parse(example.replace(/"<|>"/g, '"')), year, []).problems).toBeNull();
+    const pasted = readStory(JSON.parse(example), year, []).problems!;
+    expect(pasted).toHaveLength(5);
+    for (const p of pasted) expect(p).toContain("is still the example");
   });
 });
 

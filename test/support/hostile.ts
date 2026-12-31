@@ -12,7 +12,7 @@ import { claudeFile, claudeUsage, codexFile, codexUsage, event, lines, prompt, r
 
 export const SECRETS = [
   "acme-merger", "zebra-prompt", "zebra-title", "zebra-branch", "zebra-agent", "zebra-tool", "zebra-skill",
-  "zebra-server", "zebra-plugin", "zebra-model", "zebra-host", "zebra-session", "zebra-history", "zebra-reply", "jane.doe",
+  "zebra-server", "zebra-plugin", "zebra-effort", "zebra-model", "zebra-host", "zebra-session", "zebra-history", "zebra-reply", "jane.doe",
 ];
 
 const line = {
@@ -21,6 +21,7 @@ const line = {
   attributionSkill: "zebra-skill",
   attributionMcpServer: "zebra-server",
   attributionPlugin: "zebra-plugin",
+  effort: "zebra-effort",
   version: "2.1.0",
 };
 const usage = claudeUsage({ in: 50_000, out: 9_000, write: 40_000, read: 900_000 });
@@ -36,7 +37,7 @@ const MAIN = {
     reply("h2", usage, { line, model: "zebra-model-70b" }),
     reply("h3", usage, { line, model: "gpt-zebra-model" }),
     reply("h4", usage, { line, model: "claude-zebra-model-9" }),
-    reply("h5", usage, { line, model: "ft:gpt-6-sol:jane.doe::zebra-model" }),
+    reply("h5", usage, { line, model: "ft:gpt-6-sol:jane.doe::zebra-model", tools: [["t3", "mcp__zebra-server__zebra-tool"]] }),
     { ...reply("h6", usage, { line }), message: { ...reply("h6", usage).message, content: [{ type: "text", text: "zebra-reply" }] } },
   ),
 };

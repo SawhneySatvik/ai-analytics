@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildTokenYear } from "@/lib/tokenYear/build";
 import { parsePeriod } from "@/lib/tokenYear/period";
-import { compareText, spendIn, spendText } from "@/lib/tokenYear/spend";
+import { compareText, spendIn, spendText, type Named } from "@/lib/tokenYear/spend";
 import { hostileSnapshot, leaks } from "./support/hostile";
 import { claudeFile, claudeUsage, lines, prompt, reply } from "./support/logs";
 import { finalizeSnapshot } from "@/lib/snapshot";
@@ -27,7 +27,8 @@ describe("what drove the spend", () => {
     const total = buildTokenYear(snap, year).totals.listPrice;
     expect(total).toBeGreaterThan(0);
     expect(s.total).toBeCloseTo(total, 10);
-    for (const split of [s.models, s.tools, s.kinds, s.who, s.days, s.projects]) expect(sum(split)).toBeCloseTo(total, 10);
+    const whole = (n: Named) => [...n.rows, ...(n.rest ? [n.rest] : [])];
+    for (const split of [s.models, s.tools, s.kinds, whole(s.who), whole(s.skills), whole(s.servers), whole(s.efforts), s.days, s.projects]) expect(sum(split)).toBeCloseTo(total, 10);
   });
 
   it("prices each kind of token at its own rate", () => {
@@ -43,11 +44,12 @@ describe("what drove the spend", () => {
     expect(spendText(s, buildTokenYear(snap, year))).toContain("443K tokens went to models with no public price");
   });
 
-  it("names projects only when asked", () => {
+  it("names projects, skills, servers and subagents only when asked, and an unknown effort never", () => {
     const hostile = hostileSnapshot();
     const h = spendIn(hostile, year);
     expect(leaks(spendText(h, buildTokenYear(hostile, year)))).toEqual([]);
-    expect(leaks(spendText(h, buildTokenYear(hostile, year), true))).toEqual(["acme-merger"]);
+    expect(leaks(spendText(h, buildTokenYear(hostile, year), true)).sort()).toEqual(["acme-merger", "zebra-agent", "zebra-server", "zebra-skill"]);
+    expect(spendText(h, buildTokenYear(hostile, year))).toMatch(/By the effort asked for\n {2}Other: /);
   });
 });
 

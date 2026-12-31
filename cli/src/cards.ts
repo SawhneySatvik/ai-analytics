@@ -1,18 +1,33 @@
 // Cards as files. The picture is drawn here, on this machine, from outlines, so it
 // needs no fonts and no network.
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { renderCard, SIZE_IDS, TEMPLATES, type Card, type CardOptions, type Size, type TemplateId } from "@core/cards";
 import type { TokenYear } from "@core/tokenYear/types";
 
-/** PNG bytes, or null where the optional image renderer has no build. */
+/** WebAssembly, so one file serves every system and no part of the install can go missing quietly. */
+const renderer = async () => {
+  const { initWasm, Resvg } = await import("@resvg/resvg-wasm");
+  await initWasm(await readFile(createRequire(import.meta.url).resolve("@resvg/resvg-wasm/index_bg.wasm")));
+  return Resvg;
+};
+let started: ReturnType<typeof renderer> | undefined;
+
+/** PNG bytes, or null where the image renderer cannot start. */
 export async function toPng(svg: string): Promise<Uint8Array | null> {
   try {
-    const { Resvg } = await import("@resvg/resvg-js");
-    return new Resvg(svg, { font: { loadSystemFonts: false } }).render().asPng();
+    const Resvg = await (started ??= renderer());
+    const card = new Resvg(svg, { font: { loadSystemFonts: false } });
+    const image = card.render();
+    const png = image.asPng();
+    // This memory is outside what JavaScript cleans up.
+    image.free();
+    card.free();
+    return png;
   } catch {
     return null;
   }

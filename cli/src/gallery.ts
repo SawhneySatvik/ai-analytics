@@ -8,6 +8,7 @@ import { SIZES, type Size } from "@core/cards";
 import { escapeXml as esc } from "@core/cards/frame";
 import { PALETTES } from "@core/cards/palette";
 import { LINK_PRIVACY, linkContents, NOT_IN_LINK } from "@core/share/contents";
+import { called } from "@core/tokenYear/period";
 import { coverageDates } from "@core/tokenYear/words";
 import type { TokenYear } from "@core/tokenYear/types";
 import type { MadeCard } from "./cards.js";
@@ -49,7 +50,7 @@ ${image(c)}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Token Year, ${esc(coverageDates(year))}</title>
+<title>${esc(called(year.period.id).heading)}, ${esc(coverageDates(year))}</title>
 <style>
 :root { --paper: ${p.paper}; --ink: ${p.ink}; }
 * { box-sizing: border-box; }

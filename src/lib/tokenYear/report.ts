@@ -5,7 +5,7 @@ import { toShared } from "../cards/shared";
 import { fmtCompact, fmtNum } from "../format";
 import { placeholders, STORY_LIMITS, AUTHORS } from "./story";
 import type { TokenYear } from "./types";
-import { axisWords, busiestLine, coverageDates, coverageNotes, fmtDay, KEEP_HISTORY_TIP, pct, plural, TYPE_WORDS, twistWords } from "./words";
+import { axisWords, busiestLine, coverageDates, coverageNotes, fmtDay, keepHistoryTip, pct, plural, TYPE_WORDS, twistWords } from "./words";
 
 export interface Highlight {
   label: string;
@@ -37,19 +37,19 @@ export function highlights(y: TokenYear): { title: string; facts: string; rows: 
   return { title: totalLine(s), facts: factsLine(s), rows };
 }
 
-/** What to know before trusting the total. The history tip only when it would help. */
-export function caveats(y: TokenYear): string[] {
+/** What to know before trusting the total. The history tip only when it would help; `remembers` when the ledger is on. */
+export function caveats(y: TokenYear, remembers = false): string[] {
   const notes = coverageNotes(y);
   const claude = y.tools.some((t) => t.source === "claude");
-  return claude && (!y.coverage.complete || y.coverage.gaps) ? [...notes, KEEP_HISTORY_TIP] : notes;
+  return claude && (!y.coverage.complete || y.coverage.gaps) ? [...notes, keepHistoryTip(remembers)] : notes;
 }
 
-export function reportText(y: TokenYear): string {
+export function reportText(y: TokenYear, remembers = false): string {
   const h = highlights(y);
   if (!h) return `No activity in ${y.period.label}.`;
   const width = Math.max(...h.rows.map((r) => r.label.length)) + 2;
   const lines = [h.title, h.facts, "", ...h.rows.map((r) => `${r.label.padEnd(width)}${r.text}${r.detail ? ` (${r.detail.replace(/\.$/, "")})` : ""}`)];
-  const notes = caveats(y);
+  const notes = caveats(y, remembers);
   if (notes.length) lines.push("", "Before you trust the total:", ...notes.map((n) => `- ${n}`));
   return lines.join("\n");
 }
@@ -78,8 +78,32 @@ export function usageText(y: TokenYear): string {
   ].join("\n");
 }
 
+/** What a placeholder stands for, where its name does not say. */
+const MEANS: Record<string, string> = {
+  repliesPerPrompt: "yours, before they typed again",
+  listPrice: "at API prices, not a bill",
+  cacheHitRate: "of what went in was read again from cache",
+  helperShare: "of tokens went to subagents",
+  topModelShare: "of tokens",
+  busiestDay: "the day with the most tokens",
+  busiestWeekday: "the weekday of that day",
+  busiestHour: "the hour with the most prompts",
+  nightShare: "of prompts were typed from 8pm to 5am",
+  topDaysShare: "of tokens fell on the busiest tenth of days",
+  longestRunReplies: "to one prompt, subagents included",
+  longestRunTime: "of work on that prompt",
+};
+
+/** The figures behind the agent type, in the order of its axes. */
+const TYPE_FIGURES = ["repliesPerPrompt", "topDaysShare", "nightShare"];
+
 /** How an agent adds its own words, with every figure it may use. */
 export function storyGuide(y: TokenYear): string {
+  // A roast must not call someone hands off when the card next to it says hands on.
+  const means = (k: string) => {
+    const axis = y.type?.axes[TYPE_FIGURES.indexOf(k)];
+    return [MEANS[k], axis && `the Type card says "${axisWords(axis).verdict}"`].filter(Boolean).join("; ");
+  };
   const L = STORY_LIMITS;
   const example = { by: "claude", type: "...", twist: "...", roast: ["...", "..."], summary: "..." };
   return [
@@ -87,13 +111,13 @@ export function storyGuide(y: TokenYear): string {
     `  ${JSON.stringify(example)}`,
     `  by       who is writing: ${Object.keys(AUTHORS).join(", ")}`,
     `  type     under the agent type's name, up to ${L.type} characters`,
-    `  twist    under the plot twist, up to ${L.twist}`,
+    `  twist    their comeback under the plot twist, which the card already states, up to ${L.twist}`,
     `  roast    one to three lines, up to ${L.roast} each; the first is set largest`,
     `  summary  a few sentences for this person, not on any card, up to ${L.summary}`,
     "",
     "Write figures only as these placeholders. Digits, spelled-out numbers, links, emoji and",
     "project names are refused, because cards are public and must be right.",
-    ...Object.entries(placeholders(y)).map(([k, v]) => `  {{${k}}}${" ".repeat(Math.max(1, 20 - k.length))}${v}`),
+    ...Object.entries(placeholders(y)).map(([k, v]) => `  {{${k}}}${" ".repeat(Math.max(1, 20 - k.length))}${v}${means(k) && `  (${means(k)})`}`),
     "",
     "Say only what these figures show, and be specific to this person. Be kind: tease habits,","never skill, money, sleep or health.",
     "On a card, type and twist are read as the person speaking (I, my); the roast is you speaking to them.",

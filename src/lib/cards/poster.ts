@@ -4,8 +4,8 @@ import { fmtCompact } from "../format";
 import { fmtDay, plural } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { drawSwell, type Drawing } from "./lettering";
-import { PALETTES } from "./palette";
-import { dates, dayKeys, factsLine, GRID, strip, totalLine, whoLine } from "./parts";
+import { PALETTES, type Palette } from "./palette";
+import { countedLine, dates, dayKeys, drawKeys, EACH_DAY, GRID, keysWidth, strip, totalLine, whoLine } from "./parts";
 import { busiestIndex, dayAt, type SharedYear } from "./shared";
 import { drawText, measure } from "./type";
 
@@ -35,6 +35,9 @@ export interface YearArt {
   year: Drawing;
   /** Top left corner of the mascot, and the note beside it. */
   mascot: { x: number; y: number };
+  /** From where to where the two of them stand, and the top of whichever is higher. */
+  busy: [from: number, to: number];
+  top: number;
   note: string;
   dates: string;
 }
@@ -60,23 +63,49 @@ export function drawYear(s: SharedYear, g: Stage, ink: string, grow = 1): YearAr
   const beside = [mx + mw + pad, mx - pad - noteW].find(fits);
   // With tall days on both sides, the note goes over the mascot's head.
   const above = Math.max(left, Math.min(right - noteW, mx + mw / 2 - noteW / 2));
+  const noteX = beside ?? above;
   return {
     year,
     mascot: { x: mx, y: my },
-    note: drawText(text, beside ?? above, beside == null ? my - px * 1.5 : noteY, { face: "bold", size: month, fill: ink }),
+    busy: [Math.min(mx, noteX), Math.max(mx + mw, noteX + noteW)],
+    top: Math.max(0, Math.floor(my - px * 2 - month * 1.2)),
+    note: drawText(text, noteX, beside == null ? my - px * 1.5 : noteY, { face: "bold", size: month, fill: ink }),
     dates: dates(s, left, right, base + month * 1.35, year.dayWidth, month, ink),
   };
 }
 
-export function poster(s: SharedYear, size: Size, command: string): string {
+/** A path as it ends up, with how it starts for the drawing to begin from. */
+export const drawn = (to: string, from: string, fill: string) => (to ? `<path d="${to}" data-from="${from}" fill="${fill}"/>` : "");
+
+/** The same drawing for a page that plays it (see share/motion.ts): finished, and each part knows where it began. */
+export function playable(s: SharedYear, g: Stage, p: Palette): Pick<YearArt, "busy" | "top"> & { svg: string } {
+  const [end, start] = [drawYear(s, g, p.ink), drawYear(s, g, p.ink, 0)];
+  const x = (end.mascot.x + g.pixel * 6).toFixed(0);
+  const { year: a } = start;
+  const { year: b } = end;
+  return {
+    svg: `${drawn(b.days, a.days, p.day)}${drawn(b.nights, a.nights, p.night)}${drawn(b.letters, a.letters, p.ink)}<g data-lift="${(start.mascot.y - end.mascot.y).toFixed(1)}" data-x="${x}">${mascot(end.mascot.x, end.mascot.y, g.pixel, p.ink)}</g><g data-note data-x="${x}">${end.note}</g>${end.dates}`,
+    top: end.top,
+    busy: end.busy,
+  };
+}
+
+export function poster(s: SharedYear, size: Size, command: string, plays = false): string {
   const L = GRID[size];
   const p = PALETTES[s.type];
-  const art = drawYear(s, { left: L.m, right: SIZES[size].w - L.m, sky: L.sky, base: L.base, pixel: L.pixel, month: L.month }, p.ink);
-  const out =
-    `<path d="${art.year.days}" fill="${p.day}"/><path d="${art.year.nights}" fill="${p.night}"/><path d="${art.year.letters}" fill="${p.ink}"/>` +
-    mascot(art.mascot.x, art.mascot.y, L.pixel, p.ink) +
-    art.note +
-    art.dates +
-    strip(size, p, { line: whoLine(s), facts: factsLine(s), command, keys: dayKeys(p) });
-  return card(size, p, posterAlt(s), out);
+  const stage = { left: L.m, right: SIZES[size].w - L.m, sky: L.sky, base: L.base, pixel: L.pixel, month: L.month };
+  const still = () => {
+    const art = drawYear(s, stage, p.ink);
+    const svg = `<path d="${art.year.days}" fill="${p.day}"/><path d="${art.year.nights}" fill="${p.night}"/><path d="${art.year.letters}" fill="${p.ink}"/>${mascot(art.mascot.x, art.mascot.y, L.pixel, p.ink)}${art.note}${art.dates}`;
+    return { svg, busy: art.busy, top: art.top };
+  };
+  const art = plays ? playable(s, stage, p) : still();
+  const keys = dayKeys(p);
+  // On the wide card the key is up by the bars, in the corner away from the mascot, and leaves the last line to what was counted.
+  const corner = size === "wide";
+  const over = art.top > L.m + L.month * 0.4; // nothing else is that high up
+  const [before, after] = over ? [stage.right, 0] : [art.busy[0] - stage.left, stage.right - art.busy[1]];
+  const lead = keysWidth(keys, L.month, EACH_DAY) + L.month < Math.max(before, after) ? EACH_DAY : "";
+  const key = corner ? drawKeys(keys, before > after ? stage.left : stage.right - keysWidth(keys, L.month, lead), L.m, L.month, p.ink, lead) : "";
+  return card(size, p, posterAlt(s), art.svg + key + strip(size, p, { line: whoLine(s), facts: countedLine(s), command, ...(corner ? {} : { keys, lead: EACH_DAY }) }));
 }

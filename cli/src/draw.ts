@@ -1,13 +1,16 @@
 // What `agentmon year` and `agentmon mcp` do the same way: read a period and a
 // handle, and put the cards and their page in a folder.
 
+import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { HANDLE, toShared, type SharedYear } from "@core/cards";
 import { readLink, yearLink } from "@core/share/link";
 import { defaultPeriod, parsePeriod, type Period } from "@core/tokenYear/period";
+import { projectNames, readStory, type Story } from "@core/tokenYear/story";
 import type { TokenYear } from "@core/tokenYear/types";
+import type { Snapshot } from "@core/types";
 import { UsageError } from "./args.js";
 import { defaultFolder, makeCards, type MadeCard, type MakeOptions } from "./cards.js";
 import { writeGallery } from "./gallery.js";
@@ -17,6 +20,13 @@ export function readPeriod(text: string | undefined, name = "--period"): Period 
   const p = parsePeriod(text.toLowerCase());
   if (!p) throw new UsageError(`${name} cannot be "${text.slice(0, 40)}". Use a year like 2026, a month like 2026-12, or last-90d.`);
   if (!p.days) throw new UsageError(`${p.label} has not started yet.`);
+  return p;
+}
+
+/** A match is over one stretch of time, so a friend's link is answered with the period it is about. */
+export function readPeriodWith(rival: SharedYear | null, text: string | undefined, otherwise?: Period, name?: string): Period {
+  const p = text === undefined && !rival && otherwise ? otherwise : readPeriod(text ?? rival?.period, name);
+  if (rival && p.id !== rival.period) throw new UsageError(`That link is about ${parsePeriod(rival.period)?.label ?? rival.period}, and a match needs the same period on both sides. Leave out ${name ?? "--period"}.`);
   return p;
 }
 
@@ -41,6 +51,32 @@ export function linkFor(year: TokenYear, handle: string | null, rival: SharedYea
   return mine && yearLink(mine, rival);
 }
 
+const folderFor = (year: TokenYear, dir: string | undefined) => (dir ? resolve(dir) : defaultFolder(year.period.id));
+
+/** A story as it was written, with its placeholders, and as it reads today. */
+export interface Told extends Story {
+  source: unknown;
+}
+
+const KEPT = "story.json";
+
+/** The words kept with the cards last time, so drawing them again does not lose them. */
+export async function keptStory(year: TokenYear, dir: string | undefined, snap: Snapshot): Promise<Told | null> {
+  try {
+    const source: unknown = JSON.parse(await readFile(join(folderFor(year, dir), KEPT), "utf8"));
+    const { story } = readStory(source, year, projectNames(snap));
+    return story && { ...story, source };
+  } catch {
+    return null;
+  }
+}
+
+/** The lines that went on cards, for whoever cannot look at the pictures. */
+export function saidOnCards(story: Story | null): string[] {
+  const { type, twist, roast } = story?.words ?? {};
+  return [...(type ? [`Type: ${type}`] : []), ...(twist ? [`Plot twist: ${twist}`] : []), ...(roast?.lines.map((l) => `Roast: ${l}`) ?? [])];
+}
+
 export interface Drawn {
   folder: string;
   cards: MadeCard[];
@@ -48,12 +84,13 @@ export interface Drawn {
   link: string | null;
 }
 
-export async function drawCards(year: TokenYear, dir: string | undefined, o: MakeOptions, summary: string | null): Promise<Drawn> {
-  const wanted = dir ? resolve(dir) : defaultFolder(year.period.id);
+export async function drawCards(year: TokenYear, dir: string | undefined, o: Omit<MakeOptions, "words">, told: Told | null): Promise<Drawn> {
+  const wanted = folderFor(year, dir);
   const link = linkFor(year, o.handle ?? null, o.rival);
   const make = async (folder: string) => {
-    const cards = await makeCards(year, folder, { ...o, link });
-    return { folder, cards, link, page: await writeGallery(year, cards, folder, { summary, link, versus: !!o.rival }) };
+    const cards = await makeCards(year, folder, { ...o, link, words: told?.words });
+    if (told) await writeFile(join(folder, KEPT), `${JSON.stringify(told.source, null, 2)}\n`);
+    return { folder, cards, link, page: await writeGallery(year, cards, folder, { summary: told?.summary ?? null, link, versus: !!o.rival }) };
   };
   try {
     return await make(wanted);
