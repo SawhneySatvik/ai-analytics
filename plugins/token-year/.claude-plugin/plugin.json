@@ -1,0 +1,7 @@
+{
+  "name": "token-year",
+  "description": "Make your Token Year: a recap of your year with coding agents as cards to post, counted from your local logs.",
+  "author": { "name": "Satvik Sawhney" },
+  "homepage": "https://github.com/SawhneySatvik/ai-analytics",
+  "license": "MIT"
+}

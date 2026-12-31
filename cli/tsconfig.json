@@ -10,12 +10,13 @@
     "noEmit": true,
     "resolveJsonModule": true,
     "allowJs": false,
-    "lib": ["ES2023", "DOM"],
+    "lib": ["ES2024", "DOM"],
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
-      "@core/*": ["../src/lib/*"]
+      "@core/*": ["../src/lib/*"],
+      "@/*": ["../src/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx"]
 }

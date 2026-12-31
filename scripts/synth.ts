@@ -137,11 +137,30 @@ export const PROFILES = {
       return r() < 0.05 ? 0 : Math.max(1, Math.round((2 + i / 60) * wave * (0.6 + r())));
     },
     hour: (_d, r) => pick(r, [22, 23, 0, 0, 1, 1, 2, 3, 11, 14, 18, 21]),
-    turns: [4, 14],
-    steps: [4, 14],
+    turns: [2, 8],
+    steps: [8, 26],
     context: [60_000, 880_000],
     subagents: 0.5,
     projects: ["kernel", "compiler", "render-farm", "atlas", "scheduler", "evals", "gateway", "notebook", "crawler", "mesh"],
+  },
+  /** Hardly there until autumn, then a few enormous unattended runs. */
+  bursts: {
+    seed: 91,
+    start: "2026-04-03",
+    end: "2026-12-31",
+    codex: 0.4,
+    sessions: (d, _i, r) => {
+      if (inRange(d, "12-13", "12-21") || inRange(d, "12-26", "12-29")) return between(r, 5, 9);
+      if (inRange(d, "11-20", "11-23")) return between(r, 2, 6);
+      if (inRange(d, "11-01", "12-31")) return r() < 0.45 ? 1 : 0;
+      return r() < 0.09 ? 1 : 0;
+    },
+    hour: (_d, r) => pick(r, [11, 12, 15, 18, 21, 23, 0, 1, 2]),
+    turns: [1, 3],
+    steps: [25, 140],
+    context: [30_000, 900_000],
+    subagents: 0.6,
+    projects: ["simulator", "studio", "paper", "sandbox"],
   },
   /** A single afternoon. */
   oneDay: {
@@ -173,11 +192,18 @@ const TASKS = [
 ];
 const TOOLS = ["Read", "Read", "Edit", "Edit", "Bash", "Bash", "Bash", "Grep", "Glob", "Write", "WebFetch", "TodoWrite"];
 const AGENTS = ["Explore", "code-reviewer", "general-purpose"];
+const SKILLS = ["code-review", "code-review", "write-tests", "release-notes", "frontend-design"];
+const MCP_TOOLS = ["mcp__github__get_pull_request", "mcp__github__search_code", "mcp__playwright__browser_snapshot", "mcp__postgres__query"];
+const EFFORTS = ["medium", "high", "high", "high", "xhigh"];
+/** Older logs hold no effort and no skill, here as in life. */
+const NOTED_SINCE = "2026-05-20";
 const HOME = "/Users/demo/code";
 
 /** Everything one history leaves on disk: path inside the home folder → text. */
 export function synthesize(p: Profile): Map<string, string> {
   const r = rng(p.seed);
+  // Names have draws of their own, so that changing them moves no count.
+  const x = rng(p.seed + 7919);
   const files = new Map<string, string[]>();
   const add = (file: string, line: unknown) => {
     const lines = files.get(file) ?? files.set(file, []).get(file)!;
@@ -194,7 +220,7 @@ export function synthesize(p: Profile): Map<string, string> {
       const start = new Date(day);
       start.setHours(p.hour(day, r), between(r, 0, 59), between(r, 0, 59));
       const project = pick(r, p.projects.slice(0, Math.max(1, Math.ceil((p.projects.length * (i + 20)) / 200))));
-      const session = { id: id(), project, cwd: `${HOME}/${project}`, start: start.getTime(), limit: last.getTime() };
+      const session = { id: id(), project, cwd: `${HOME}/${project}`, start: start.getTime(), limit: last.getTime(), effort: key >= NOTED_SINCE ? pick(x, EFFORTS) : null };
       if (r() < p.codex) codexSession(session, at(CODEX, key));
       else claudeSession(session, at(CLAUDE, key));
     }
@@ -206,6 +232,12 @@ export function synthesize(p: Profile): Map<string, string> {
     cwd: string;
     start: number;
     limit: number;
+    effort: string | null;
+  }
+
+  function toolName(): string {
+    const name = pick(r, TOOLS);
+    return x() < 0.07 ? pick(x, MCP_TOOLS) : name;
   }
 
   function claudeSession(s: Session, models: Release) {
@@ -214,7 +246,7 @@ export function synthesize(p: Profile): Map<string, string> {
     let ts = s.start;
     const stamp = () => new Date(Math.min(ts, s.limit)).toISOString();
 
-    const respond = (file: string, model: string, context: number, agent: string | null) => {
+    const respond = (file: string, model: string, context: number, agent: string | null, skill: string | null) => {
       const wrote = between(r, 400, 9_000);
       const usage = {
         input_tokens: between(r, 2, 40),
@@ -229,7 +261,7 @@ export function synthesize(p: Profile): Map<string, string> {
       const message = `msg_${hex(24)}`;
       const base = { cwd: s.cwd, sessionId: s.id, version: "2.1.0", gitBranch: "main", isSidechain: !!agent };
       const blocks: unknown[] = [{ type: "text", text: "On it." }];
-      for (let n = between(r, 0, 2); n > 0; n--) blocks.push({ type: "tool_use", id: `toolu_${hex(24)}`, name: pick(r, TOOLS), input: {} });
+      for (let n = between(r, 0, 2); n > 0; n--) blocks.push({ type: "tool_use", id: `toolu_${hex(24)}`, name: toolName(), input: {} });
       // One line per content block, each repeating the usage: the real format.
       for (const block of blocks) {
         ts += between(r, 200, 4_000);
@@ -239,6 +271,8 @@ export function synthesize(p: Profile): Map<string, string> {
           timestamp: stamp(),
           ...base,
           ...(agent ? { attributionAgent: agent } : {}),
+          ...(s.effort ? { effort: s.effort } : {}),
+          ...(skill ? { attributionSkill: skill } : {}),
           message: { id: message, role: "assistant", model, content: [block], usage },
         });
       }
@@ -249,6 +283,7 @@ export function synthesize(p: Profile): Map<string, string> {
     const title = pick(r, TASKS);
     for (let turn = between(r, ...p.turns); turn > 0; turn--) {
       const text = turn === 1 ? "looks good, ship it" : pick(r, TASKS);
+      const skill = s.effort && x() < 0.25 ? pick(x, SKILLS) : null;
       add(main, {
         type: "user",
         uuid: id(),
@@ -262,7 +297,7 @@ export function synthesize(p: Profile): Map<string, string> {
       add(".claude/history.jsonl", { display: text, timestamp: ts, project: s.cwd, sessionId: s.id });
       for (let step = between(r, ...p.steps); step > 0; step--) {
         ts += between(r, 4_000, 60_000);
-        context += respond(main, models.main, context, null);
+        context += respond(main, models.main, context, null, skill);
         if (context > p.context[1]) context = p.context[0]; // compacted
       }
       if (r() < p.subagents) {
@@ -272,7 +307,7 @@ export function synthesize(p: Profile): Map<string, string> {
         let small = p.context[0];
         for (let step = between(r, ...p.steps); step > 0; step--) {
           ts += between(r, 2_000, 20_000);
-          small += respond(`${folder}/${s.id}/subagents/${name}.jsonl`, models.helper, small, agent);
+          small += respond(`${folder}/${s.id}/subagents/${name}.jsonl`, models.helper, small, agent, null);
         }
       }
       ts += between(r, 20_000, 900_000);
@@ -291,7 +326,7 @@ export function synthesize(p: Profile): Map<string, string> {
       add(file, { timestamp: new Date(Math.min(ts, s.limit)).toISOString(), type, payload });
 
     log("session_meta", { id: s.id, session_id: s.id, cwd: s.cwd, cli_version: "0.140.0", source: "cli", git: { branch: "main" } });
-    log("turn_context", { cwd: s.cwd, model: models.main, effort: "high" });
+    log("turn_context", { cwd: s.cwd, model: models.main, ...(s.effort ? { effort: s.effort } : {}) });
     let context = between(r, p.context[0], p.context[0] * 2);
     const total = { input_tokens: 0, cached_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0, total_tokens: 0 };
     for (let turn = between(r, ...p.turns); turn > 0; turn--) {

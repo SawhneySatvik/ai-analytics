@@ -72,8 +72,9 @@ export function finalizeSnapshot(
   const messages: MessageRecord[] = [];
   const prompts: PromptRecord[] = [];
   const sessionMeta: Record<string, SessionMeta> = {};
-  const history: HistoryEntry[] = [];
+  const history: HistoryEntry[] = []; // holds what was typed, so it goes no further than this function
   const unread: UnreadFile[] = [];
+  const kept: DataHealth["kept"] = [];
   const unpriced = new Map<string, DataHealth["unpriced"][number]>();
   const d = { fileCount: 0, lineCount: 0, assistantLineCount: 0, duplicateLineCount: 0, malformedLineCount: 0 };
 
@@ -105,6 +106,7 @@ export function finalizeSnapshot(
     for (const p of res.prompts) prompts.push({ ...p, projectPath: home(p.projectPath) });
     for (const h of res.history) history.push(h);
     for (const u of res.unread) unread.push(u);
+    if (res.kept?.files) kept.push(res.kept);
     for (const [id, s] of res.sessionMeta) {
       sessionMeta[id] = {
         ...s,
@@ -126,6 +128,7 @@ export function finalizeSnapshot(
     unread: groupUnread(unread),
     unpriced: [...unpriced.values()].sort((a, b) => b.tokens - a.tokens),
     malformedLines: d.malformedLineCount,
+    kept,
   };
 
   return {
@@ -135,7 +138,9 @@ export function finalizeSnapshot(
     prompts,
     health,
     sessionMeta,
-    history,
+    // Claude Code deletes session logs after a while but keeps its list of typed prompts.
+    // Prompts whose session is gone show that there was more.
+    lostPrompts: history.filter((h) => h.source === "claude" && h.sessionId && !sessionMeta[h.sessionId] && !h.display.startsWith("/")).map((h) => h.timestamp),
     ...d,
     distinctMessageCount: messages.reduce((n, m) => n + (m.isAdvisor ? 0 : 1), 0),
     warnings: [...(opts?.extraWarnings ?? []), ...healthWarnings(health)],

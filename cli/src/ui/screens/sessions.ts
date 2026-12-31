@@ -1,0 +1,68 @@
+import { SESSION_SORTS } from "@core/explore";
+import { fmtCompact, fmtNum } from "@core/format";
+import { sourceLabel } from "@core/models";
+import { price, sessionLength, sessionName as nameOf, sessionTimes, shortDay } from "@core/phrases";
+import type { SessionRecord } from "@core/types";
+import { plural } from "@core/tokenYear/words";
+import { tok } from "../../data.js";
+import { ranking, spark } from "../charts.js";
+import { clean, line, span, wrap, type Line } from "../line.js";
+import type { Column } from "../table.js";
+import { heading, listScreen, pair, priceLine, stack, unpricedNote, type Props, type Screen } from "./common.js";
+import { madeOf, nothing } from "./spend.js";
+
+const sessionName = (s: SessionRecord) => clean(nameOf(s));
+
+function detail(p: Props, s: SessionRecord, width: number): Line[] {
+  const { theme, view } = p;
+  const cut = view.session(s.sessionId);
+  const tokens = tok(s.usage);
+  const replies = cut.replies();
+  const helpers = cut.subagents();
+  return stack(
+    [
+      ...wrap(heading(theme, sessionName(s)), width),
+      ...wrap(line(span(`${clean(s.projectName)}, ${sourceLabel(s.source)}. ${sessionTimes(s)}${s.durationMs >= 60_000 ? ` (${sessionLength(s)})` : ""}`, theme.muted)), width),
+    ],
+    [
+      ...wrap(priceLine(theme, s, tokens), width),
+      ...wrap(line(`${fmtCompact(tokens)} tokens in ${plural(s.messageCount, "reply", "replies")}${s.userPromptCount ? ` to ${plural(s.userPromptCount, "prompt")}` : ""}`), width),
+      ...(s.unpriced && s.unpriced < tokens ? wrap(unpricedNote(theme, s.unpriced), width, 2) : []),
+    ],
+    replies.length > 2 ? [heading(theme, "Tokens, reply by reply"), line(span(spark(replies, Math.min(width, 80)), theme.accent)), line(span(`The largest is ${fmtCompact(Math.max(...replies))}.`, theme.muted))] : [],
+    ...pair(width, (w) => madeOf(p, cut, w, "model"), (w) => madeOf(p, cut, w, "kind")),
+    ...pair(
+      width,
+      (w) => ranking(theme, "Tool calls", [fmtNum(s.toolCallCount)], cut.tools().slice(0, 8).map((t) => ({ name: clean(t.name), value: t.count, figures: [fmtNum(t.count)] })), w),
+      (w) => ranking(theme, "Subagents", ["Tokens"], helpers.slice(0, 8).map((h) => ({ name: clean(h.agentType), value: h.tokens, figures: [fmtCompact(h.tokens)] })), w),
+    ),
+  );
+}
+
+export function sessions(p: Props): Screen {
+  const { theme, view } = p;
+  const rows = view.sessions();
+  if (!rows.length) return { lines: nothing(p), stage: {} };
+  const columns: Column<SessionRecord>[] = [
+    { head: "Last used", width: 11, drop: 5, cell: (s) => shortDay(s.lastTs), sorts: ["recent"], style: () => theme.muted },
+    { head: "Session", width: 26, grow: true, cell: sessionName, style: (s) => (s.title ? {} : theme.muted) },
+    { head: "Project", width: 14, drop: 3, cell: (s) => s.projectName, style: () => theme.muted },
+    { head: "Agent", width: 11, drop: 1, cell: (s) => sourceLabel(s.source), style: () => theme.muted },
+    { head: "Length", width: 8, right: true, drop: 2, cell: sessionLength, sorts: ["length"], style: () => theme.muted },
+    { head: "Tokens", width: 8, right: true, drop: 4, cell: (s) => fmtCompact(tok(s.usage)), sorts: ["tokens"] },
+    { head: "List price", width: 12, right: true, cell: (s) => price(s, tok(s.usage)), sorts: ["cost"] },
+  ];
+  return listScreen(p, {
+    id: "sessions",
+    head: [],
+    rows,
+    sorts: SESSION_SORTS,
+    columns,
+    keyOf: (s) => s.sessionId,
+    fields: (s) => [s.title, s.projectName, sourceLabel(s.source), ...s.models.map((m) => m.label)],
+    detail: (s, w) => detail(p, s, w),
+    only: (s) => ({ do: "only", what: "project", key: s.projectPath, label: s.projectName }),
+    noun: ["session", "sessions"],
+    share: 0.6,
+  });
+}

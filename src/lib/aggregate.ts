@@ -9,14 +9,11 @@ import {
   totalTokens,
 } from "./usage";
 import type {
-  DailyRecord,
   Filters,
-  HistoryEntry,
   MessageRecord,
   ModelRecord,
   ModelTag,
   ProjectRecord,
-  PromptRecord,
   SessionMeta,
   SessionRecord,
   Source,
@@ -32,10 +29,19 @@ const turns = (m: MessageRecord) => (m.isAdvisor ? 0 : 1);
 
 const two = (n: number) => (n < 10 ? `0${n}` : String(n));
 
+/** No time zone starts a day off a quarter hour, and most replies share theirs with another. */
+const QUARTER = 900_000;
+const dates = new Map<number, string>();
+
 /** YYYY-MM-DD in the machine's local timezone (matches user intuition). */
 export function dateKey(ts: number): string {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  const quarter = Math.floor(ts / QUARTER);
+  let key = dates.get(quarter);
+  if (!key) {
+    const d = new Date(quarter * QUARTER);
+    dates.set(quarter, (key = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`));
+  }
+  return key;
 }
 
 /** Every date from `first` to `last`, inclusive, as local YYYY-MM-DD keys. */
@@ -59,22 +65,10 @@ export function applyFilters(messages: MessageRecord[], f: Filters): MessageReco
     if (f.project && m.projectPath !== f.project) return false;
     if (f.source && m.source !== f.source) return false;
     if (f.model && m.model !== f.model) return false;
-    if (f.branch && m.gitBranch !== f.branch) return false;
     if (f.scope === "main" && m.isSidechain) return false;
     if (f.scope === "subagent" && !m.isSidechain) return false;
     return true;
   });
-}
-
-/** Prompts have no model, branch or subagent, so only the other filters apply. */
-export function applyPromptFilters(prompts: PromptRecord[], f: Filters): PromptRecord[] {
-  return prompts.filter(
-    (p) =>
-      (f.from == null || p.ts >= f.from) &&
-      (f.to == null || p.ts <= f.to) &&
-      (!f.project || p.projectPath === f.project) &&
-      (!f.source || p.source === f.source),
-  );
 }
 
 // ── headline summary ─────────────────────────────────────────────────────────
@@ -159,47 +153,6 @@ export function summarize(messages: MessageRecord[]): Summary {
     webSearch: usage.webSearch,
     webFetch: usage.webFetch,
   };
-}
-
-// ── daily time series ────────────────────────────────────────────────────────
-
-export function dailySeries(messages: MessageRecord[]): DailyRecord[] {
-  const map = new Map<string, DailyRecord & { _sessions: Set<string> }>();
-  for (const m of messages) {
-    if (m.ts <= 0) continue;
-    const date = dateKey(m.ts);
-    let d = map.get(date);
-    if (!d) {
-      d = {
-        date,
-        usage: emptyUsage(),
-        cost: 0,
-        messageCount: 0,
-        toolCallCount: 0,
-        sessionCount: 0,
-        tokensByModel: {},
-        tokensBySource: {},
-        _sessions: new Set<string>(),
-      };
-      map.set(date, d);
-    }
-    addUsage(d.usage, m.usage);
-    d.cost += m.cost;
-    d.messageCount += turns(m);
-    d.toolCallCount += m.toolCalls.length;
-    d._sessions.add(m.sessionId);
-    const tt = totalTokens(m.usage);
-    d.tokensByModel[m.model] = (d.tokensByModel[m.model] ?? 0) + tt;
-    d.tokensBySource[m.source] = (d.tokensBySource[m.source] ?? 0) + tt;
-  }
-  const out = [...map.values()].map((d) => {
-    d.sessionCount = d._sessions.size;
-    const { _sessions, ...rest } = d;
-    void _sessions;
-    return rest;
-  });
-  out.sort((a, b) => a.date.localeCompare(b.date));
-  return out;
 }
 
 // ── breakdowns ───────────────────────────────────────────────────────────────
@@ -288,6 +241,7 @@ export function projectBreakdown(messages: MessageRecord[]): ProjectRecord[] {
         toolCallCount: 0,
         usage: emptyUsage(),
         cost: 0,
+        unpriced: 0,
         firstTs: m.ts || Infinity,
         lastTs: m.ts || -Infinity,
         _sessions: new Set<string>(),
@@ -298,6 +252,7 @@ export function projectBreakdown(messages: MessageRecord[]): ProjectRecord[] {
     p.toolCallCount += m.toolCalls.length;
     addUsage(p.usage, m.usage);
     p.cost += m.cost;
+    if (!m.priced) p.unpriced += totalTokens(m.usage);
     p._sessions.add(m.sessionId);
     if (m.ts > 0) {
       if (m.ts < p.firstTs) p.firstTs = m.ts;
@@ -343,6 +298,7 @@ export function sessionList(
         models: [],
         usage: emptyUsage(),
         cost: 0,
+        unpriced: 0,
         subagentMessageCount: 0,
         isResumed: (meta?.fileCount ?? 1) > 1,
         title: meta?.title ?? null,
@@ -354,6 +310,7 @@ export function sessionList(
     s.toolCallCount += m.toolCalls.length;
     addUsage(s.usage, m.usage);
     s.cost += m.cost;
+    if (!m.priced) s.unpriced += totalTokens(m.usage);
     const tag = tagOf(m);
     if (!s._models.has(tag.key)) s._models.set(tag.key, tag);
     if (m.isSidechain) s.subagentMessageCount += turns(m);
@@ -373,7 +330,7 @@ export function sessionList(
   return out;
 }
 
-// ── tools, subagents, branches, tiers ────────────────────────────────────────
+// ── tools and subagents ──────────────────────────────────────────────────────
 
 export interface ToolStat {
   name: string;
@@ -426,189 +383,4 @@ export function subagentBreakdown(messages: MessageRecord[]): SubagentStat[] {
     s.cost += m.cost;
   }
   return [...map.values()].sort((a, b) => b.tokens - a.tokens);
-}
-
-export function branchBreakdown(messages: MessageRecord[]): {
-  branch: string;
-  messageCount: number;
-  tokens: number;
-  cost: number;
-}[] {
-  const map = new Map<string, { branch: string; messageCount: number; tokens: number; cost: number }>();
-  for (const m of messages) {
-    const key = m.gitBranch || "(none)";
-    let b = map.get(key);
-    if (!b) {
-      b = { branch: key, messageCount: 0, tokens: 0, cost: 0 };
-      map.set(key, b);
-    }
-    b.messageCount += turns(m);
-    b.tokens += totalTokens(m.usage);
-    b.cost += m.cost;
-  }
-  return [...map.values()].sort((a, b) => b.tokens - a.tokens);
-}
-
-export function speedBreakdown(messages: MessageRecord[]): {
-  speed: string;
-  messageCount: number;
-  tokens: number;
-}[] {
-  const map = new Map<string, { speed: string; messageCount: number; tokens: number }>();
-  for (const m of messages) {
-    const key = m.speed || "unknown";
-    let s = map.get(key);
-    if (!s) {
-      s = { speed: key, messageCount: 0, tokens: 0 };
-      map.set(key, s);
-    }
-    s.messageCount += turns(m);
-    s.tokens += totalTokens(m.usage);
-  }
-  return [...map.values()].sort((a, b) => b.messageCount - a.messageCount);
-}
-
-// ── activity heatmap (hour × weekday) ────────────────────────────────────────
-
-export interface HeatCell {
-  weekday: number; // 0=Sun..6=Sat
-  hour: number; // 0..23
-  messages: number;
-  tokens: number;
-}
-
-export function hourWeekdayHeatmap(messages: MessageRecord[]): {
-  cells: HeatCell[];
-  hourTotals: number[];
-  weekdayTotals: number[];
-} {
-  const grid = new Map<string, HeatCell>();
-  const hourTotals = new Array(24).fill(0);
-  const weekdayTotals = new Array(7).fill(0);
-  for (const m of messages) {
-    if (m.ts <= 0) continue;
-    const d = new Date(m.ts);
-    const weekday = d.getDay();
-    const hour = d.getHours();
-    const key = `${weekday}:${hour}`;
-    let c = grid.get(key);
-    if (!c) {
-      c = { weekday, hour, messages: 0, tokens: 0 };
-      grid.set(key, c);
-    }
-    c.messages += turns(m);
-    c.tokens += totalTokens(m.usage);
-    hourTotals[hour] += turns(m);
-    weekdayTotals[weekday] += turns(m);
-  }
-  return { cells: [...grid.values()], hourTotals, weekdayTotals };
-}
-
-// ── command history ──────────────────────────────────────────────────────────
-
-export function commandStats(
-  history: HistoryEntry[],
-  f: Filters,
-): {
-  topCommands: { command: string; count: number }[];
-  totalPrompts: number;
-  totalCommands: number;
-} {
-  const counts = new Map<string, number>();
-  let totalPrompts = 0;
-  let totalCommands = 0;
-  for (const h of history) {
-    if (f.from != null && h.timestamp < f.from) continue;
-    if (f.to != null && h.timestamp > f.to) continue;
-    if (f.project && h.project !== f.project) continue;
-    if (f.source && h.source !== f.source) continue;
-    const d = h.display.trim();
-    if (d.startsWith("/")) {
-      const cmd = d.split(/\s+/)[0];
-      counts.set(cmd, (counts.get(cmd) ?? 0) + 1);
-      totalCommands++;
-    } else {
-      totalPrompts++;
-    }
-  }
-  const topCommands = [...counts.entries()]
-    .map(([command, count]) => ({ command, count }))
-    .sort((a, b) => b.count - a.count);
-  return { topCommands, totalPrompts, totalCommands };
-}
-
-// ── per-session timeline (drill-down) ────────────────────────────────────────
-
-export interface TimelinePoint {
-  ts: number;
-  timestamp: string;
-  model: string;
-  modelLabel: string;
-  input: number;
-  output: number;
-  cacheCreate: number;
-  cacheRead: number;
-  cost: number;
-  tools: string[];
-  isSidechain: boolean;
-  agentType: string | null;
-}
-
-export function sessionTimeline(messages: MessageRecord[]): TimelinePoint[] {
-  return messages
-    .slice()
-    .sort((a, b) => a.ts - b.ts)
-    .map((m) => ({
-      ts: m.ts,
-      timestamp: m.timestamp,
-      model: m.model,
-      modelLabel: m.modelLabel,
-      input: m.usage.input,
-      output: m.usage.output,
-      cacheCreate: m.usage.cacheCreate,
-      cacheRead: m.usage.cacheRead,
-      cost: m.cost,
-      tools: m.toolCalls,
-      isSidechain: m.isSidechain,
-      agentType: m.agentType,
-    }));
-}
-
-// ── filter option lists (computed over the unfiltered snapshot) ───────────────
-
-export interface FilterOptions {
-  projects: { path: string; name: string; tokens: number }[];
-  sources: { source: Source; label: string }[];
-  models: { key: string; label: string }[];
-  branches: string[];
-  minTs: number | null;
-  maxTs: number | null;
-}
-
-export function filterOptions(messages: MessageRecord[]): FilterOptions {
-  const projects = projectBreakdown(messages).map((p) => ({
-    path: p.projectPath,
-    name: p.projectName,
-    tokens: totalTokens(p.usage),
-  }));
-  const sources = sourceBreakdown(messages).map((s) => ({ source: s.source, label: s.label }));
-  const models = modelBreakdown(messages).map((m) => ({ key: m.key, label: m.label }));
-  const branchSet = new Set<string>();
-  let minTs: number | null = null;
-  let maxTs: number | null = null;
-  for (const m of messages) {
-    if (m.gitBranch) branchSet.add(m.gitBranch);
-    if (m.ts > 0) {
-      if (minTs == null || m.ts < minTs) minTs = m.ts;
-      if (maxTs == null || m.ts > maxTs) maxTs = m.ts;
-    }
-  }
-  return {
-    projects,
-    sources,
-    models,
-    branches: [...branchSet].sort(),
-    minTs,
-    maxTs,
-  };
 }

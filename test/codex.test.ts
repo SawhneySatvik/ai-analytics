@@ -62,9 +62,10 @@ describe("threads", () => {
     expect(snap.prompts).toHaveLength(0);
   });
 
-  it("names the session after the first real prompt, in either format", () => {
+  it("counts real prompts only, in either format, and keeps nothing of what they say", () => {
     const old = codexFile(NAME, meta(), event("event_msg", { type: "user_message", message: "<environment_context>x</environment_context>" }), event("event_msg", { type: "user_message", message: "fix the  cart" }), turn(), record("r1", codexUsage(1, 0, 1)));
-    expect(old).toMatchObject({ title: "fix the cart", prompts: [expect.anything()] });
+    expect(old.prompts).toHaveLength(1);
+    expect(JSON.stringify(old)).not.toMatch(/fix the|cart/);
     const item = (id: string) => event("event_msg", { type: "item_completed", item: { type: "UserMessage", id, content: [{ type: "text", text: "fix the cart" }] } });
     expect(codexFile(NAME, meta(), item("i1"), item("i1")).prompts).toHaveLength(1);
   });
@@ -82,12 +83,29 @@ describe("threads", () => {
   });
 });
 
+describe("MCP servers", () => {
+  it("are credited with the response that reads their answer", () => {
+    const snap = snapshotOf(
+      codexFile(
+        "rollout-a.jsonl",
+        event("session_meta", { id: "a", cwd: "/work/shop" }),
+        event("turn_context", { model: "gpt-6-sol", effort: "low" }),
+        event("response_item", { type: "function_call", namespace: "mcp__github", name: "search", call_id: "c1" }, 1),
+        event("token_usage_record", { response_id: "r1", usage: codexUsage(100, 0, 1) }, 2),
+        event("token_usage_record", { response_id: "r2", usage: codexUsage(100, 0, 1) }, 3),
+        event("token_usage_record", { response_id: "r3", usage: codexUsage(100, 0, 1) }, 4),
+      ),
+    );
+    expect(snap.messages.map((m) => [m.mcpServer, m.effort])).toEqual([[null, "low"], ["github", "low"], [null, "low"]]);
+  });
+});
+
 describe("compressed sessions", () => {
   it("reads .jsonl.zst like .jsonl", async () => {
     const text = lines(meta(), turn(), record("r1", codexUsage(1000, 0, 50)));
     const dir = mkdtempSync(join(tmpdir(), "agentmon-"));
     writeFileSync(join(dir, `${NAME}.zst`), zstdCompressSync(text));
-    const parsed = await parseFile({ kind: "codex", path: join(dir, `${NAME}.zst`), name: `${NAME}.zst` });
+    const { file: parsed } = await parseFile({ kind: "codex", path: join(dir, `${NAME}.zst`), name: `${NAME}.zst` });
     expect(sum(parsed.messages)).toBe(1050);
   });
 
@@ -100,5 +118,28 @@ describe("compressed sessions", () => {
 
   it("reads one copy of a session caught halfway through compression or archiving", () => {
     expect(uniqueRollouts([`/c/archived_sessions/${NAME}.zst`, `/c/sessions/2026/${NAME}`, `/c/sessions/2026/${NAME}.zst`, "/c/sessions/notes.jsonl"])).toEqual([`/c/sessions/2026/${NAME}`]);
+  });
+});
+
+describe("an answer to a question", () => {
+  const typed = (text: string) => event("response_item", { type: "message", role: "user", id: "a1", content: [{ type: "input_text", text }] }, 5);
+
+  it("is kept apart from prompts, however it is logged", () => {
+    const f = codexFile(
+      NAME, meta(), turn(),
+      event("event_msg", { type: "user_message", message: "fix the cart" }),
+      event("response_item", { type: "function_call", name: "request_user_input", call_id: "c1", arguments: "{}" }, 1),
+      event("response_item", { type: "function_call_output", call_id: "c1", output: "blue" }, 2),
+      event("response_item", { type: "function_call", name: "exec", call_id: "c2", arguments: "{}" }, 3),
+      event("response_item", { type: "function_call_output", call_id: "c2", output: "ok" }, 4),
+      typed('<send_user_message_question_reply id="q">blue</send_user_message_question_reply>'),
+      record("r1", codexUsage(1, 0, 1), 6),
+    );
+    expect(f.prompts.map((p) => !!p.answer)).toEqual([false, true, true]);
+    expect(snapshotOf(f).sessionMeta.root.userPromptCount).toBe(1);
+  });
+
+  it("is not mistaken for context the tool adds", () => {
+    expect(codexFile(NAME, meta(), typed("<environment_context>x</environment_context>")).prompts).toHaveLength(0);
   });
 });

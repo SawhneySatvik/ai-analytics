@@ -1,0 +1,12 @@
+{
+  "name": "agentmon",
+  "owner": { "name": "Satvik Sawhney" },
+  "description": "Your Token Year and your coding agent usage, counted on your own machine.",
+  "plugins": [
+    {
+      "name": "token-year",
+      "source": "./plugins/token-year",
+      "description": "Make your Token Year: a recap of your year with coding agents as cards to post, counted from your local logs."
+    }
+  ]
+}

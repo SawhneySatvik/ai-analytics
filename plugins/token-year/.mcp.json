@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "agentmon": { "command": "npx", "args": ["-y", "agentmon@latest", "mcp"] }
+  }
+}

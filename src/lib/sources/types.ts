@@ -2,7 +2,7 @@
 // makes parsing easy to run in a worker, and easy to cache per file); merge.ts
 // then combines files, counting every response once.
 
-import type { HistoryEntry, MessageRecord, PromptRecord, SessionMeta, Source } from "../types";
+import type { HistoryEntry, KeptLogs, MessageRecord, PromptRecord, SessionMeta, Source } from "../types";
 
 /** A message before its cost is known. `recordedCost` is what the tool itself logged. */
 export type RawMessage = Omit<MessageRecord, "cost" | "priced"> & { recordedCost?: number };
@@ -31,7 +31,7 @@ export interface ParsedFile {
   lastTs: number;
   title: string | null;
   titleRank: TitleRank;
-  prompts: { id: string; ts: number }[];
+  prompts: { id: string; ts: number; answer?: true }[];
   messages: ParsedMessage[];
   lines: number;
   assistantLines: number;
@@ -46,14 +46,27 @@ export interface UnreadFile {
   reason: string;
 }
 
-/** Files that affect the cache signature for a source (mtime/size are hashed). */
+/** Where reading a growing log stopped, and everything the parser knew by then. */
+export interface Place {
+  /** bytes read, up to the end of a line */
+  at: number;
+  /** what the file held just before `at`, to tell one that grew from one that was rewritten */
+  mark: string;
+  state: Uint8Array;
+}
+
+export interface LogFile {
+  path: string;
+  size: number;
+  mtime: number;
+}
+
+/** What a source has on disk. A change in any of it means the snapshot is out of date. */
 export interface DiscoverResult {
   source: Source;
-  present: boolean;
-  /** transcript/db files whose mtime+size invalidate the cache */
-  sigPaths: string[];
-  /** auxiliary files (history, etc.) also folded into the signature */
-  historyPaths: string[];
+  logs: LogFile[];
+  /** other files that matter, such as the list of typed prompts */
+  extra: LogFile[];
 }
 
 export interface LoaderDiagnostics {
@@ -70,6 +83,8 @@ export interface LoaderResult {
   sessionMeta: Map<string, SessionMeta>;
   history: HistoryEntry[];
   unread: UnreadFile[];
+  /** logs counted from the ledger; none without one */
+  kept?: KeptLogs | null;
   diagnostics: LoaderDiagnostics;
 }
 

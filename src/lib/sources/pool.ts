@@ -6,10 +6,10 @@ import { Worker } from "node:worker_threads";
 import fsp from "node:fs/promises";
 
 import type { Source } from "../types";
-import { parseFile, type ParseJob } from "./parseFile";
-import type { ParsedFile, UnreadFile } from "./types";
+import { parseFile, type FileRead, type ParseJob } from "./parseFile";
+import type { UnreadFile } from "./types";
 
-export type WorkerReply = { ok: true; file: ParsedFile } | { ok: false; error: string };
+export type WorkerReply = { ok: true; read: FileRead } | { ok: false; error: string };
 
 export interface ParseProgress {
   source: Source;
@@ -39,7 +39,7 @@ export async function parseAll(
   source: Source,
   jobs: ParseJob[],
   minBytesForWorkers = MIN_BYTES_FOR_WORKERS,
-): Promise<{ files: ParsedFile[]; unread: UnreadFile[] }> {
+): Promise<{ read: Map<string, FileRead>; unread: UnreadFile[] }> {
   const sized = await Promise.all(
     jobs.map(async (job) => ({ job, bytes: await fsp.stat(job.path).then((s) => s.size, () => 0) })),
   );
@@ -47,13 +47,13 @@ export async function parseAll(
   sized.sort((a, b) => b.bytes - a.bytes || a.job.path.localeCompare(b.job.path));
   const totalBytes = sized.reduce((n, s) => n + s.bytes, 0);
 
-  const files: ParsedFile[] = [];
+  const read = new Map<string, FileRead>();
   const unread: UnreadFile[] = [];
   let done = 0;
   let bytes = 0;
   const settle = (i: number, r: WorkerReply) => {
     const { job, bytes: size } = sized[i];
-    if (r.ok) files.push(r.file);
+    if (r.ok) read.set(job.path, r.read);
     else unread.push({ source, file: job.path, bytes: size, reason: r.error });
     done++;
     bytes += size;
@@ -61,7 +61,7 @@ export async function parseAll(
   };
   const inProcess = async (i: number) => {
     try {
-      settle(i, { ok: true, file: await parseFile(sized[i].job) });
+      settle(i, { ok: true, read: await parseFile(sized[i].job) });
     } catch (e) {
       settle(i, { ok: false, error: reason(e) });
     }
@@ -71,7 +71,7 @@ export async function parseAll(
   const url = workerUrl;
   if (!url || totalBytes < minBytesForWorkers) {
     while (next < sized.length) await inProcess(next++);
-    return { files, unread };
+    return { read, unread };
   }
 
   const count = Math.min(sized.length, Math.max(1, Math.min(8, availableParallelism() - 1)));
@@ -111,5 +111,5 @@ export async function parseAll(
       await worker?.terminate();
     }),
   );
-  return { files, unread };
+  return { read, unread };
 }

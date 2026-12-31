@@ -1,11 +1,12 @@
-import { existsSync, statSync } from "node:fs";
-
-import { OPENCODE_DB_FILE } from "../paths";
+import { withKept } from "../ledger/readLogs";
 import { identifyModel } from "../models";
-import { projectRoot } from "../projectPath";
-import { emptyUsage } from "../usage";
+import { OPENCODE_DATA_DIR, OPENCODE_DB_FILE } from "../paths";
 import type { TokenUsage } from "../types";
-import { emptyDiagnostics, type DiscoverResult, type LoaderResult, type SourceLoader } from "./types";
+import { emptyUsage, totalTokens } from "../usage";
+import { statAll } from "./fsutil";
+import { mergeFiles } from "./merge";
+import { hasTable, openDatabase, type Database } from "./sqlite";
+import { newParsedFile, type DiscoverResult, type LoaderResult, type ParsedFile, type SourceLoader, type UnreadFile } from "./types";
 
 // ── format ───────────────────────────────────────────────────────────────────
 // OpenCode persists everything in a SQLite DB (~/.local/share/opencode/opencode.db):
@@ -22,31 +23,6 @@ import { emptyDiagnostics, type DiscoverResult, type LoaderResult, type SourceLo
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
-
-// Minimal structural view of node:sqlite (typed locally so it compiles even
-// where @types/node lacks the experimental module).
-interface SqliteStmt {
-  all(...params: unknown[]): Record<string, unknown>[];
-}
-interface SqliteDB {
-  prepare(sql: string): SqliteStmt;
-  close(): void;
-}
-type DatabaseSyncCtor = new (path: string, opts?: { readOnly?: boolean }) => SqliteDB;
-
-async function openReadOnly(file: string): Promise<SqliteDB> {
-  // Built from parts (not a literal) so esbuild — used to bundle the CLI — can't
-  // statically strip the `node:` prefix into a broken `import("sqlite")`. The
-  // webpackIgnore comment keeps Next/webpack from trying to bundle it either; at
-  // runtime both just import the real `node:sqlite` builtin.
-  const spec = ["node", "sqlite"].join(":");
-  const mod = (await import(/* webpackIgnore: true */ spec)) as unknown as { DatabaseSync: DatabaseSyncCtor };
-  return new mod.DatabaseSync(file, { readOnly: true });
-}
-
-function hasTable(db: SqliteDB, name: string): boolean {
-  return db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").all(name).length > 0;
-}
 
 interface MsgData {
   role?: string;
@@ -88,11 +64,11 @@ interface SessionRow {
 const LOCAL_HOST = /^(ollama|lmstudio|lm-studio|llama\.?cpp|vllm|local)/i;
 const isFree = (provider: string, model: string) => LOCAL_HOST.test(provider) || /[-:]free$/i.test(model);
 
-function columns(db: SqliteDB, table: string): Set<string> {
+function columns(db: Database, table: string): Set<string> {
   return new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((r) => str(r.name)));
 }
 
-function readSessions(db: SqliteDB): Map<string, SessionRow> {
+function readSessions(db: Database): Map<string, SessionRow> {
   const parent = columns(db, "session").has("parent_id") ? "parent_id" : "NULL";
   const rows = db.prepare(`SELECT id, ${parent} AS parent, directory, title, time_created, time_updated FROM session`);
   return new Map(
@@ -109,7 +85,7 @@ function readSessions(db: SqliteDB): Map<string, SessionRow> {
   );
 }
 
-function readToolNames(db: SqliteDB): Map<string, string[]> {
+function readToolNames(db: Database): Map<string, string[]> {
   const out = new Map<string, string[]>();
   if (!hasTable(db, "part")) return out;
   const rows = db.prepare(
@@ -123,9 +99,10 @@ function readToolNames(db: SqliteDB): Map<string, string[]> {
   return out;
 }
 
-function read(db: SqliteDB, result: LoaderResult): void {
-  if (!hasTable(db, "message") || !hasTable(db, "session")) return;
-  const { diagnostics: diag, messages, prompts, sessionMeta } = result;
+/** One file's worth per session a person opened, with its subagents' messages inside. */
+function read(db: Database): Map<string, ParsedFile> {
+  const files = new Map<string, ParsedFile>();
+  if (!hasTable(db, "message") || !hasTable(db, "session")) return files;
   const sessions = readSessions(db);
   const tools = readToolNames(db);
 
@@ -141,58 +118,48 @@ function read(db: SqliteDB, result: LoaderResult): void {
 
   const rows = db.prepare("SELECT id, session_id, time_created, data FROM message ORDER BY time_created");
   for (const row of rows.all()) {
-    diag.lineCount++;
+    const own = str(row.session_id);
+    const sessionId = rootOf(own);
+    const session = sessions.get(sessionId);
+    let f = files.get(sessionId);
+    if (!f) {
+      f = newParsedFile("opencode", sessionId, sessionId);
+      if (session) Object.assign(f, { firstTs: session.created, lastTs: session.updated, title: session.title, titleRank: 2 });
+      files.set(sessionId, f);
+    }
+    f.lines++;
     let d: MsgData;
     try {
       d = JSON.parse(str(row.data)) as MsgData;
     } catch {
-      diag.malformedLineCount++;
+      f.malformedLines++;
       continue;
     }
-    const own = str(row.session_id);
-    const sessionId = rootOf(own);
-    const session = sessions.get(sessionId);
     const isSidechain = own !== sessionId;
-    const projectPath = projectRoot(session?.directory || d.path?.cwd || "");
+    f.root ||= session?.directory || d.path?.cwd || null;
+    const id = str(row.id);
     const ts = num(d.time?.created) || num(row.time_created);
-
-    let meta = sessionMeta.get(sessionId);
-    if (!meta) {
-      meta = {
-        sessionId,
-        source: "opencode",
-        projectPath,
-        firstTs: session?.created ?? ts,
-        lastTs: session?.updated ?? ts,
-        userPromptCount: 0,
-        title: session?.title ?? null,
-        fileCount: 1,
-      };
-      sessionMeta.set(sessionId, meta);
+    if (!session) {
+      f.firstTs = Math.min(f.firstTs, ts);
+      f.lastTs = Math.max(f.lastTs, ts);
     }
 
-    if (d.role === "user" && !isSidechain) {
-      meta.userPromptCount++;
-      prompts.push({ ts, sessionId, source: "opencode", projectPath });
-    }
+    if (d.role === "user" && !isSidechain) f.prompts.push({ id, ts });
     if (d.role !== "assistant" || !d.tokens) continue;
 
-    diag.assistantLineCount++;
+    f.assistantLines++;
     const provider = str(d.providerID);
     const modelId = str(d.modelID);
     const model = identifyModel(modelId);
-    const id = str(row.id);
     // OpenCode records 0 for subscription logins too, which is not a price. Keep a
     // recorded 0 only where the tokens really were free; otherwise use list prices.
     const recorded = num(d.cost);
-    messages.push({
+    const toolCalls = tools.get(id) ?? [];
+    f.messages.push({
       messageId: id,
-      uuid: id,
-      requestId: null,
       sessionId,
-      projectPath,
+      projectPath: "",
       ts,
-      timestamp: ts ? new Date(ts).toISOString() : "",
       source: "opencode",
       vendor: model.vendor,
       model: model.key,
@@ -202,50 +169,45 @@ function read(db: SqliteDB, result: LoaderResult): void {
       recordedCost: recorded > 0 || isFree(provider, modelId) ? recorded : undefined,
       isSidechain,
       agentType: isSidechain ? str(d.agent) || str(d.mode) || "subagent" : null,
-      toolCalls: tools.get(id) ?? [],
+      toolCalls,
+      toolIds: toolCalls.map((_, i) => `${id}:${i}`),
       serviceTier: null,
       speed: null,
       version: null,
       gitBranch: null,
     });
   }
-  diag.fileCount = 1;
+  return files;
 }
 
-async function load(discovered?: DiscoverResult): Promise<LoaderResult> {
-  const result: LoaderResult = {
-    messages: [],
-    prompts: [],
-    sessionMeta: new Map(),
-    history: [],
-    unread: [],
-    diagnostics: emptyDiagnostics(),
-  };
-  if (!(discovered ? discovered.present : existsSync(OPENCODE_DB_FILE))) return result;
+/** Changes whenever anything counted in the session does. */
+const sizeOf = (f: ParsedFile) => f.lines + f.messages.reduce((n, m) => n + totalTokens(m.usage) + m.toolCalls.length, 0);
 
-  let db: SqliteDB | null = null;
-  try {
-    db = await openReadOnly(OPENCODE_DB_FILE);
-    read(db, result);
-  } catch (e) {
-    const bytes = statSync(OPENCODE_DB_FILE, { throwIfNoEntry: false })?.size ?? 0;
-    const reason = e instanceof Error ? e.message : String(e);
-    result.unread.push({ source: "opencode", file: OPENCODE_DB_FILE, bytes, reason });
-  } finally {
-    db?.close();
+async function load(discovered?: DiscoverResult): Promise<LoaderResult> {
+  const [found] = discovered?.logs ?? (await statAll([OPENCODE_DB_FILE]));
+  const unread: UnreadFile[] = [];
+  let now: Map<string, ParsedFile> | null = new Map();
+  if (found) {
+    let db: Database | null = null;
+    try {
+      db = await openDatabase(OPENCODE_DB_FILE, true);
+      now = read(db);
+    } catch (e) {
+      now = null;
+      unread.push({ source: "opencode", file: OPENCODE_DB_FILE, bytes: found.size, reason: e instanceof Error ? e.message : String(e) });
+    } finally {
+      db?.close();
+    }
   }
-  return result;
+  const { files, kept } = await withKept("opencode", OPENCODE_DATA_DIR, now && [...now].map(([key, file]) => ({ key, size: sizeOf(file), mtime: file.lastTs, file })));
+  return mergeFiles(files, { unread, kept });
 }
 
 export const opencodeLoader: SourceLoader = {
   source: "opencode",
   async discover(): Promise<DiscoverResult> {
-    const present = existsSync(OPENCODE_DB_FILE);
-    // Writes land in the WAL before checkpoint, so include it in the signature.
-    const sigPaths = present
-      ? [OPENCODE_DB_FILE, `${OPENCODE_DB_FILE}-wal`].filter((p) => existsSync(p))
-      : [];
-    return { source: "opencode", present, sigPaths, historyPaths: [] };
+    // Writes land in the WAL before checkpoint, so it counts as well.
+    return { source: "opencode", logs: await statAll([OPENCODE_DB_FILE]), extra: await statAll([`${OPENCODE_DB_FILE}-wal`]) };
   },
   load,
 };
