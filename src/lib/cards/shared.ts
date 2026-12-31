@@ -35,13 +35,14 @@ export interface SharedYear {
 }
 
 /**
- * A day's height on the card. Square-rootish, so ordinary days still show beside a
- * huge one. Only the busiest day reaches the top.
+ * A day's height on the card, in proportion to its tokens, so that the bars add up to
+ * the total printed next to them. Only the busiest day reaches the top, and no active
+ * day is less than one step.
  */
 export function dayLevel(tokens: number, most: number): number {
   if (!(tokens > 0) || !(most > 0)) return 0;
   if (tokens >= most) return TOP_LEVEL;
-  return Math.min(TOP_LEVEL - 1, Math.max(1, Math.round(TOP_LEVEL * (tokens / most) ** 0.6)));
+  return Math.min(TOP_LEVEL - 1, Math.max(1, Math.round(TOP_LEVEL * (tokens / most))));
 }
 
 export const HANDLE = /^[A-Za-z0-9_]{1,15}$/;

@@ -1,6 +1,6 @@
 ---
 name: make-token-year
-description: Make someone's Token Year, a recap of their year with coding agents (Claude Code, Codex, OpenCode) drawn as cards to post and counted from the logs on their machine. Use when they ask for their Token Year, a wrapped or year in review of their AI coding, a roast of how they use coding agents, or to answer a Token Year link a friend sent.
+description: Make someone's Token Year, a recap of their year with coding agents (Claude Code, Codex, OpenCode) drawn as cards to post and counted from the logs on their machine. Use when they ask for their Token Year, the same for a month, a wrapped or year in review of their AI coding, a roast of how they use coding agents, or to answer a Token Year link a friend sent.
 license: MIT
 compatibility: Needs Node 22.15 or later, and the network once to fetch agentmon from npm.
 ---
@@ -20,9 +20,9 @@ npx -y agentmon@latest year
 ```
 
 It needs Node 22.15 or later, and the network once, to fetch the package from npm. In a
-sandbox, ask for that and for writing to the home folder. For another period add
-`--period 2025` or `--period 2026-12`. If they gave you a name for the cards, add
-`--handle name`.
+sandbox, ask for that and for writing to the home folder. If they asked about a month, run
+`month` in place of `year`, here and below. For another period add `--period 2025` or
+`--period 2026-12`. If they gave you a name for the cards, add `--handle name`.
 
 If you have the agentmon tools `token_year` and `render_card`, use those instead.
 
@@ -105,7 +105,8 @@ npx -y agentmon@latest year --vs '<the link>'
 ```
 
 Do not open the link or fetch it: the command reads the friend's year out of the address.
-It draws a Versus card as well, and prints a link to send back that holds both years. Show
+It draws a Versus card as well, and prints a link to send back that holds both years. A match is
+always over the period the link is about, so leave out `--period`. Show
 the Versus card first, say who won and by which rounds, and give them the link.
 
 ## What goes where

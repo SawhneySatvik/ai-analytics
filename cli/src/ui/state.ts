@@ -7,7 +7,7 @@ import { GROUPINGS, RANGES, rangeFrom, SECTIONS, type Grouping, type RangeId, ty
 import { SOURCE_ORDER } from "@core/models";
 import type { Filters, Source } from "@core/types";
 import { SCOPES } from "../args.js";
-import type { Measure } from "./charts.js";
+import type { Measure } from "@core/phrases";
 
 export type ListId = "spend" | "sessions" | "projects";
 export type Overlay = "help" | "health" | "find" | "link";
@@ -33,6 +33,8 @@ export interface State {
   grouping: Grouping;
   lists: Record<ListId, ListState>;
   card: number;
+  /** The year or month on the cards, by its id. Null for the year that is due. */
+  recap: string | null;
   /** First row shown, for pages longer than the window. */
   scroll: number;
   overlay: Overlay | null;
@@ -46,6 +48,8 @@ export type Message =
   | { do: "sectionBy"; by: number }
   | { do: "range"; id: RangeId }
   | { do: "nextRange" }
+  | { do: "recap"; id: string }
+  | { do: "nextRecap" }
   | { do: "source"; id: Source | null }
   | { do: "nextSource" }
   | { do: "scope"; id: State["scope"] }
@@ -86,6 +90,9 @@ export interface Stage {
   /** The last row the page can start on. */
   maxScroll: number;
   cards: number;
+  /** The years and months there are cards for, and the one on show. */
+  recaps: readonly string[];
+  recap: string;
   /** What choosing the current row in "find" does. */
   found: Message[];
   sorts: string[];
@@ -95,8 +102,10 @@ export interface Stage {
   split: boolean;
   /** An open page about something whose sessions can be listed. */
   within: boolean;
+  /** The ways to cut the spending that this history has something for. */
+  groupings: readonly Grouping[];
 }
-export const EMPTY_STAGE: Stage = { rows: [], page: 1, maxScroll: 0, cards: 0, found: [], sorts: [], only: null, split: false, within: false };
+export const EMPTY_STAGE: Stage = { rows: [], page: 1, maxScroll: 0, cards: 0, recaps: [], recap: "", found: [], sorts: [], only: null, split: false, within: false, groupings: GROUPINGS.map((g) => g.id) };
 
 export function startState(filters: Filters, from: string): State {
   const typed = from.toLowerCase();
@@ -112,6 +121,7 @@ export function startState(filters: Filters, from: string): State {
     grouping: "model",
     lists: { spend: list("cost"), sessions: list("recent"), projects: list("cost") },
     card: 0,
+    recap: null,
     scroll: 0,
     overlay: null,
     typing: false,
@@ -157,6 +167,10 @@ export function update(s: State, m: Message, stage: Stage): State {
       return count({ range: m.id });
     case "nextRange":
       return count({ range: s.range ? after(RANGES.map((r) => r.id), s.range) : "1d" });
+    case "recap":
+      return { ...go("year"), recap: m.id };
+    case "nextRecap":
+      return stage.recaps.length ? { ...s, recap: after(stage.recaps, stage.recap), scroll: 0 } : s;
     case "source":
       return count({ source: m.id });
     case "nextSource":
@@ -177,7 +191,7 @@ export function update(s: State, m: Message, stage: Stage): State {
       return list && stage.sorts.length ? update(s, { do: "sort", id: after(stage.sorts, list.sort) }, stage) : s;
     case "across":
       if (s.section === "year") return stage.cards ? { ...s, card: (s.card + m.by + stage.cards) % stage.cards } : s;
-      if (s.section === "spend" && !list?.open) return update(s, { do: "grouping", id: after(GROUPINGS.map((g) => g.id), s.grouping, m.by) }, stage);
+      if (s.section === "spend" && !list?.open) return update(s, { do: "grouping", id: after(stage.groupings, s.grouping, m.by) }, stage);
       return list && !list.open && stage.sorts.length ? update(s, { do: "sort", id: after(stage.sorts, list.sort, m.by) }, stage) : s;
     case "move": {
       if (s.overlay === "find") return { ...s, find: { ...s.find, row: clamp(s.find.row + m.by, stage.found.length - 1) } };
@@ -296,6 +310,7 @@ export function keyMessage(s: State, input: string, key: Partial<Key>, stage: St
     case "l": return year ? { do: "overlay", id: "link" } : null;
     case "o": return year ? { do: "show" } : { do: "nextSort" };
   }
+  if (year && !s.overlay && input === "d") return { do: "nextRecap" };
   // The rest change what is counted, which Year and the overlays do not follow.
   if (s.section === "year" || s.overlay) return null;
   switch (input) {

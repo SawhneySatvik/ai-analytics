@@ -3,7 +3,7 @@
 Why agentmon works the way it does, newest milestone last. Each entry says what
 was decided, why, and what would change it.
 
-## Correct numbers (0.2.0)
+## Correct numbers
 
 **A response is counted once, by its id.** Claude Code writes one line per
 content block and repeats the usage on each; resuming a session copies earlier
@@ -52,13 +52,15 @@ all belong to the repository they came from.
 
 **The local server answers this machine only.** It binds to 127.0.0.1 and checks
 the Host, Origin and Sec-Fetch-Site headers, because a website open in the same
-browser could otherwise read session titles.
+browser could otherwise read session titles. (The server is `agentmon web` now; see
+the last section.)
 
 **Node 22.15 is the minimum.** It is the first version that opens the compressed
 sessions Codex now writes.
 
-**Next.js stays on 15.5.** 15.5.31 has the security fixes; version 16 is a
-separate migration.
+**Next.js stayed on 15.5 until the old web app was gone.** 15.5.31 had the security fixes, and
+moving ten pages to 16 only to delete them made no sense. The site is on 16 now; it is a few route
+handlers, and none of them needed a change.
 
 **Examples are invented.** `scripts/synth.ts` writes histories in the real log
 formats for tests, the demo and every sample card.
@@ -119,9 +121,11 @@ was misread on three of six cards (7 as 1, 4 as 1). The digits were redrawn and 
 second blind reading of eight new totals got all eight. The plain-type repeat stays
 anyway, because a wrong reading would be repeated as fact.
 
-**Quiet days are raised.** Heights follow the tokens to the power 0.6. In proportion, one
-launch week would flatten the rest of a year to a line. The busiest day carries its real
-figure, and the shared page says quiet days are raised.
+**A day's height is in proportion to its tokens.** Heights first followed the tokens to the power
+0.6, to keep a launch week from flattening the rest of a year. A reviewer measured the bars against
+the figures printed next to them and got 1.5 times the total, so the card overstated ordinary days.
+Drawn straight, a year of bursts is mostly short bars, which is what it was. An active day still gets
+at least one step of the 31, so none disappears.
 
 **All bars share one scale.** An earlier version stood each bar on the bent lettering,
 so an ordinary day in a busy month looked taller than a bigger day in a quiet one.
@@ -145,6 +149,11 @@ card and remove the problem, along with the screenshot library the web page used
 
 **Local cards are drawn from the same reduced data a link holds**: 32 heights and a
 night flag per day. What you see on your disk is what a friend will see.
+
+**On Versus a person has one color.** Their bars and the rounds they won share it. Before, yellow meant
+both "after 8pm" and "won this round" on one card; hours are a round of their own there already. Each
+strip says what its tallest bar stands for ("up to 476M a day"), because two years 23 times apart look
+alike when each is drawn to its own scale.
 
 **Versus has one round about volume.** The others are longest streak, cache use,
 models tried, longest run on one prompt, days without an agent ("touched grass") and
@@ -221,7 +230,7 @@ done by subagents. The first is an average over the period and the second the mo
 any one prompt.
 
 **It does not reuse `agentmon --json`,** which names projects. Project names leave only
-through `what_drove_spend`, and only with `project_names`.
+through `what_drove_spend`, and only with `names`.
 
 **The Claude Code plugin is called `token-year`.** Another project uses the AgentMon
 name, so we do not take `/agentmon` there. The skill is `make-token-year`, because Codex
@@ -458,3 +467,107 @@ installing agentmon still brings only Ink, React and the image renderer.
 
 **"Last 7 days" starts at midnight, `--from 7d` does not.** Someone pressing a key means days.
 Someone writing an age in a script means that age, and it keeps meaning it.
+
+## The dashboard in a browser
+
+**`agentmon web` replaces the server that needed a clone.** The package carries the page already
+built, and one file, `cli/src/web/server.ts`, serves it. The site serves the same bundle, so there is
+one web app where there were two builds of one, and the trick of moving `app/api` out of the way
+during a build is gone.
+
+**The page is a plain React app bundled with esbuild**, not an export of the Next.js site. An export
+brings Next's own runtime and router, about 100 KB compressed that one page with five addresses has
+no use for. The bundle is about 550 KB in the package and has React's licences next to it. Next.js
+stays for the site, which has pages behind shared links to draw.
+
+**The page gets all the counts once and works out every view itself**, with the functions the terminal
+uses. Two servers and a cache used to work them out, and could differ. A year of 21,848 replies is
+2.2 MB; 214,169 replies are 19 MB, and changing a filter there took at most 0.2 seconds, so there is
+no worker. Nothing of a prompt, a reply or a branch name is sent, not even to a page on the same computer.
+
+**Every view is an address, and all but the section comes after the `#`.** A browser does not send that
+part, so not even the site learns what someone looks at. A project is in it as a code made from its
+folder, because addresses get pasted into chats. An address with something unknown in it still opens,
+and a project that is not on this computer counts nothing instead of everything.
+
+**Who can reach it.** It listens on 127.0.0.1. The numbers are refused to any other website, to a
+domain pointed at this address, and to pages of other programs on this computer. The empty page itself
+is not refused to a link, so a bookmark or a note can open it. Other accounts on the same computer can
+open it while it runs, as with every local server without a password; `agentmon web --help` says so.
+
+**Our own charts, not a library.** They are bars and squares. Each one is also a single slider for a
+keyboard and a screen reader, which reads out the day and its figures.
+
+**No table of slash commands.** It was the only thing that needed the text of prompts to be read into
+the page, so the text is no longer read at all.
+
+**Single keys can be turned off** on the page of keys. Someone who talks to their computer can set them
+off by accident.
+
+**Six looks stay, as colors only.** They are one list in `src/lib/themes.ts` with their contrast checked
+in the tests. The old pages' second accent is gone; it failed on the light ones.
+
+**Framer Motion was not needed.** The mascot walks to the bar you point at and fields change color.
+CSS does both, and stops when the computer asks for less motion.
+
+**An effect never returns what a browser gave it.** Newer Chrome returns a promise from
+`scrollIntoView`, React took it for a cleanup function, and the whole page went blank on the first
+letter typed in Find. A lint rule now refuses the pattern, and an error draws a message in place of a
+blank page.
+
+**Two reviewers saw only the pictures**, each new to the project. What they misread was changed: the
+busiest day by tokens and by price were different days a line apart, so the sentence now follows the
+switch; "without prompt caching" read as a second cost; colors had no noun ("every bar is a day").
+Kept on purpose: lettering that bends, since the bend is the data; weeks counted back from the last
+day, so that no bar is a part of a week; and cents on small amounts only.
+
+**A finger slides over the calendar and a link opens the day.** Its squares are 12 points on a phone,
+too small to tap one for sure.
+
+**On a phone, the site does not offer to read a folder.** There are no agent logs on one. It says where
+they are and opens the invented data.
+
+**The front page sends each drawn line of text once.** The wide and the tall card say the same lines,
+and as outlines they were almost half of the page. The page has a size limit in the tests, and this
+is what got it from 206 KB to 148 KB when a line was added.
+
+## Months, and what the money went on
+
+**A month is the same thing with another period.** `agentmon month` has the cards, the links and the
+match of `agentmon year`. In the first week of a month it is about the one that just ended, which is
+when people look back. A month's card says `npx agentmon month`, so a friend makes the same kind.
+
+**The words for a period come from one place,** `called()` in `period.ts`, and a test looks for "year"
+in every post, caption and report of a month. A card that calls October a year is wrong in public.
+
+**A match is over one stretch of time.** A December next to a whole year read as a win by 5 to 2. The
+command refuses `--vs` with another `--period`, the site draws no page for such a link, and the
+dashboard draws the match for the period of the friend's link, whatever is on the other cards.
+
+**The front page does not mention months.** It asks for one thing, and that is a Token Year.
+
+**An MCP server is credited with the replies that were first to read its answer:** the one right after
+a reply that called it. Claude Code writes a server into its own logs, but before 2.1.222 it credited a
+server with everything after one call, and Codex writes none. Worked out from the calls, it means the
+same for every agent and version, and for logs that only the ledger still has. It can differ a little
+from what newer versions of Claude Code write themselves. What a long answer costs when later replies
+read it again is not counted here, and the page says so.
+
+**Skills and subagents are taken as the log has them,** and effort as the agent wrote it down. What a
+log does not say is a row of its own, "No skill recorded" or "Not recorded", always last and without a
+bar, so the rows add up to the total and nobody takes the gap for an answer. A way to split the money
+that these logs have nothing for is not offered.
+
+**Names of skills, servers and subagents are private,** like those of projects. They can name a client.
+They are on the screen, but they are a code in an address, numbered in what an agent is told unless it
+asks for names, and never on a card or in a link.
+
+**"Now", a view of sessions as they run, was left out.** It was the last and optional part of the plan,
+and other tools already do it well. Codex writes its limits into its logs, so it can still be built.
+
+## The release
+
+**Everything goes out once, as 0.3.0.** The plan was 0.2.0 with Token Year and 0.3.0 with the rest.
+Both were finished before either was published. A bar on a card also means something slightly
+different in the two: links made by the first would have been drawn with ordinary days too tall by
+the second. With one release there are no such links. The number 0.2.0 is skipped, not reused.

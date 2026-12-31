@@ -1,7 +1,6 @@
 import data from "./prices.json";
 import { identifyModel, parseClaude } from "./models";
 import type { TokenUsage } from "./types";
-import { emptyUsage } from "./usage";
 
 // ───────────────────────────────────────────────────────────────────────────
 // COST — what this usage would cost at public API list prices.
@@ -84,20 +83,27 @@ function geoMultiplier(model: string, geo?: string | null): number {
   return c && c.major + c.minor / 10 >= 4.6 ? PRICES.usGeoMultiplier : 1;
 }
 
-/** USD at list prices for one call, or null when the model has no price on file. */
-export function callCost(u: TokenUsage, call: CallFacts): number | null {
+/** USD at list prices for one call, in the order of KINDS, or null when the model has no price on file. */
+function costParts(u: TokenUsage, call: CallFacts): number[] | null {
   const price = priceOf(call.model);
   if (!price) return null;
   const r = ratesFor(price, call.promptTokens ?? promptOf(u), call.speed);
-  const tokens =
-    u.input * r.input +
-    u.output * r.output +
-    (u.cacheCreate - u.cacheCreate1h) * r.cacheWrite5m +
-    u.cacheCreate1h * r.cacheWrite1h +
-    u.cacheRead * r.cacheRead;
-  const search =
-    identifyModel(call.model).vendor === "anthropic" ? (u.webSearch * PRICES.webSearchPer1000) / 1000 : 0;
-  return (tokens / MILLION) * geoMultiplier(call.model, call.geo) + search;
+  const each = geoMultiplier(call.model, call.geo) / MILLION;
+  return [
+    u.output * r.output * each,
+    u.cacheRead * r.cacheRead * each,
+    ((u.cacheCreate - u.cacheCreate1h) * r.cacheWrite5m + u.cacheCreate1h * r.cacheWrite1h) * each,
+    u.input * r.input * each,
+    u.webSearch && identifyModel(call.model).vendor === "anthropic" ? (u.webSearch * PRICES.webSearchPer1000) / 1000 : 0,
+  ];
+}
+
+const total = (parts: number[]) => parts.reduce((a, b) => a + b, 0);
+
+/** USD at list prices for one call, or null when the model has no price on file. */
+export function callCost(u: TokenUsage, call: CallFacts): number | null {
+  const parts = costParts(u, call);
+  return parts && total(parts);
 }
 
 /** The same call with nothing served from, or written to, a cache. */
@@ -124,8 +130,7 @@ export const KINDS: { id: string; label: string; only: (u: TokenUsage) => Partia
 
 /** One call's cost by kind, adding up to what it was priced at. */
 export function costByKind(m: CallFacts & { usage: TokenUsage; cost: number }): number[] {
-  const promptTokens = m.promptTokens ?? promptOf(m.usage);
-  const parts = KINDS.map((k) => callCost({ ...emptyUsage(), ...k.only(m.usage) }, { ...m, promptTokens }) ?? 0);
-  const sum = parts.reduce((a, b) => a + b, 0);
+  const parts = costParts(m.usage, m) ?? KINDS.map(() => 0);
+  const sum = total(parts);
   return sum > 0 ? parts.map((p) => (p * m.cost) / sum) : parts;
 }

@@ -38,7 +38,7 @@ async function inTerminal(steps: Step[], o: { cols?: number; rows?: number; env?
   return { code, text, last, after: rowsOf(term).join("\n").trim(), screen: term.buffer.active.type, restored };
 }
 
-const READY = { until: "Token Year" };
+const READY = { until: "Plot twist" };
 const LIGHT = "\u001b]11;rgb:ffff/ffff/ffff\u0007\u001b[?1;2c";
 
 /** Nothing left behind: the first screen is back, and the mouse and the keys are the shell's again. */
@@ -100,7 +100,6 @@ describe("the dashboard in a real terminal", () => {
 
   it.each([[{ NO_COLOR: "1" }, []], [{}, ["--no-color"]], [{}, ["--theme", "none"]]] as [Record<string, string>, string[]][])("writes no color with %j %j", async (env, args) => {
     const r = await inTerminal([READY, { send: "2" }, { send: "q" }], { env, args });
-    // eslint-disable-next-line no-control-regex
     expect(r.text).not.toMatch(/\u001b\[(?:[\d;]*;)?(?:3[0-8]|4[0-8]|9\d|10\d)(?:;[\d;]*)?m/);
     expect(r.text).toContain("\u001b[7m"); // what is chosen is still marked
     expect(r.last).toContain("at API list prices");

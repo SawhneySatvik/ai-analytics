@@ -106,15 +106,28 @@ export function sumDays(days: Days | undefined, dates: string[]): Amount {
   return sum;
 }
 
+/** 0 for nothing, then 1 to 4. The square root keeps a light day apart from an empty one next to a huge one. */
+export const heatLevel = (v: number, top: number) => (v > 0 && top > 0 ? 1 + Math.min(3, Math.floor(Math.sqrt(v / top) * 3.999)) : 0);
+
 // ── rows of spending ─────────────────────────────────────────────────────────
 
 export const GROUPINGS = [
   { id: "model", name: "Model" },
   { id: "agent", name: "Agent" },
   { id: "kind", name: "Kind of token" },
-  { id: "who", name: "Main or subagent" },
+  { id: "who", name: "Subagent" },
+  { id: "skill", name: "Skill" },
+  { id: "server", name: "MCP server" },
+  { id: "effort", name: "Effort" },
 ] as const;
 export type Grouping = (typeof GROUPINGS)[number]["id"];
+
+/** Rows named by the person, who may not want them in an address or an answer. */
+export const PRIVATE_NAMES: ReadonlySet<Grouping> = new Set<Grouping>(["who", "skill", "server"]);
+
+/** Ways to cut that this history has something for. Not every log names a skill, a server or an effort. */
+export const groupingsIn = (messages: MessageRecord[]) =>
+  GROUPINGS.filter(({ id }) => id === "kind" || messages.some((m) => identity[id](m).key !== NONE));
 
 export interface Group extends Amount {
   key: string;
@@ -127,12 +140,28 @@ export interface Group extends Amount {
   unpriced: number;
   usage: TokenUsage;
   days: Days;
+  /** Everything that is none of these: no skill, no server, the main agent. It comes last, whatever its size. */
+  rest: boolean;
 }
 
-const identity: Record<Exclude<Grouping, "kind">, (m: MessageRecord) => { key: string; label: string; color: string | null }> = {
+/** No skill, server or agent can be called this. */
+export const NONE = "\u0000";
+const EFFORTS: Record<string, string> = { none: "None", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max", ultra: "Ultra" };
+/** False for a level we have not heard of, which is shown as the log has it. */
+export const isEffort = (label: string) => Object.values(EFFORTS).includes(label);
+
+type Identity = { key: string; label: string; color: string | null };
+const named = (name: string | null | undefined, none: string, label = name): Identity => (name ? { key: name.toLowerCase(), label: label ?? name, color: null } : { key: NONE, label: none, color: null });
+
+/** Which row a reply belongs to. */
+export const identity: Record<Exclude<Grouping, "kind">, (m: MessageRecord) => Identity> = {
   model: (m) => ({ key: m.model, label: m.modelLabel, color: modelColor(m.model) }),
   agent: (m) => ({ key: m.source, label: sourceLabel(m.source), color: sourceColor(m.source) }),
-  who: (m) => (m.isSidechain ? { key: "subagent", label: "Subagents", color: null } : { key: "main", label: "Main agent", color: null }),
+  who: (m) => (m.isSidechain ? named(m.agentType ?? "subagent", "") : { key: NONE, label: "Main agent", color: null }),
+  skill: (m) => named(m.skill, "No skill recorded"),
+  // One server is spelled "claude.ai Gmail" in one log and "claude_ai_Gmail" in another.
+  server: (m) => (m.mcpServer ? { ...named(m.mcpServer, ""), key: m.mcpServer.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-") } : named(null, "No MCP server")),
+  effort: (m) => named(m.effort, "Not recorded", m.effort && (Object.hasOwn(EFFORTS, m.effort) ? EFFORTS[m.effort] : m.effort)),
 };
 
 /** Every reply lands in exactly one group, except by kind, where each is split into its parts. */
@@ -140,7 +169,7 @@ export function groupBy(messages: MessageRecord[], by: Grouping): Group[] {
   const groups = new Map<string, Group & { seen: Set<string> }>();
   const group = (key: string, label: string, color: string | null) => {
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { key, label, color, cost: 0, tokens: 0, replies: 0, sessions: 0, unpriced: 0, usage: emptyUsage(), days: new Map(), seen: new Set() }));
+    if (!g) groups.set(key, (g = { key, label, color, cost: 0, tokens: 0, replies: 0, sessions: 0, unpriced: 0, usage: emptyUsage(), days: new Map(), rest: key === NONE, seen: new Set() }));
     return g;
   };
   const put = (g: ReturnType<typeof group>, m: MessageRecord, usage: TokenUsage, cost: number) => {
@@ -193,12 +222,13 @@ export interface Sort<T> {
 const most = <T>(id: string, label: string, of: (x: T) => number): Sort<T> => ({ id, label, compare: (a, b) => of(b) - of(a) });
 const alphabetical = <T>(of: (x: T) => string): Sort<T> => ({ id: "name", label: "Name", compare: (a, b) => of(a).localeCompare(of(b)) });
 
+const restLast = (sort: Sort<Group>): Sort<Group> => ({ ...sort, compare: (a, b) => Number(a.rest) - Number(b.rest) || sort.compare(a, b) });
 export const GROUP_SORTS: Sort<Group>[] = [
   // Tokens settle a tie, so models with no price keep a sensible order among themselves.
-  { id: "cost", label: "List price", compare: (a, b) => b.cost - a.cost || b.tokens - a.tokens },
-  most("tokens", "Tokens", (g) => g.tokens),
-  alphabetical((g) => g.label),
-];
+  { id: "cost", label: "List price", compare: (a: Group, b: Group) => b.cost - a.cost || b.tokens - a.tokens },
+  most<Group>("tokens", "Tokens", (g) => g.tokens),
+  alphabetical<Group>((g) => g.label),
+].map(restLast);
 export const SESSION_SORTS: Sort<SessionRecord>[] = [
   most("recent", "Most recent", (s) => s.lastTs),
   most("cost", "List price", (s) => s.cost),

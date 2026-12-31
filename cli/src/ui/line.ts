@@ -31,7 +31,6 @@ const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 /** Titles and folder names come from logs, so they may hold anything, color codes included. */
 export const clean = (s: string) =>
   s
-    // eslint-disable-next-line no-control-regex
     .replace(/\u001b\[[\d;?<>=]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(\u0007|\u001b\\)?/g, "")
     .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
     .replace(/[\u202a-\u202e\u2066-\u2069\u200e\u200f]/g, "");

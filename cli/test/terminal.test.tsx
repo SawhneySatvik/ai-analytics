@@ -70,7 +70,7 @@ describe("every section fits every window", () => {
 
   it.each(SIZES.flatMap(([c, r]) => MODES.map((m) => [c, r, m] as const)))("at %i by %i, %s", async (cols, rows, mode) => {
     const s = await app.show({ cols, rows, mode });
-    await s.until("Token Year");
+    await s.until("Plot twist");
     for (const [i, name] of SECTIONS.entries()) {
       await s.press(String(i + 1));
       expectWhole(s, cols, rows);
@@ -87,13 +87,12 @@ describe("every section fits every window", () => {
       await s.press("\u001b");
     }
     // Bold, faint and inverse only: no color code of any kind.
-    // eslint-disable-next-line no-control-regex
     if (mode === "none") expect(s.raw()).not.toMatch(/\u001b\[(?:[\d;]*;)?(?:3[0-8]|4[0-8]|9\d|10\d)(?:;[\d;]*)?m/);
   });
 
   it("says so in a window that is too small, and carries on in one that is not", async () => {
     const s = await app.show({ cols: 100, rows: 30 });
-    await s.until("Token Year");
+    await s.until("Plot twist");
     await s.resize(59, 20);
     expect(s.text().replace(/\s+/g, " ")).toContain("agentmon needs a window of 60 by 16. This one is 59 by 20.");
     await s.resize(30, 5);
@@ -105,7 +104,7 @@ describe("every section fits every window", () => {
 
   it("keeps the chosen row in sight when the window shrinks", async () => {
     const s = await app.show({ cols: 150, rows: 42 });
-    await s.until("Token Year");
+    await s.until("Plot twist");
     await s.press("3", ...Array(6).fill("\u001b[6~"));
     const chosen = () => s.rows().find((r) => r.trimStart().startsWith("›"))?.replace(/\s+/g, " ").trim().slice(0, 18);
     const before = chosen();
@@ -118,7 +117,7 @@ describe("every section fits every window", () => {
   it("shows the same totals as the plain summary", async () => {
     const total = summarize((await app.getSnapshot()).messages);
     const s = await app.show({ cols: 100, rows: 30 });
-    await s.until("Token Year");
+    await s.until("Plot twist");
     await s.press("2");
     expect(s.text()).toContain(`${fmtUSD(total.cost)} at API list prices, not your bill · ${fmtCompact(total.totalTokens)} tokens · ${total.activeDays} active days`);
   });
@@ -137,7 +136,7 @@ describe("getting around", () => {
   });
   const start = async (cols = 100, rows = 30) => {
     const s = await app.show({ cols, rows });
-    await s.until("Token Year");
+    await s.until("Plot twist");
     return s;
   };
 
@@ -167,6 +166,21 @@ describe("getting around", () => {
     const s = await start();
     await s.press("2", "d");
     expect(s.rows()[1]).toMatch(/d (Today|Last 7 days)/);
+  });
+
+  it("shows the cards of a month, and goes back to the year", async () => {
+    const s = await start();
+    expect(s.text()).toContain("d Token Year 2026");
+    await s.press("d");
+    expect(s.text()).toContain("d December 2026");
+    expect(s.text()).toContain("in December 2026");
+    await s.press("\u000b", "november", "\r");
+    expect(s.text()).toContain("d November 2026");
+    // The numbers on the other sections are not the cards' to change.
+    await s.press("2");
+    expect(s.text()).toContain("d All time");
+    await s.press("\u000b", "token year 2026", "\r");
+    expect(s.text()).toContain("d Token Year 2026");
   });
 
   it("finds a session by name and opens it, whatever the filters were", async () => {
@@ -263,12 +277,12 @@ describe("logs that are not nice", () => {
     const app = await at(nasty);
     for (const [cols, rows] of SIZES) {
       const s = await app.show({ cols, rows });
-      await s.until("Token Year");
+      await s.until("Plot twist");
       for (const key of ["3", "\r", "\u001b", "4", "\r", "\u001b", "f", "2", "\r", "\u001b", "\u000b", "red"]) {
         await s.press(key);
         expectWhole(s, cols, rows);
         expect(s.text()).not.toContain("title");
-        expect(s.raw()).not.toMatch(/\u202e|\u001b\]0;/); // eslint-disable-line no-control-regex
+        expect(s.raw()).not.toMatch(/\u202e|\u001b\]0;/);
       }
       expect(s.text()).toContain("red gnp.exe 修复");
     }
@@ -291,7 +305,7 @@ describe("logs that are not nice", () => {
     const secret = new Map([...files("small")].map(([k, v]) => [k, v.replaceAll("claude-haiku-5-5", "claude-secret-9")]));
     const app = await at(secret);
     const s = await app.show({ cols: 100, rows: 30 });
-    await s.until("Token Year");
+    await s.until("Plot twist");
     expect(s.rows()[0]).toMatch(/! \d+ notes?/);
     await s.press("2");
     expect(s.text()).toMatch(/At least \$[\d.,]+ at API list prices/);

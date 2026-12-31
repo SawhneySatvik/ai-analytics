@@ -21,6 +21,27 @@ function inOrder(files: ParsedFile[]): ParsedFile[] {
   );
 }
 
+const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * Name the MCP server whose answer each reply is the first to read: the last one the
+ * reply before it called. Worked out from the calls, so it means the same in every log.
+ * Claude Code writes a server down itself, but only in newer logs, and before 2.1.222
+ * it kept naming a server long after the call. Its spelling is kept when it agrees.
+ */
+function nameServers(f: ParsedFile): void {
+  let [called, reading]: (string | null)[] = [null, null];
+  for (const m of f.messages) {
+    if (m.isAdvisor || m.model === "synthetic") {
+      m.mcpServer = m.isAdvisor ? reading : null; // an advisor is part of the reply it was asked in
+      continue;
+    }
+    const written = m.mcpServer;
+    m.mcpServer = reading = called && written && letters(written) === letters(called) ? written : called;
+    called = m.toolCalls.findLast((t) => t.startsWith("mcp__"))?.match(/^mcp__(.+?)(?:__|\.|$)/)?.[1] ?? null;
+  }
+}
+
 export function mergeFiles(
   files: ParsedFile[],
   extra: { history?: HistoryEntry[]; names?: Map<string, string>; unread?: UnreadFile[]; kept?: KeptLogs | null } = {},
@@ -47,6 +68,7 @@ export function mergeFiles(
     diagnostics.duplicateLineCount += f.duplicateLines;
     diagnostics.malformedLineCount += f.malformedLines;
     if (!f.messages.length && !f.prompts.length) continue;
+    nameServers(f);
 
     let s = sessions.get(f.sessionId);
     if (!s) {

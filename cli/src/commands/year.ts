@@ -6,26 +6,27 @@ import { join } from "node:path";
 
 import { isTemplate, TEMPLATES, toShared, type TemplateId } from "@core/cards";
 import { columns as aligned, LINK_PRIVACY, linkBack, linkContents, matchText, NOT_IN_LINK } from "@core/share/contents";
-import { buildTokenYear } from "@core/tokenYear/build";
+import { buildTokenYear, periodsIn } from "@core/tokenYear/build";
 import { caveats, highlights, reportText, storyGuide, type Highlight } from "@core/tokenYear/report";
 import { placeholders, projectNames, readStory } from "@core/tokenYear/story";
+import { defaultMonth, isMonth } from "@core/tokenYear/period";
 import type { TokenYear } from "@core/tokenYear/types";
 import type { Snapshot } from "@core/types";
 import { describeOptions, oneOf, parse, UsageError, type Options } from "../args.js";
 import { canOpen, openPath, type MadeCard } from "../cards.js";
 import { ask, copyText } from "../clipboard.js";
 import { ledgerIsOn, loadSnapshot } from "../data.js";
-import { drawCards, keptStory, linkFor, readHandle, readPeriod, readRival, saidOnCards, type Told } from "../draw.js";
+import { drawCards, keptStory, linkFor, readHandle, readPeriodWith, readRival, saidOnCards, type Told } from "../draw.js";
 import { VERSION } from "../meta.js";
 import { terminalPicture, wrapText } from "../terminalCard.js";
 
 const OPTIONS: Options = {
-  period: { value: "<period>", help: "2026, 2026-12 or last-90d (in January and February: last year)" },
+  period: { value: "<period>", help: "2026, 2026-12 or last-90d" },
   handle: { value: "<name>", help: "put @name on the cards" },
-  vs: { value: "<link>", help: "put your year next to a friend's, from the link they sent" },
+  vs: { value: "<link>", help: "put yours next to a friend's, from the link they sent" },
   share: { help: "make a link friends can answer; shows what it holds and asks first" },
   template: { value: "<card>", help: "make one card: poster, type, receipt, twist, roast, or versus with --vs" },
-  out: { value: "<folder>", help: "where the cards go (default: token-year-2026 in your home folder)" },
+  out: { value: "<folder>", help: "where the cards go (default: token-year-<period> in your home folder)" },
   story: { value: "<file>", help: "captions and a roast written by your agent, as JSON; - reads them from stdin" },
   json: { help: "print the figures as JSON; makes cards only with --out" },
   open: { help: "open the cards afterwards, even when run by an agent" },
@@ -34,10 +35,13 @@ const OPTIONS: Options = {
   help: { short: "h", help: "show this help" },
 };
 
-const HELP = `agentmon year: your year with coding agents, as cards to post
+type Command = "year" | "month";
+const help = (command: Command) => `agentmon ${command}: your ${command} with coding agents, as cards to post
 
 Usage
-  agentmon year [options]
+  agentmon ${command} [options]
+
+${command === "year" ? "This year, or last year in January and February. For a month: agentmon month." : "This month, or last month in its first week. For the year: agentmon year."}
 
 Options
 ${describeOptions(OPTIONS)}
@@ -77,14 +81,14 @@ async function loadStory(from: string, year: TokenYear, snap: Snapshot): Promise
 
 /** Why there is nothing to draw, and what to try. */
 function nothing(year: TokenYear, snap: Snapshot): string {
-  const years = new Set(snap.messages.map((m) => m.ts).filter(Boolean).map((ts) => new Date(ts).getFullYear()));
-  if (!years.size) return "No Claude Code, Codex or OpenCode history was found on this machine, so there is no year to draw yet.\n";
-  const known = [...years].sort();
-  return `No activity in ${year.period.label}. The logs on this machine cover ${known.join(", ")}: try --period ${known.at(-1)}.\n`;
+  const known = periodsIn(snap).filter((id) => isMonth(id) === isMonth(year.period.id));
+  if (!known.length) return "No Claude Code, Codex or OpenCode history was found on this machine, so there is nothing to draw yet.\n";
+  const had = known.slice(0, 3).join(", ") + (known.length > 3 ? " and earlier" : "");
+  return `No activity in ${year.period.label}. The logs on this machine cover ${had}: try --period ${known[0]}.\n`;
 }
 
 /** Show what a link would hold, ask, and only then make it. */
-async function share(y: TokenYear, handle: string | null, yes: boolean, repeat: string): Promise<number> {
+async function share(y: TokenYear, handle: string | null, yes: boolean, command: Command, repeat: string): Promise<number> {
   const link = linkFor(y, handle);
   if (!link) throw new UsageError(`${y.period.label} is too long for a link. Use a year, a month, or up to last-366d.`);
   const tty = !!process.stdout.isTTY;
@@ -96,7 +100,7 @@ async function share(y: TokenYear, handle: string | null, yes: boolean, repeat: 
   out([...(picture ? [picture, ""] : []), "This is everything the link would hold:", ...aligned(rows).flatMap((l) => wrapText(l.replace(/ {2,}/, (s) => "\u00a0".repeat(s.length)), cols - 2, width).map((x) => `  ${x.replace(/\u00a0/g, " ")}`)), "", ...wrapText(NOT_IN_LINK, cols), ...wrapText(LINK_PRIVACY, cols)]);
   if (!yes) {
     if (!tty || !process.stdin.isTTY) {
-      out(["", `No link was made. Show this list to the person whose year it is. If they agree, run: npx -y agentmon@latest year --share --yes${repeat}`]);
+      out(["", `No link was made. Show this list to the person whose year it is. If they agree, run: npx -y agentmon@latest ${command} --share --yes${repeat}`]);
       return 0;
     }
     if (!(await ask("\nMake the link?"))) {
@@ -112,16 +116,18 @@ async function share(y: TokenYear, handle: string | null, yes: boolean, repeat: 
 const NO_PNG = "These are SVG files, because the image renderer is not available here. X and LinkedIn need PNG: open a card in a browser and take a screenshot.";
 const isSvg = (cards: MadeCard[]) => cards.some((c) => Object.values(c.files).some((f) => f.endsWith(".svg")));
 
-export async function year(argv: string[]): Promise<number> {
+export const year = (argv: string[]) => recap(argv, "year");
+export const month = (argv: string[]) => recap(argv, "month");
+
+async function recap(argv: string[], command: Command): Promise<number> {
   const args = parse(argv, OPTIONS);
   if (args.has("help")) {
-    process.stdout.write(HELP);
+    process.stdout.write(help(command));
     return 0;
   }
-  if (args.positionals.length) throw new UsageError(`agentmon year does not take "${args.positionals[0]}". For another year use --period ${/^\d{4}$/.test(args.positionals[0]) ? args.positionals[0] : "2025"}.`);
+  if (args.positionals.length) throw new UsageError(`agentmon ${command} does not take "${args.positionals[0]}". For another ${command} use --period ${/^20\d\d(-\d\d)?$/.test(args.positionals[0]) ? args.positionals[0] : command === "year" ? "2025" : "2026-11"}.`);
   const rival = readRival(args.values.vs);
-  // A friend's link is about one period, so that is the one to answer with.
-  const period = readPeriod(args.values.period ?? rival?.period);
+  const period = readPeriodWith(rival, args.values.period, command === "month" ? defaultMonth() : undefined);
   const handle = readHandle(args.values.handle);
   const template = oneOf("template", args.values.template, TEMPLATES.map((t) => t.id));
   if (template === "versus" && !rival) throw new UsageError("The Versus card needs someone to face: add --vs and the link they sent you.");
@@ -138,9 +144,10 @@ export async function year(argv: string[]): Promise<number> {
   const snap = await loadSnapshot();
   if (tty && process.stderr.isTTY) process.stderr.write("\r\u001b[K");
   const y = buildTokenYear(snap, period);
+  // What has to be said again for the next command to be about the same cards.
+  const repeat = [args.values.period && ` --period ${period.id}`, handle && ` --handle ${handle}`].filter(Boolean).join("");
   if (args.has("share") && y.totals.activeDays) {
-    const repeat = [args.values.period && ` --period ${period.id}`, handle && ` --handle ${handle}`].filter(Boolean).join("");
-    return share(y, handle, args.has("yes"), repeat);
+    return share(y, handle, args.has("yes"), command, repeat);
   }
   const written = args.values.story ? await loadStory(args.values.story, y, snap) : null;
   const story = written ?? (await keptStory(y, args.values.out, snap));
@@ -204,14 +211,14 @@ export async function year(argv: string[]): Promise<number> {
     for (const c of cards) out.push(`${c.name}: ${c.files.wide}`, `  Post: ${c.post.replace(link ?? "\0", "<the link below>").replace(/\s+/g, " ")}`);
     out.push("Each card is also there as -tall (LinkedIn, Instagram) and -story.");
     if (rival && link) out.push("", ...linkBack(link, "To add one, run this again with --handle and a name."));
-    else if (link) out.push("", `A link friends can answer: run npx -y agentmon@latest year --share${handle ? ` --handle ${handle}` : ""} to see what it would hold.`);
+    else if (link) out.push("", `A link friends can answer: run npx -y agentmon@latest ${command} --share${repeat} to see what it would hold.`);
     const said = saidOnCards(story);
     if (said.length) out.push("", written ? "Your words, as they are on the cards:" : "The words on the cards are the ones from last time:", ...said.map((l) => `  ${l}`));
     if (!written && !rival) {
       out.push(
         "",
         `To put ${story ? "new" : "your own"} words on the cards, write a story and run this again. For example:`,
-        "  npx -y agentmon@latest year --open --story - <<'STORY'",
+        `  npx -y agentmon@latest ${command}${repeat} --open --story - <<'STORY'`,
         '  {"by": "claude", "roast": ["<the oddest habit in the figures below>", "<a shorter one>"]}',
         "  STORY",
         "",

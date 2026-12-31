@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { renderCard } from "@core/cards";
 import { checkup, type Checkup } from "@core/doctor";
 import { rangeBefore } from "@core/explore";
+import { matching } from "@core/find";
 import { relativeTime } from "@core/format";
 import { setParseProgress, type ParseProgress } from "@core/sources/pool";
-import { buildTokenYear } from "@core/tokenYear/build";
-import { defaultPeriod, parsePeriod } from "@core/tokenYear/period";
+import { buildTokenYear, periodsIn, yearToShow } from "@core/tokenYear/build";
+import { called, parsePeriod } from "@core/tokenYear/period";
 import type { Story } from "@core/tokenYear/story";
-import type { TokenYear } from "@core/tokenYear/types";
 import type { Filters, Snapshot } from "@core/types";
 import { homedir } from "node:os";
 import { defaultFolder, makeCards, openPath } from "../cards.js";
@@ -22,7 +22,7 @@ import { contentHeight, contentWidth, frame, LEAST, loading, message, periodName
 import { clean, clickAt, line, span, wrap, type Line } from "./line.js";
 import { withStage, type Props, type Screen } from "./screens/common.js";
 import { habits } from "./screens/habits.js";
-import { find, health, help, link, matching, places } from "./screens/overlays.js";
+import { find, health, help, link, places } from "./screens/overlays.js";
 import { projects } from "./screens/projects.js";
 import { sessions } from "./screens/sessions.js";
 import { spend } from "./screens/spend.js";
@@ -45,15 +45,6 @@ export interface AppProps {
   motion: boolean;
   /** For text that has to outlive the dashboard. */
   printLater: (text: string) => void;
-}
-
-/** The current year, or the last one with anything in it. */
-export function yearToShow(snap: Snapshot): TokenYear {
-  const now = buildTokenYear(snap, defaultPeriod());
-  if (now.totals.activeDays) return now;
-  const last = snap.messages.reduce((t, m) => Math.max(t, m.ts), 0);
-  const period = last ? parsePeriod(String(new Date(last).getFullYear())) : null;
-  return period ? buildTokenYear(snap, period) : now;
 }
 
 const tilde = (path: string) => (path.startsWith(homedir()) ? `~${path.slice(homedir().length)}` : path);
@@ -115,11 +106,17 @@ export function App({ filters, from, theme, depth, input, motion, printLater }: 
   const everything = useMemo(() => (snap && finding ? places(look(snap, {}, null)) : null), [snap, finding]);
 
   // ── the year ───────────────────────────────────────────────────────────────
-  const year = useMemo(() => snap && yearToShow(snap), [snap]);
-  const [story, setStory] = useState<Story | null>(null);
+  const recaps = useMemo(() => (snap ? periodsIn(snap) : []), [snap]);
+  const year = useMemo(() => {
+    const asked = state.recap ? parsePeriod(state.recap) : null;
+    return snap && (asked?.days ? buildTokenYear(snap, asked) : yearToShow(snap));
+  }, [snap, state.recap]);
+  // Words are about one year's figures, so they never go on the cards of another.
+  const [kept, setKept] = useState<{ of: unknown; story: Story | null } | null>(null);
   useEffect(() => {
-    if (snap && year) void keptStory(year, undefined, snap).then(setStory);
+    if (snap && year) void keptStory(year, undefined, snap).then((s) => setKept({ of: year, story: s }));
   }, [snap, year]);
+  const story = kept?.of === year ? kept.story : null;
   const options = useMemo(() => ({ size: "wide" as const, words: story?.words }), [story]);
   const cards = useMemo(() => (year ? ALONE.filter((t) => renderCard(t.id, year, { size: "wide" })) : []), [year]);
   const card = cards[Math.min(state.card, cards.length - 1)];
@@ -242,13 +239,13 @@ export function App({ filters, from, theme, depth, input, motion, printLater }: 
       : state.overlay === "health" ? health(page, report)
       : state.overlay === "link" ? link(page, url)
       : state.overlay === "find" ? find(page, state.find.query, state.find.row, everything ? matching(everything, state.find.query) : [])
-      : state.section === "year" ? yearScreen({ ...page, year, card, cards: cards.length, drawn, picture, shown: picture ? Math.round(arrived * across) : undefined, remembers: ledgerIsOn(), whyNot: theme.mode === "none" || depth < 8 ? "The cards need colors to show here" : "This window is too short to show it" })
+      : state.section === "year" ? yearScreen({ ...page, year, card, cards: cards.length, recaps, drawn, picture, shown: picture ? Math.round(arrived * across) : undefined, remembers: ledgerIsOn(), whyNot: theme.mode === "none" || depth < 8 ? "The cards need colors to show here" : "This window is too short to show it" })
       : SCREENS[state.section](props);
     stage.current = withStage(screen.stage);
     return frame(
       {
         theme, state, stage: stage.current, width, height, period,
-        yearLabel: `Token Year ${year.period.label}`,
+        yearLabel: called(year.period.id).heading,
         cards: cards.map((c) => c.name),
         warnings: snap.warnings.length,
         toast: toast ?? (failed ? { tone: "bad", text: `The logs could not be read again: ${clean(failed)}` } : null),

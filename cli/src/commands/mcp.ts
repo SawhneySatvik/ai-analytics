@@ -22,8 +22,8 @@ ${TOOLS.map((t) => `  ${t.name.padEnd(18)}${t.title}`).join("\n")}
 
 agentmon sends nothing anywhere. But what a tool answers becomes part of your
 conversation, so it goes to whichever model provider your agent uses. Answers hold
-totals, dates and model names, never prompts or code, and project names only when
-you ask for them.
+totals, dates and model names, never prompts or code. Projects, skills, MCP servers
+and subagents are named only when you ask for that.
 
 Options
 ${describeOptions(OPTIONS)}

@@ -72,7 +72,7 @@ export function finalizeSnapshot(
   const messages: MessageRecord[] = [];
   const prompts: PromptRecord[] = [];
   const sessionMeta: Record<string, SessionMeta> = {};
-  const history: HistoryEntry[] = [];
+  const history: HistoryEntry[] = []; // holds what was typed, so it goes no further than this function
   const unread: UnreadFile[] = [];
   const kept: DataHealth["kept"] = [];
   const unpriced = new Map<string, DataHealth["unpriced"][number]>();
@@ -138,7 +138,9 @@ export function finalizeSnapshot(
     prompts,
     health,
     sessionMeta,
-    history,
+    // Claude Code deletes session logs after a while but keeps its list of typed prompts.
+    // Prompts whose session is gone show that there was more.
+    lostPrompts: history.filter((h) => h.source === "claude" && h.sessionId && !sessionMeta[h.sessionId] && !h.display.startsWith("/")).map((h) => h.timestamp),
     ...d,
     distinctMessageCount: messages.reduce((n, m) => n + (m.isAdvisor ? 0 : 1), 0),
     warnings: [...(opts?.extraWarnings ?? []), ...healthWarnings(health)],

@@ -3,6 +3,7 @@
 
 import { fmtCompact, fmtNum } from "../format";
 import { modelLabel } from "../models";
+import { called } from "./period";
 import type { AgentTypeId, Axis, TokenYear, Twist, YearDay } from "./types";
 
 export const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -184,7 +185,7 @@ export function roastLines(y: TokenYear): string[] {
   const rhythm = axis("rhythm");
   const clock = axis("clock");
   if (t.activeDays === 1) {
-    return ["One active day.", "That is not a year with coding agents. That is a first date.", "Call it back."];
+    return ["One active day.", `That is not ${called(y.period.id).kind}. That is a first date.`, "Call it back."];
   }
   // Two people with the same habit should not get the same joke. The choice follows
   // from their totals, so one person always gets the same lines.

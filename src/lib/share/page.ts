@@ -10,8 +10,9 @@ import { drawSwell, TOP_LEVEL, type Mark } from "../cards/lettering";
 import { PALETTES, type Palette } from "../cards/palette";
 import { datesLine, whoLine, withTools } from "../cards/parts";
 import type { SharedYear } from "../cards/shared";
-import { align, BOARD, boardColours, palettesFor, ranked, ROUND_NOTES, scaleNote, versusAlt, type Verdict } from "../cards/versus";
+import { align, BOARD, boardColours, palettesFor, ranked, ROUND_NOTES, tallest, tieNote, versusAlt, type Verdict } from "../cards/versus";
 import { SITE_URL } from "../site";
+import { called } from "../tokenYear/period";
 import { PASTE_PROMPT, versusPrompt } from "../tokenYear/prompt";
 import { plural } from "../tokenYear/words";
 import { readCodes, yearLink, yearPath, type Shared } from "./link";
@@ -113,19 +114,20 @@ const whose = (s: SharedYear) => (s.handle ? `@${s.handle}'s` : "this one");
 
 function onePage({ mine: s }: Shared): Page {
   const p = PALETTES[s.type];
-  const title = whoLine(s);
+  const { span, heading: title } = called(s.period);
+  const line = whoLine(s);
   return respond(200, {
-    title,
-    description: `A year ${withTools(s.tools)}, drawn from its days. Put yours next to it.`,
+    title: line,
+    description: `${span === "year" ? "A year" : title} ${withTools(s.tools)}, drawn from its days. Put yours next to it.`,
     image: { path: yearPath(s)!, alt: posterAlt(s) },
     url: yearLink(s)!,
     style: `:root{${colours(p)}}.key-day i{background:${p.day}}.key-night i{background:${p.night}}`,
     body: `<main class="in year">
 <div class="art">${yearArt(s, p)}</div>
 <script>${DRAW_SCRIPT}</script>
-<h1>${breakable(title)}</h1>
-<p class="facts">With${esc(withTools(s.tools).slice(4))} on ${plural(s.activeDays, "day")}, ${esc(datesLine(s))}. Tokens read again from cache are included. Every bar is a day, taller when busier, with quiet days raised so they show: <span class="keys"><span class="key key-day"><i></i>mostly before 8pm</span><span class="key key-night"><i></i>after</span></span></p>
-${action("Put yours next to mine", versusPrompt(yearLink(s)!, whose(s)))}
+<h1>${breakable(line)}</h1>
+<p class="facts">With${esc(withTools(s.tools).slice(4))} on ${plural(s.activeDays, "day")}, ${esc(datesLine(s))}. Tokens read again from cache are included. Every bar is a day, taller when busier: <span class="keys"><span class="key key-day"><i></i>mostly before 8pm</span><span class="key key-night"><i></i>after</span></span></p>
+${action("Put yours next to mine", versusPrompt(yearLink(s)!, whose(s), s.period))}
 ${FOOT}
 </main>`,
   });
@@ -148,12 +150,12 @@ function twoPage({ mine, theirs }: Shared): Page {
   const side = (s: SharedYear, who: string) => `<p class="name in"><b>${breakable(who)}</b> <span>${plural(s.activeDays, "day")}, ${esc(datesLine(s))}</span> <span class="keys"><span class="key key-day"><i></i>before 8pm</span><span class="key key-night"><i></i>after</span></span></p>`;
   return respond(200, {
     title: v.line,
-    description: "Two years with coding agents, seven rounds. Put yours next to them.",
+    description: `${called(mine.period).span === "year" ? "Two years" : "Two people"} with coding agents, seven rounds. Put yours next to them.`,
     image: { path: yearPath(mine, theirs)!, alt: versusAlt(a, b) },
     url: yearLink(mine, theirs)!,
     style: `${MATCH_STYLE}:root{${colours({ paper: BOARD, ink: "#FFFFFF" })}}.a{${colours(pa)}}.b{${colours(pb)}}.a .key-day i{background:${pa.day}}.a .key-night i{background:${pa.night}}.b .key-day i{background:${pb.day}}.b .key-night i{background:${pb.night}}.a-ink{color:${ca}}.b-ink{color:${cb}}`,
     body: `<main>
-<div role="img" aria-label="${esc(`${v.names[0]} ${v.a}, ${v.names[1]} ${v.b}. Both years on one calendar, a bar for every day.`)}">
+<div role="img" aria-label="${esc(`${v.names[0]} ${v.a}, ${v.names[1]} ${v.b}. Both on one calendar, a bar for every day.`)}">
 <div class="half a">${side(a, v.names[0])}<div class="in">${half(da, v.a, pa, 1)}</div></div>
 <div class="half b"><div class="in">${half(db, v.b, pb, -1)}</div>${side(b, v.names[1])}</div>
 </div>
@@ -161,13 +163,13 @@ function twoPage({ mine, theirs }: Shared): Page {
 <div class="in board">
 <div class="verdict">
 <h1>${breakable(v.line)}</h1>
-<p class="facts">${esc(scaleNote(v))}, so compare the shapes, not the heights.</p>
+<p class="facts">${esc(`${tieNote(v) && `${tieNote(v)}. `}Each is drawn to its own scale, ${tallest(a)} for ${v.names[0]} and ${tallest(b)} for ${v.names[1]}.`)}</p>
 </div>
 <div class="rounds">
 ${table(v)}
 <p class="rules">${esc(ROUND_NOTES)}</p>
 </div>
-${action(`Put yours next to ${mine.handle ? `@${mine.handle}'s` : "mine"}`, versusPrompt(yearLink(mine)!, whose(mine)))}
+${action(`Put yours next to ${mine.handle ? `@${mine.handle}'s` : "mine"}`, versusPrompt(yearLink(mine)!, whose(mine), mine.period))}
 ${FOOT}
 </div>
 </main>`,

@@ -8,7 +8,7 @@ import { isPriced, uncachedCost } from "../pricing";
 import type { MessageRecord, Snapshot, Source } from "../types";
 import { cacheHitRate, emptyUsage, addUsage, totalTokens } from "../usage";
 import { agentType, peakShare } from "./agentType";
-import type { Period } from "./period";
+import { defaultPeriod, parsePeriod, type Period } from "./period";
 import { findTwists } from "./twists";
 import { GRACE_DAYS } from "./words";
 import { TOKEN_YEAR_VERSION, type TokenYear, type YearDay, type YearModel, type YearTool } from "./types";
@@ -250,13 +250,25 @@ function fullest(hoursOfDay: Map<string, Set<number>>): { hours: number; date: s
   return best;
 }
 
-/**
- * Claude Code deletes session logs after a while but keeps its list of typed
- * prompts. Prompts whose session is gone show there was more to this period.
- * Returns the day of each.
- */
-export function lostPromptDays(snap: Snapshot): string[] {
-  return snap.history
-    .filter((h) => h.source === "claude" && h.sessionId && !snap.sessionMeta[h.sessionId] && !h.display.startsWith("/"))
-    .map((h) => dateKey(h.timestamp));
+/** The day of each prompt whose session log is gone: a sign that there was more to this period. */
+export const lostPromptDays = (snap: Snapshot): string[] => snap.lostPrompts.map(dateKey);
+
+/** The years with anything in them, latest first. */
+export function yearsIn(snap: Pick<Snapshot, "messages">): string[] {
+  const years = new Set<string>();
+  for (const m of snap.messages) if (m.ts) years.add(String(new Date(m.ts).getFullYear()));
+  return [...years].sort().reverse();
+}
+
+/** The years and then the months with something in them, newest first. */
+export function periodsIn(snap: Pick<Snapshot, "messages">): string[] {
+  const months = new Set(snap.messages.filter((m) => m.ts > 0 && totalTokens(m.usage)).map((m) => dateKey(m.ts).slice(0, 7)));
+  return [...yearsIn(snap), ...[...months].sort().reverse()];
+}
+
+/** The current year, or the last one with anything in it. */
+export function yearToShow(snap: Snapshot): TokenYear {
+  const now = buildTokenYear(snap, defaultPeriod());
+  const last = now.totals.activeDays ? null : parsePeriod(yearsIn(snap)[0] ?? "");
+  return last ? buildTokenYear(snap, last) : now;
 }
