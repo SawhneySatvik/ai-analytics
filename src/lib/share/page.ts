@@ -96,12 +96,14 @@ p{margin:0;text-wrap:pretty}
 button{font:700 20px/1.1 Bricolage,system-ui,sans-serif;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #copy{min-height:60px;padding:10px 24px;overflow-wrap:anywhere;text-wrap:balance;border-radius:8px;background:var(--ink);color:var(--paper);transition:transform 140ms cubic-bezier(.23,1,.32,1)}
 #copy:active{transform:scale(.98)}
-#send{min-height:44px;font-size:17px;text-decoration:underline;text-underline-offset:4px;display:block}
+.far{display:none}
+#send{display:inline;font-size:inherit;padding:12px 0;margin:-12px 0;text-decoration:underline;text-underline-offset:4px}
+@media (pointer:coarse){.far{display:block}}
 :focus-visible{outline:3px solid currentColor;outline-offset:4px;border-radius:4px}
 .why{max-width:62ch;font-size:16px}
 #said{font-weight:700}
 #line{padding:14px 16px;border:2px solid currentColor;border-radius:8px;font:400 14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
-.code{display:inline-block;max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.rest{font-size:0}.rest::before{content:"…";font-size:14px}
 [hidden]{display:none!important}
 footer{margin-top:clamp(36px,7vh,72px);padding-bottom:max(28px,env(safe-area-inset-bottom));font-size:15px;line-height:1.55}
 footer p{max-width:74ch}
@@ -198,21 +200,21 @@ ${o.body}
 const root = (p: { paper: string; ink: string }) => `:root{--paper:${p.paper};--ink:${p.ink}}`;
 
 /** The line in full, with the year inside its link cut short for the eye. What is copied or selected is all of it. */
-const short = (prompt: string) => esc(prompt).replace(/(\/y\/)([\w-]{40,})/, '$1<span class="code">$2</span>');
+const short = (prompt: string) => esc(prompt).replace(/(\/y\/)([\w-]{6})([\w-]{34,})/, '$1$2<span class="rest">$3</span>');
 
 /** The one thing to do here. */
 function action(label: string, prompt: string): string {
   return `<div class="do">
 <button id="copy" type="button">${name(label)}</button>
-<button id="send" type="button" hidden>On your phone? Send this page to your computer</button>
-<p id="said" role="status">Copies this line, for you to paste into Claude Code, Codex or OpenCode:</p>
+<p class="far">On your phone? Your coding agent is on your computer, so <button id="send" type="button">send this page there</button>.</p>
+<p id="said" role="status">Copies this line, with the whole link, to paste into Claude Code, Codex or OpenCode:</p>
 <p id="line">${short(prompt)}</p>
-<p class="why">It runs agentmon, a free tool that counts the logs your coding agent already keeps on your computer. Nothing is uploaded. <a href="${GITHUB_REPO}">Read the source</a></p>
+<p class="why">It runs agentmon, a free tool that counts the logs your coding agent already keeps on your computer. Running it uploads nothing. <a href="${GITHUB_REPO}">Read the source</a></p>
 </div>`;
 }
 
 const FOOT = `<footer>
-<p>This page is drawn from its own address, which holds the days, the totals and the name. Anyone who has the link can read them, and so can our host, Vercel, when it is opened. We keep no copy. Figures are self-reported.</p>
+<p>The link to this page holds everything on it: the days, the totals and the name. Anyone who has the link can read them, and it passes through our host, Vercel, when it is opened. We keep no copy. Figures are self-reported.</p>
 <p><a href="/">What is a Token Year?</a></p>
 </footer>`;
 
@@ -234,7 +236,7 @@ function onePage({ mine: s }: Shared): Page {
 <div class="art">${yearArt(s, p)}</div>
 <script>${DRAW_SCRIPT}</script>
 <h1>${name(title)}</h1>
-<p class="facts">With${esc(withTools(s.tools).slice(4))} on ${plural(s.activeDays, "day")}, ${esc(datesLine(s))}. Every bar is a day: <span class="keys"><span class="key key-day"><i></i>mostly before 8pm</span><span class="key key-night"><i></i>after</span></span></p>
+<p class="facts">With${esc(withTools(s.tools).slice(4))} on ${plural(s.activeDays, "day")}, ${esc(datesLine(s))}. Every bar is a day, taller when busier, with quiet days raised so they show: <span class="keys"><span class="key key-day"><i></i>mostly before 8pm</span><span class="key key-night"><i></i>after</span></span></p>
 ${action("Put yours next to mine", versusPrompt(yearLink(s)!, whose(s)))}
 ${FOOT}
 </main>`,

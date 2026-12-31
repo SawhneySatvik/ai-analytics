@@ -24,7 +24,7 @@ describe("a shared page", () => {
   const two = sharePage([a, b]);
 
   it("asks for one thing, and the line it copies answers this very link", () => {
-    expect(one.html.match(/<button/g)).toHaveLength(2); // the second is hidden until a phone can use it
+    expect(one.html.match(/<button/g)).toHaveLength(2); // the second, for phones, sends the page to a computer
     expect(one.html).toContain("Put yours next to mine");
     expect(copied(one.html)).toContain(`npx -y agentmon@latest year --vs '${SITE_URL}/y/${a}'`);
     // On a match, the next person answers whoever made it.
@@ -39,7 +39,7 @@ describe("a shared page", () => {
       expect(page.html).toContain('<meta name="robots" content="noindex">');
       expect(page.headers["x-robots-tag"]).toBe("noindex");
       expect(page.html).toContain("self-reported");
-      expect(page.html).toContain("so can our host, Vercel, when it is opened");
+      expect(page.html).toContain("it passes through our host, Vercel");
     }
   });
 

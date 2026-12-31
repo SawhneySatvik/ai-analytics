@@ -69,8 +69,10 @@ button.addEventListener("click",function(){
   var by=function(){getSelection().selectAllChildren(line);said.textContent="Your browser did not let us copy it. Copy this line and paste it into Claude Code, Codex or OpenCode:"};
   if(navigator.clipboard)navigator.clipboard.writeText(line.textContent).then(done,by);else by();
 });
-if(send&&navigator.share&&matchMedia("(pointer: coarse)").matches){
-  send.hidden=false;
-  send.addEventListener("click",function(){navigator.share({url:location.href}).catch(function(){})});
-}
+send.addEventListener("click",function(){
+  if(navigator.share)return void navigator.share({url:location.href}).catch(function(){});
+  var told=function(t){return function(){said.textContent=t}};
+  if(navigator.clipboard)navigator.clipboard.writeText(location.href).then(told("Link copied. Send it to yourself and open it on your computer."),told("Copy the address of this page and open it on your computer."));
+  else told("Copy the address of this page and open it on your computer.")();
+});
 })();`;

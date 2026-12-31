@@ -119,6 +119,10 @@ was misread on three of six cards (7 as 1, 4 as 1). The digits were redrawn and 
 second blind reading of eight new totals got all eight. The plain-type repeat stays
 anyway, because a wrong reading would be repeated as fact.
 
+**Quiet days are raised.** Heights follow the tokens to the power 0.6. In proportion, one
+launch week would flatten the rest of a year to a line. The busiest day carries its real
+figure, and the shared page says quiet days are raised.
+
 **All bars share one scale.** An earlier version stood each bar on the bent lettering,
 so an ordinary day in a busy month looked taller than a bigger day in a quiet one.
 
@@ -253,6 +257,9 @@ enough and nobody scrolls a page this short.
 **The line to paste is on the page before anyone copies it.** A fresh reader would not
 paste something unseen into a tool that runs commands. The year inside the link is cut short
 for the eye; the whole line is what gets copied.
+
+**On a touch screen the page says where the agent is.** Most links are opened on a phone,
+and the line to paste is no use there, so the page offers to send itself to the computer.
 
 **The match preview leaves the rounds out.** Fourteen figures cannot be read in a chat
 bubble, so it shows who won and says the rounds are behind the link.
