@@ -51,6 +51,17 @@ describe("what drove the spend", () => {
   });
 });
 
+describe("a private model with a cost its own tool recorded", () => {
+  it("is counted, and called Other models", () => {
+    // OpenCode writes a cost for any model, so a price does not mean a public name.
+    const hostile = hostileSnapshot();
+    const paid = { ...hostile, messages: hostile.messages.map((m) => ({ ...m, cost: 1, priced: true })) };
+    const s = spendIn(paid, year);
+    expect(s.models.map((m) => m.label).sort()).toEqual(["Opus 5.6", "Other models"]);
+    expect(sum(s.models)).toBeCloseTo(paid.messages.length, 10);
+  });
+});
+
 describe("comparing two periods", () => {
   const of = (id: string) => buildTokenYear(snap, parsePeriod(id, NOW)!);
   it("notes periods of different length and periods with nothing in them", () => {
