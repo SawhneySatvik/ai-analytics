@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { buildTokenYear } from "@/lib/tokenYear/build";
 import { parsePeriod } from "@/lib/tokenYear/period";
-import { PASTE_PROMPT, SITE } from "@/lib/tokenYear/prompt";
+import { SITE_URL } from "@/lib/site";
+import { PASTE_PROMPT } from "@/lib/tokenYear/prompt";
 import { readStory } from "@/lib/tokenYear/story";
 import { hostileSnapshot } from "./support/hostile";
 
@@ -52,7 +53,7 @@ describe("the paste prompt", () => {
   it("is one line that works without the page it links to", () => {
     expect(PASTE_PROMPT).not.toContain("\n");
     expect(PASTE_PROMPT).toContain("`npx -y agentmon@latest year`");
-    expect(PASTE_PROMPT).toContain(`${SITE}/year.md`);
+    expect(PASTE_PROMPT).toContain(`${SITE_URL}/year.md`);
   });
 
   it("is the same wherever it is printed", () => {

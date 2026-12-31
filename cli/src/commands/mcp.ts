@@ -11,11 +11,11 @@ const HELP = `agentmon mcp: lets your coding agent ask about your usage
 
 Your agent starts this itself, over stdin and stdout. Add it once:
 
-  claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon mcp
-  codex mcp add agentmon -- npx -y agentmon mcp
+  claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp
+  codex mcp add agentmon -- npx -y agentmon@latest mcp
 
 OpenCode, in opencode.json:
-  {"mcp": {"agentmon": {"type": "local", "command": ["npx", "-y", "agentmon", "mcp"], "enabled": true}}}
+  {"mcp": {"agentmon": {"type": "local", "command": ["npx", "-y", "agentmon@latest", "mcp"], "enabled": true}}}
 
 Tools
 ${TOOLS.map((t) => `  ${t.name.padEnd(18)}${t.title}`).join("\n")}

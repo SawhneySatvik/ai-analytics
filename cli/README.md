@@ -61,8 +61,8 @@ words only: every figure on a card is filled in by agentmon.
 | --- | --- |
 | Skill, for any agent | `npx skills add SawhneySatvik/ai-analytics --skill make-token-year -g` |
 | Claude Code plugin | `/plugin marketplace add SawhneySatvik/ai-analytics`, then `/plugin install token-year@agentmon` |
-| MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon mcp` |
-| MCP, Codex | `codex mcp add agentmon -- npx -y agentmon mcp` |
+| MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp` |
+| MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
 
 The MCP server has five tools: `token_year`, `render_card`, `usage_summary`,
 `what_drove_spend` and `compare_periods`. `npx agentmon mcp --help` has the OpenCode

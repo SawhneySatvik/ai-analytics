@@ -21,7 +21,7 @@ const PUBLIC_FAMILY = /^(opus|sonnet|haiku|fable|mythos)-\d+(-\d+)?$|^gpt-\d+(\.
 /** A model whose name is public knowledge. Anything else may name a client or a private endpoint. */
 const isPublicModel = (key: string) => PUBLIC_FAMILY.test(key) || isPriced(key);
 const OTHER = { key: "other", label: "Other models" };
-const publicModel = (m: MessageRecord) => (isPublicModel(m.model) ? { key: m.model, label: m.modelLabel } : OTHER);
+export const publicModel = (m: MessageRecord) => (isPublicModel(m.model) ? { key: m.model, label: m.modelLabel } : OTHER);
 
 /** Missing prompts, as a share of all, from which the logs count as patchy. */
 const PATCHY = 0.05;

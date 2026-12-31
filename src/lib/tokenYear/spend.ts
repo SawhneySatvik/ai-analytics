@@ -8,6 +8,7 @@ import { sourceLabel } from "../models";
 import { callCost, uncachedCost } from "../pricing";
 import { projectDisplayName } from "../projectPath";
 import type { MessageRecord, Snapshot, TokenUsage } from "../types";
+import { publicModel } from "./build";
 import type { Period } from "./period";
 import type { TokenYear } from "./types";
 import { coverageDates, fmtDay, pct, plural } from "./words";
@@ -65,7 +66,7 @@ export function spendIn(snap: Snapshot, period: Period): Spend {
     }
     total += m.cost;
     saved += uncachedCost(m.usage, m) - m.cost;
-    add(groups.models, m.modelLabel, m.cost);
+    add(groups.models, publicModel(m).label, m.cost);
     add(groups.tools, sourceLabel(m.source), m.cost);
     add(groups.who, m.isSidechain ? "Subagents" : "Main agent", m.cost);
     add(groups.days, date, m.cost);

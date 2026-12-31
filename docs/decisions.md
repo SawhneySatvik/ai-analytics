@@ -195,6 +195,14 @@ is checked against the official clients of each.
 **It reads no logs until asked something.** Clients give a server a few seconds to say
 what it can do; that takes 40 ms.
 
+**Its first start through npx takes about five seconds,** because npx downloads the
+package. After that it is under one. Codex waits ten seconds and Claude Code thirty, so
+both are safe. OpenCode waits two, so the tools may be missing the very first time.
+
+**"Replies per prompt" and "longest run" count the same replies.** Both include work
+done by subagents. The first is an average over the period and the second the most after
+any one prompt.
+
 **It does not reuse `agentmon --json`,** which names projects. Project names leave only
 through `what_drove_spend`, and only with `project_names`.
 
