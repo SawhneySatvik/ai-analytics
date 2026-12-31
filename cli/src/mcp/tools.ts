@@ -66,7 +66,7 @@ export const TOOLS: readonly Tool[] = [
       name: "render_card",
       title: "Make Token Year cards",
       description:
-        "Draws Token Year cards as PNG files on this machine and returns their paths, a page showing them all, and a post to go with each. Writes only to a token-year folder in the home folder, replacing cards made there before. Nothing is uploaded or posted.",
+        "Draws Token Year cards as PNG files on this machine and returns their paths, a page showing them all, and a post to go with each. Writes only to a token-year folder in the home folder, replacing cards made there before and keeping the words of an earlier story unless you pass a new one. Nothing is uploaded or posted.",
       inputSchema: object({
         card: { type: "string", enum: CARDS, description: "One card. Left out, all are made. versus needs vs." },
         period: PERIOD,
@@ -93,11 +93,13 @@ export const TOOLS: readonly Tool[] = [
       if (read?.problems) throw new ToolError(`The story was not used:\n${read.problems.map((p) => `- ${p}`).join("\n")}\nNo cards were made. Fix these and call render_card again.`);
       const card = a.card as (typeof CARDS)[number] | undefined;
       if (card === "versus" && !rival) throw new ToolError("The Versus card needs someone to face: pass vs, the link they were sent.");
+      const told = read ? { ...read.story, source: a.story } : await core.keptStory(y, undefined, core.snap);
+      const said = core.saidOnCards(told);
       const { page, cards, link } = await core.drawCards(
         y,
         undefined,
-        { templates: card && [card, ...(rival ? (["versus"] as const) : [])], handle: core.readHandle(a.handle as string | undefined, "handle"), words: read?.story.words, rival: rival ?? undefined },
-        read?.story.summary ?? null,
+        { templates: card && [card, ...(rival ? (["versus"] as const) : [])], handle: core.readHandle(a.handle as string | undefined, "handle"), rival: rival ?? undefined },
+        told,
       );
       if (!cards.length) throw new ToolError("There is no receipt for this period, because none of its models has a public price.");
       return [
@@ -105,6 +107,7 @@ export const TOOLS: readonly Tool[] = [
         "",
         "Each card is also there as -tall (LinkedIn, Instagram) and -story.",
         `Page showing them all: ${page}`,
+        ...(said.length ? ["", read ? "Your words, as they are on the cards:" : "The words on the cards are the ones from last time:", ...said.map((l) => `  ${l}`), ""] : []),
         ...(rival && link ? ["", "The link to send back, which opens to the match:", link, `It holds both years, inside the link. ${core.LINK_PRIVACY}`, ""] : []),
         "Show the person the picture or give them the page. They decide what to post.",
       ].join("\n");

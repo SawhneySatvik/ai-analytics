@@ -94,6 +94,8 @@ export interface SessionMeta {
 /** One prompt typed by a person: when and where, never what it said. */
 export interface PromptRecord {
   ts: number;
+  /** A reply to a question the agent asked. It ends a run but is not a prompt. */
+  answer?: true;
   sessionId: string;
   source: Source;
   projectPath: string;

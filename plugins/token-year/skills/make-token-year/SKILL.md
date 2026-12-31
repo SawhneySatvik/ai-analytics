@@ -70,12 +70,13 @@ STORY
 ```
 
 Use the same `--period` and `--handle` as before. If a line is refused, it says why:
-fix that line and run it again.
+fix that line and run it again. Your words are kept with the cards, so running it again
+without `--story` does not lose them.
 
 ## 5. Show them
 
-Show the Poster if you can show pictures, and give the path of the page with all of
-them. Offer the post it printed. They decide what to post; do not post for them.
+Show the Poster and the Roast if you can show pictures, and give the path of the page with
+all of them. Offer the post it printed. They decide what to post; do not post for them.
 
 ## 6. Offer a link, if they want one
 
@@ -85,8 +86,10 @@ A link opens to their Poster, and a friend can put their own year next to it.
 npx -y agentmon@latest year --share
 ```
 
-This lists everything the link would hold and makes nothing yet. Show them that list and
-ask. Only if they agree, run it again with `--yes` and give them the link. Use the same
+This lists everything the link would hold and stops. Show them that list and ask. Only if
+they agree, run it again with `--yes` and give them the link. The page with the cards has
+the same link behind a button, for them to copy; it is only on their computer until they
+send it. Use the same
 `--period` and `--handle`. With the agentmon tools, call `share_link` the same way.
 
 ## If they were sent a link

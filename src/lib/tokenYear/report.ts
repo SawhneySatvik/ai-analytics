@@ -78,6 +78,21 @@ export function usageText(y: TokenYear): string {
   ].join("\n");
 }
 
+/** What a placeholder stands for, where its name does not say. */
+const MEANS: Record<string, string> = {
+  listPrice: "at API prices, not a bill",
+  cacheHitRate: "of what went in was read again from cache",
+  helperShare: "of tokens went to subagents",
+  topModelShare: "of tokens",
+  busiestDay: "the day with the most tokens",
+  busiestWeekday: "the weekday of that day",
+  busiestHour: "the hour with the most prompts",
+  nightShare: "of prompts were typed from 8pm to 5am",
+  topDaysShare: "of tokens fell on the busiest tenth of days",
+  longestRunReplies: "to one prompt, subagents included",
+  longestRunTime: "of work on that prompt",
+};
+
 /** How an agent adds its own words, with every figure it may use. */
 export function storyGuide(y: TokenYear): string {
   const L = STORY_LIMITS;
@@ -93,7 +108,7 @@ export function storyGuide(y: TokenYear): string {
     "",
     "Write figures only as these placeholders. Digits, spelled-out numbers, links, emoji and",
     "project names are refused, because cards are public and must be right.",
-    ...Object.entries(placeholders(y)).map(([k, v]) => `  {{${k}}}${" ".repeat(Math.max(1, 20 - k.length))}${v}`),
+    ...Object.entries(placeholders(y)).map(([k, v]) => `  {{${k}}}${" ".repeat(Math.max(1, 20 - k.length))}${v}${MEANS[k] ? `  (${MEANS[k]})` : ""}`),
     "",
     "Say only what these figures show, and be specific to this person. Be kind: tease habits,","never skill, money, sleep or health.",
     "On a card, type and twist are read as the person speaking (I, my); the roast is you speaking to them.",

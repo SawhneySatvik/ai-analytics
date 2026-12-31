@@ -322,3 +322,15 @@ and people are right to be wary of it. It says what will be asked for: a short r
 
 **No word stands alone on a card's last line.** Agents write these lines, so we cannot fix them
 by hand.
+
+**An answer ends a run.** "One prompt, so many replies" is the figure people will repeat, and it
+was too high wherever the agent had stopped to ask something and the person answered. An answer
+is not a prompt, so it is not counted as one, but it is a person's hand on the work. Approving a
+command leaves no trace in the logs, so a run may still hold some of those.
+
+**The agent's words are kept with the cards**, in `story.json`, with their placeholders. Drawing
+the cards again used to put the stock roast back without a word. The figures are filled in again
+each time, and the check runs again too.
+
+**A suggested post claims only what we know.** "You can tell exactly what happened to me in
+October" was not something a counter could say.

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { mergeFiles } from "@/lib/sources/merge";
 import { ClaudeParser, classifyClaudePath } from "@/lib/sources/claudeParse";
 import { parseStream } from "@/lib/sources/lines";
+import { buildTokenYear } from "@/lib/tokenYear/build";
+import { parsePeriod } from "@/lib/tokenYear/period";
 import { claude, claudeFile, claudeUsage, iso, lines, prompt, reply, snapshotOf, sum } from "./support/logs";
 
 describe("a response is counted once", () => {
@@ -153,5 +155,34 @@ describe("files that are damaged, unfinished or huge", () => {
     expect(sum(parsed.messages)).toBe(7);
     expect(sent).toBeGreaterThan(constants.MAX_STRING_LENGTH);
     expect(parsed.lines).toBeGreaterThan(3000);
+  });
+});
+
+describe("an answer to a question", () => {
+  const u = claudeUsage({ in: 1, out: 1 });
+  const answered = (id: string, at: number) => prompt([{ type: "tool_result", tool_use_id: id, content: "The user answered" }], { timestamp: iso(at) });
+
+  it("ends a run, and is not a prompt", () => {
+    const snap = snapshotOf(
+      claude(
+        prompt("build the cart"),
+        reply("m1", u, { at: 1000, tools: [["t1", "Read"]] }),
+        answered("t1", 1500), // a file, not a person
+        reply("m2", u, { at: 2000, tools: [["q1", "AskUserQuestion"]] }),
+        answered("q1", 3000),
+        reply("m3", u, { at: 4000 }),
+      ),
+    );
+    expect(snap.prompts.map((p) => !!p.answer)).toEqual([false, true]);
+    expect(snap.sessionMeta.s1.userPromptCount).toBe(1);
+    const y = buildTokenYear(snap, parsePeriod("2026")!);
+    expect(y.totals.prompts).toBe(1);
+    expect(y.longestRun?.replies).toBe(2);
+  });
+
+  it("is counted once when the session is copied", () => {
+    const rows = [reply("m1", u, { tools: [["q1", "AskUserQuestion"]] }), answered("q1", 10)];
+    const snap = snapshotOf(claudeFile("-work-shop/a.jsonl", lines(...rows)), claudeFile("-work-shop/b.jsonl", lines(...rows)));
+    expect(snap.prompts).toHaveLength(1);
   });
 });

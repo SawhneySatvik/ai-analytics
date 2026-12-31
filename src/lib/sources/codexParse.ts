@@ -57,6 +57,9 @@ function toUsage(c: Counts): TokenUsage {
   return u;
 }
 
+/** How a person's answer to a question opens, in versions that log it as a message. */
+const REPLY = "<send_user_message_question_reply";
+
 // Messages, reasoning and tool output are most of a rollout and are never decoded.
 const WANTED = [
   '"type":"session_meta"',
@@ -67,7 +70,10 @@ const WANTED = [
   '"type":"raw_response_completed"',
   '"type":"user_message"',
   '"type":"UserMessage"',
+  `"text":"${REPLY}`,
 ];
+/** The tool that stops until the person answers, in versions that log the answer as its output. */
+const ASKS = "request_user_input";
 const CALLS = ['"type":"function_call"', '"type":"custom_tool_call"', '"type":"web_search_call"', '"type":"local_shell_call"'];
 
 function isRelevant(l: Line): boolean {
@@ -105,6 +111,7 @@ export class CodexParser implements FileParser {
   private recorded = new Set<string>();
   private reviews = new Map<string, { usage: Counts; ts: number; stamp: string; model: string }>();
   private items = new Set<string>();
+  private asked = new Set<string>(); // questions still open, by call id
 
   constructor(baseName: string) {
     this.threadId = threadIdFromName(baseName);
@@ -114,7 +121,7 @@ export class CodexParser implements FileParser {
   line(l: Line): void {
     const { out } = this;
     out.lines++;
-    if (!isRelevant(l)) return;
+    if (!isRelevant(l) && ![...this.asked].some((id) => l.has(`"call_id":"${id}"`))) return;
     let o: { timestamp?: string; type?: string; payload?: Json };
     try {
       o = JSON.parse(l.text());
@@ -138,6 +145,8 @@ export class CodexParser implements FileParser {
         out.cwd ||= str(p.cwd) ?? "";
         return;
       case "response_item":
+        if (p.type === "message") return p.role === "user" && firstText(p.content)?.startsWith(REPLY) ? this.answer(str(p.id), ts) : undefined;
+        if (p.type === "function_call_output") return this.asked.delete(str(p.call_id) ?? "") ? this.answer(str(p.call_id), ts) : undefined;
         return this.toolCall(p);
       case "token_usage_record": {
         const id = str(p.response_id) ?? `${this.threadId}:r${this.recorded.size}`;
@@ -219,10 +228,16 @@ export class CodexParser implements FileParser {
     }
   }
 
+  private answer(id: string | null, ts: number): void {
+    const { out } = this;
+    if (!out.isSidechain) out.prompts.push({ id: id ?? `${this.threadId}:p${out.prompts.length}`, ts, answer: true });
+  }
+
   private toolCall(p: Json): void {
     const type = str(p.type) ?? "";
     if (!type.endsWith("_call")) return;
     const name = str(p.name) ?? type.replace(/_call$/, "");
+    if (name === ASKS && str(p.call_id)) this.asked.add(str(p.call_id)!);
     this.pending.names.push(str(p.namespace) ? `${p.namespace}.${name}` : name);
     this.pending.ids.push(str(p.call_id) ?? str(p.id) ?? `${this.threadId}:t${this.out.lines}`);
   }

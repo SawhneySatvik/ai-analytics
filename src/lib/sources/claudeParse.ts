@@ -62,7 +62,11 @@ function isQueuedHumanPrompt(o: Json): boolean {
   return a?.type === "queued_command" && !a.isMeta && (a.origin as Json | undefined)?.kind === "human";
 }
 
+/** Tools that stop until the person answers. */
+const ASKS = new Set(["AskUserQuestion", "ExitPlanMode"]);
+
 export class ClaudeParser implements FileParser {
+  private asked = new Set<string>(); // questions still open, by tool call id
   private out: ParsedFile;
   private seen = new Set<string>();
   private byId = new Map<string, { msg: ParsedMessage; usage: unknown }>();
@@ -76,7 +80,7 @@ export class ClaudeParser implements FileParser {
   line(l: Line): void {
     const { out } = this;
     out.lines++;
-    if (!isRelevant(l)) return;
+    if (!isRelevant(l) && ![...this.asked].some((id) => l.has(`"tool_use_id":"${id}"`))) return;
     let o: Json;
     try {
       o = JSON.parse(l.text()) as Json;
@@ -110,6 +114,7 @@ export class ClaudeParser implements FileParser {
         return this.title(o.customTitle ?? o.title, 3);
       case "user":
         this.time(ts);
+        this.answer(o, ts);
         if (!out.isSidechain && isHumanPrompt(o)) out.prompts.push({ id: uuid ?? `${out.file}:${out.lines}`, ts });
         return;
       case "attachment":
@@ -119,6 +124,15 @@ export class ClaudeParser implements FileParser {
         this.time(ts);
         out.assistantLines++;
         return this.assistant(o, uuid, ts);
+    }
+  }
+
+  private answer(o: Json, ts: number): void {
+    const content = (o.message as { content?: unknown } | undefined)?.content;
+    if (!this.asked.size || !Array.isArray(content)) return;
+    for (const b of content as (Json | null)[]) {
+      const id = b?.type === "tool_result" ? str(b.tool_use_id) : null;
+      if (id && this.asked.delete(id)) this.out.prompts.push({ id, ts, answer: true });
     }
   }
 
@@ -145,6 +159,7 @@ export class ClaudeParser implements FileParser {
       for (const b of message.content as (Json | null)[]) {
         const name = b?.type === "tool_use" ? str(b.name) : null;
         if (!name) continue;
+        if (ASKS.has(name) && !out.isSidechain && str(b!.id)) this.asked.add(str(b!.id)!);
         names.push(name);
         ids.push(str(b!.id) ?? `${id}:${out.lines}:${ids.length}`);
       }

@@ -70,7 +70,7 @@ export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card |
     case "receipt":
       return y.totals.listPrice < 0.005 ? null : { svg: receipt(y, s, size, command), alt: receiptAlt(y, s), post: receiptPost(y, command) };
     case "twist":
-      return { svg: twist(y, s, size, command, words?.twist), alt: twistAlt(y.twists[0], s), post: twistPost(y, command) };
+      return { svg: twist(y, s, size, command, words?.twist), alt: twistAlt(y.twists[0], s), post: twistPost(y, command, words?.twist) };
     case "roast": {
       const r = words?.roast ?? { lines: roastLines(y), by: null };
       return { svg: roast(y, s, size, command, r), alt: roastAlt(r, s), post: roastPost(r, command) };

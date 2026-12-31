@@ -23,7 +23,7 @@ function fit(quote: string, around: (q: string) => string): string {
 export function posterPost(s: SharedYear, command: string): string {
   const total = totalLine(s);
   if (s.activeDays === 1) return `${total} ${withTools(s.tools)}, all of it on one day. Everyone starts somewhere.\n\n${command}`;
-  return `${total} ${withTools(s.tools)}. Every bar is a day, and you can tell exactly what happened to me in ${monthOf(dayAt(s, busiestIndex(s)))}.\n\nYours: ${command}`;
+  return `${total} ${withTools(s.tools)}. Every bar is a day. ${monthOf(dayAt(s, busiestIndex(s)))} has some explaining to do.\n\nYours: ${command}`;
 }
 
 export function typePost(y: TokenYear, s: SharedYear, command: string): string {
@@ -36,12 +36,13 @@ export function receiptPost(y: TokenYear, command: string): string {
   return `My coding agents ran up ${y.models.some((m) => m.listPrice == null) ? "at least " : ""}${dollars(y.totals.listPrice)} at API list prices. That's the sticker price, not my bill, and I'd like to keep it that way.\n\n${command}`;
 }
 
-export function twistPost(y: TokenYear, command: string): string {
-  return fit(twistWords(y.twists[0]).headline, (q) => `I had my year with coding agents counted. It opened with: "${q}"\n\nRude. Accurate. ${command}`);
+/** `own` is the line the person's agent wrote for the card. */
+export function twistPost(y: TokenYear, command: string, own?: string): string {
+  return fit(twistWords(y.twists[0]).headline, (q) => `I had my year with coding agents counted. It opened with: "${q}"\n\n${own ?? "Rude. Accurate."} ${command}`);
 }
 
 export function roastPost(r: Roast, command: string): string {
-  return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our year together.` : "I asked for a summary of my year with coding agents."} "${q}"\n\n${r.lines.length > 1 ? "It gets worse. " : ""}${command}`);
+  return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our year together.` : "I asked for a summary of my year with coding agents."} "${q}"\n\n${r.by ? "We are still speaking." : "That was the summary."} ${command}`);
 }
 
 /** `next` is the link to the match, or the command. X counts any link as 23 characters. */

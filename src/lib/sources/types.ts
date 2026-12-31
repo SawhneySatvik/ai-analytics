@@ -31,7 +31,7 @@ export interface ParsedFile {
   lastTs: number;
   title: string | null;
   titleRank: TitleRank;
-  prompts: { id: string; ts: number }[];
+  prompts: { id: string; ts: number; answer?: true }[];
   messages: ParsedMessage[];
   lines: number;
   assistantLines: number;

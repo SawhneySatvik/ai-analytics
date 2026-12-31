@@ -47,6 +47,21 @@ describe("agentmon year", () => {
     expect(readFileSync(join(out, "index.html"), "utf8")).toContain("A loud autumn.");
   });
 
+  it("keeps an agent's words when the cards are drawn again", () => {
+    const out = home();
+    const roast = (line: string) => ({ input: JSON.stringify({ by: "claude", roast: [line] }) });
+    expect(year(["--story", "-", "--out", out], roast("{{streakDays}} days in a row. Even I was tired.")).out).toContain("Your words, as they are on the cards:\n  Roast: ");
+    const card = readFileSync(join(out, "roast.png"));
+    const again = year(["--out", out]);
+    expect(again.out).toMatch(/ones from last time:\n {2}Roast: \d+ days in a row\. Even I was tired\./);
+    expect(readFileSync(join(out, "roast.png")).equals(card)).toBe(true);
+    year(["--story", "-", "--out", out], roast("I was there for all of it."));
+    expect(readFileSync(join(out, "roast.png")).equals(card)).toBe(false);
+    // A file that no longer passes the check is left alone and not used.
+    writeFileSync(join(out, "story.json"), '{"roast":["You are number 1."]}');
+    expect(year(["--out", out]).out).not.toContain("last time");
+  });
+
   it("refuses a story with a figure in it, and draws nothing", () => {
     const out = join(home(), "cards");
     for (const [line, why] of [["You used 14 billion tokens.", "is a figure"], ["{{bank}} days.", "bank"]]) {

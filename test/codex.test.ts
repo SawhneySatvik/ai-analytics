@@ -102,3 +102,26 @@ describe("compressed sessions", () => {
     expect(uniqueRollouts([`/c/archived_sessions/${NAME}.zst`, `/c/sessions/2026/${NAME}`, `/c/sessions/2026/${NAME}.zst`, "/c/sessions/notes.jsonl"])).toEqual([`/c/sessions/2026/${NAME}`]);
   });
 });
+
+describe("an answer to a question", () => {
+  const typed = (text: string) => event("response_item", { type: "message", role: "user", id: "a1", content: [{ type: "input_text", text }] }, 5);
+
+  it("is kept apart from prompts, however it is logged", () => {
+    const f = codexFile(
+      NAME, meta(), turn(),
+      event("event_msg", { type: "user_message", message: "fix the cart" }),
+      event("response_item", { type: "function_call", name: "request_user_input", call_id: "c1", arguments: "{}" }, 1),
+      event("response_item", { type: "function_call_output", call_id: "c1", output: "blue" }, 2),
+      event("response_item", { type: "function_call", name: "exec", call_id: "c2", arguments: "{}" }, 3),
+      event("response_item", { type: "function_call_output", call_id: "c2", output: "ok" }, 4),
+      typed('<send_user_message_question_reply id="q">blue</send_user_message_question_reply>'),
+      record("r1", codexUsage(1, 0, 1), 6),
+    );
+    expect(f.prompts.map((p) => !!p.answer)).toEqual([false, true, true]);
+    expect(snapshotOf(f).sessionMeta.root.userPromptCount).toBe(1);
+  });
+
+  it("is not mistaken for context the tool adds", () => {
+    expect(codexFile(NAME, meta(), typed("<environment_context>x</environment_context>")).prompts).toHaveLength(0);
+  });
+});

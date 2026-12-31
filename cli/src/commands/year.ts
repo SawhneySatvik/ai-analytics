@@ -2,19 +2,20 @@
 
 import { access, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
+import { join } from "node:path";
 
 import { isTemplate, TEMPLATES, toShared, type TemplateId } from "@core/cards";
 import { columns as aligned, LINK_PRIVACY, linkContents, matchText, NOT_IN_LINK } from "@core/share/contents";
 import { buildTokenYear } from "@core/tokenYear/build";
 import { caveats, highlights, reportText, storyGuide, type Highlight } from "@core/tokenYear/report";
-import { placeholders, projectNames, readStory, type Story } from "@core/tokenYear/story";
+import { placeholders, projectNames, readStory } from "@core/tokenYear/story";
 import type { TokenYear } from "@core/tokenYear/types";
 import type { Snapshot } from "@core/types";
 import { describeOptions, oneOf, parse, UsageError, type Options } from "../args.js";
 import { canOpen, openPath, type MadeCard } from "../cards.js";
 import { ask, copyText } from "../clipboard.js";
 import { loadSnapshot } from "../data.js";
-import { drawCards, linkFor, readHandle, readPeriod, readRival } from "../draw.js";
+import { drawCards, keptStory, linkFor, readHandle, readPeriod, readRival, saidOnCards, type Told } from "../draw.js";
 import { VERSION } from "../meta.js";
 import { terminalPicture, wrapText } from "../terminalCard.js";
 
@@ -52,7 +53,7 @@ A link holds only what --share lists, inside the link itself.
 /** Shown in the home folder's short form, the way a shell would. */
 const tilde = (path: string) => (path.startsWith(homedir()) ? `~${path.slice(homedir().length)}` : path);
 
-async function loadStory(from: string, year: TokenYear, snap: Snapshot): Promise<Story> {
+async function loadStory(from: string, year: TokenYear, snap: Snapshot): Promise<Told> {
   let text: string;
   try {
     if (from === "-") {
@@ -71,7 +72,7 @@ async function loadStory(from: string, year: TokenYear, snap: Snapshot): Promise
   }
   const { story, problems } = readStory(value, year, projectNames(snap));
   if (!story) throw new UsageError(`The story was not used:\n${problems.map((p) => `- ${p}`).join("\n")}\nNo cards were made. Fix these and run it again.`);
-  return story;
+  return { ...story, source: value };
 }
 
 /** Why there is nothing to draw, and what to try. */
@@ -141,14 +142,15 @@ export async function year(argv: string[]): Promise<number> {
     const repeat = [args.values.period && ` --period ${period.id}`, handle && ` --handle ${handle}`].filter(Boolean).join("");
     return share(y, handle, args.has("yes"), repeat);
   }
-  const story = args.values.story ? await loadStory(args.values.story, y, snap) : null;
+  const written = args.values.story ? await loadStory(args.values.story, y, snap) : null;
+  const story = written ?? (await keptStory(y, args.values.out, snap));
   const templates: TemplateId[] | undefined = template && isTemplate(template) ? [template, ...(rival ? (["versus"] as const) : [])] : undefined;
-  const options = { templates, handle, words: story?.words, rival: rival ?? undefined };
+  const options = { templates, handle, rival: rival ?? undefined };
   const h = highlights(y);
   const match = h && rival ? matchText(toShared(y, handle)!, rival) : null;
 
   if (args.has("json")) {
-    const made = h && args.values.out ? await drawCards(y, args.values.out, options, story?.summary ?? null) : null;
+    const made = h && args.values.out ? await drawCards(y, args.values.out, options, story) : null;
     process.stdout.write(`${JSON.stringify({ version: 1, agentmon: VERSION, tokenYear: y, placeholders: h ? placeholders(y) : {}, ...(match ? { match, link: linkFor(y, handle, rival) } : {}), ...(made ? { folder: made.folder, cards: made.cards } : {}) }, null, 2)}\n`);
     return 0;
   }
@@ -157,7 +159,7 @@ export async function year(argv: string[]): Promise<number> {
     return 1;
   }
 
-  const { folder, cards, page, link } = await drawCards(y, args.values.out, options, story?.summary ?? null);
+  const { folder, cards, page, link } = await drawCards(y, args.values.out, options, story);
   if (!cards.length) {
     process.stderr.write("There is no receipt for this period, because none of its models has a public price.\n");
     return 1;
@@ -190,6 +192,7 @@ export async function year(argv: string[]): Promise<number> {
     const notes = caveats(y);
     if (notes.length) out.push("", paint("1", "Before you trust the total"), ...notes.flatMap((n) => wrapText(`- ${n}`, columns, 2)));
     out.push("", `${images} images are in ${paint("1", tilde(folder))}`, opened ? "The page showing them is open in your browser." : `Open ${tilde(page)} to see them all.`);
+    if (story && !written) out.push(paint("2", `The words are the ones from last time. Delete ${tilde(join(folder, "story.json"))} to drop them.`));
     if (!handle) out.push(paint("2", "Add --handle yourname to put your name on them."));
     if (rival && link) out.push("", paint("1", "Send this back. It opens to the match:"), link, "", ...wrapText(`It holds both years, inside the link. ${LINK_PRIVACY}`, columns).map((l) => paint("2", l)));
     else if (link) out.push(paint("2", "Add --share for a link a friend can put their year next to."));
@@ -202,10 +205,12 @@ export async function year(argv: string[]): Promise<number> {
     out.push("Each card is also there as -tall (LinkedIn, Instagram) and -story.");
     if (rival && link) out.push("", "The link to send back, which opens to the match:", link, `It holds both years, inside the link. ${LINK_PRIVACY}`);
     else if (link) out.push("", `A link friends can answer: run npx -y agentmon@latest year --share${handle ? ` --handle ${handle}` : ""} to see what it would hold.`);
-    if (!story) {
+    const said = saidOnCards(story);
+    if (said.length) out.push("", written ? "Your words, as they are on the cards:" : "The words on the cards are the ones from last time:", ...said.map((l) => `  ${l}`));
+    if (!written) {
       out.push(
         "",
-        "To put your own words on the cards, write a story and run this again. For example:",
+        `To put ${story ? "new" : "your own"} words on the cards, write a story and run this again. For example:`,
         "  npx -y agentmon@latest year --open --story - <<'STORY'",
         '  {"by": "claude", "roast": ["{{streakDays}} days in a row. Even I was tired."]}',
         "  STORY",

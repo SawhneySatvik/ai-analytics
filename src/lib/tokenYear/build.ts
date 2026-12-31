@@ -111,12 +111,14 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   for (const p of snap.prompts) {
     const day = days.get(dateKey(p.ts));
     if (!day) continue;
+    // An answer to a question ends a run, because the agent was waiting for a person.
+    (promptTimes.get(p.sessionId) ?? promptTimes.set(p.sessionId, []).get(p.sessionId)!).push(p.ts);
+    if (p.answer) continue;
     prompts++;
     day.prompts++;
     const at = new Date(p.ts);
     promptHours[at.getHours()]++;
     promptWeekdays[at.getDay()]++;
-    (promptTimes.get(p.sessionId) ?? promptTimes.set(p.sessionId, []).get(p.sessionId)!).push(p.ts);
   }
 
   const tokens = totalTokens(usage);
@@ -210,7 +212,7 @@ function findStreak(days: YearDay[]): TokenYear["streak"] {
   return best;
 }
 
-/** Most replies between one prompt and the next, counting only time spent working. */
+/** Most replies between one word from the person and the next, counting only time spent working. */
 function findLongestRun(prompts: Map<string, number[]>, replies: Map<string, number[]>): TokenYear["longestRun"] {
   let best: TokenYear["longestRun"] = null;
   for (const [session, asked] of prompts) {

@@ -74,8 +74,8 @@ export function mergeFiles(
     for (const p of f.prompts) {
       if (promptsSeen.has(p.id)) continue;
       promptsSeen.add(p.id);
-      s.userPromptCount++;
-      if (p.ts > 0) prompts.push({ ts: p.ts, sessionId: f.sessionId, source: f.source, projectPath: s.projectPath });
+      if (!p.answer) s.userPromptCount++;
+      if (p.ts > 0) prompts.push({ ts: p.ts, ...(p.answer && { answer: true }), sessionId: f.sessionId, source: f.source, projectPath: s.projectPath });
     }
 
     for (const m of f.messages) {
