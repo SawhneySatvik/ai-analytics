@@ -110,7 +110,8 @@ describe("habits", () => {
     const messages = [say(at(2026, 12, 26, 22), 60), say(at(2026, 12, 28), 10), say(at(2026, 12, 29), 10), say(at(2026, 12, 30, 2), 20)];
     const h = habitsOf(messages, at(2026, 12, 31, 9));
     expect(h).toMatchObject({ first: "2026-12-26", last: "2026-12-30", current: 3, longest: { days: 3, from: "2026-12-28", to: "2026-12-30" }, busiest: { date: "2026-12-26" }, late: 0.8, weekend: 0.6 });
-    expect(h.grid[6][22]).toBe(60);
+    expect(h.grid.tokens[6][22]).toBe(60);
+    expect(h.grid.cost.flat().reduce((a, b) => a + b, 0)).toBeCloseTo(messages.reduce((n, m) => n + m.cost, 0));
   });
 
   it("has nothing to say about no history", () => {

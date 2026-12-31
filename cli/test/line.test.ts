@@ -50,8 +50,8 @@ describe("bars", () => {
     const days = new Map([["2026-12-01", { cost: 2, tokens: 10 }], ["2026-12-04", { cost: 1, tokens: 90 }]]);
     const o = { days, first: "2026-12-01", last: "2026-12-04", height: 1, measure: "cost" } as const;
     expect(text(dayBars(theme, { ...o, width: 4 })[0])).toBe("█  ▄");
-    expect(text(dayBars(theme, { ...o, width: 60 })[1])).toContain("Most: $2.00, 1 Dec");
-    expect(text(dayBars(theme, { ...o, first: "2026-01-01", width: 60 })[1])).toContain("a bar is a week");
+    expect(dayBars(theme, { ...o, width: 60 }).map(text).join("\n")).toContain("Most: $2.00, 1 Dec");
+    expect(dayBars(theme, { ...o, first: "2026-01-01", width: 60 }).map(text).join("\n")).toContain("Each bar is a week");
   });
 });
 

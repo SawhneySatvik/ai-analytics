@@ -1,7 +1,7 @@
 // A list with a chosen row. It keeps that row in sight, drops its least important
 // columns when the window is narrow, and never draws a scrollbar it cannot use.
 
-import { BLANK, clean, fit, pad, type Line, type Style } from "./line.js";
+import { BLANK, clean, fit, pad, type Line, type Span, type Style } from "./line.js";
 import type { Theme } from "./theme.js";
 
 export interface Column<T> {
@@ -70,7 +70,9 @@ export function table<T>(theme: Theme, o: TableOptions<T>): { lines: Line[]; pag
     const key = o.keyOf(row);
     const on = start + i === at;
     const cells = across(columns.map((c, j) => (c.draw ? fit(c.draw(row, widths[j]), widths[j]) : [{ text: pad(clean(c.cell(row)), widths[j], c.right), style: c.style?.(row) }])));
-    const body = fit([{ text: on ? "› " : "  " }, ...cells], room + 2, on ? { ...theme.chosen, bold: true } : undefined).map((s) => ({ ...s, style: s.plain ? { ...s.style, bold: false } : s.style, click: { do: "row" as const, key } }));
+    const drawn = fit([{ text: on ? "› " : "  " }, ...cells], room + 2, on ? { ...theme.chosen, bold: true } : undefined);
+    // Bars keep their own color on the chosen row too, since it says what they are.
+    const body = drawn.map((s): Span => ({ ...s, style: s.plain ? { ...s.style, bold: false, color: on ? (theme.pick.color ?? s.style?.color) : s.style?.color } : s.style, click: { do: "row", key } }));
     const track = i >= thumbAt && i < thumbAt + thumb ? { text: " ┃", style: theme.muted } : { text: " │", style: theme.faint };
     lines.push(scrolls ? [...body, track] : body);
   });

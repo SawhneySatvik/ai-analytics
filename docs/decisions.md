@@ -397,8 +397,8 @@ draw them, so they cannot disagree. A new way to group spending is one entry the
 
 **Year comes first.** It is what agentmon is for. The nine old screens became four more: Spend holds
 models, tools, caching and cost; Habits holds activity and tool calls. What the numbers cover is a
-page behind `!` that opens over any section, and the header turns yellow when there is something
-to read there.
+page behind `i` that opens over any section, and the header turns yellow when something could not be
+read or priced. Without that it says "coverage" and shows no tick, since deleted logs leave no warning.
 
 **The terminal is drawn as rows of text, not as boxes.** Every row knows its own width, and a click
 is matched against what was drawn at that place. The old dashboard worked out where a click had landed
@@ -413,18 +413,32 @@ takes them out first.
 within a quarter of a second gets the dark look, unless `COLORFGBG` says otherwise; `--theme`
 settles it. Ordinary text always keeps the terminal's own color, so a wrong guess is still legible.
 
-**Without color, what is chosen is inverse and bars are shaded.** Bold and inverse are not colors, so
-`NO_COLOR` keeps them. They carry the meaning that color carries otherwise.
+**Without color, what is chosen is inverse, and a chart shows only the whole.** Bold and inverse are not
+colors, so `NO_COLOR` keeps them. A stacked bar in two shades either loses its height, since shading
+comes in whole characters, or relies on faint text that some terminals do not draw.
 
 **Dollars or tokens is one switch.** It changes the bars, the shares and the order of every list
 together, so a list is never sorted by one and drawn by the other.
 
 **Bars in lists are thin lines, and the longest row fills the space.** Full blocks ran into each
 other and became one shape. Days are always drawn from zero, quiet ones included; weeks replace days
-when there is no room, and the row under the chart says so.
+when there is no room, and the words next to the chart say so.
 
 **A dollar figure that leaves something out says "at least" or ends in "+".** A row without any known
 price says "no price" and never $0.
+
+**Every card has its own terminal picture.** The Receipt is printed as a receipt and sentences stay
+sentences, because a terminal sets text better than half-block pixels can. The Poster and the Type are
+drawn. The first version scaled the cards' smooth lettering down, and at ten pixels its B read as an 8
+and its bars had uneven widths. So a terminal has its own small pixel font and bars of whole pixels on
+one level line; only the saved card bends. This needs no image renderer. When the window has no room
+or no colors for a picture, the screen says why and that `e` still saves the card.
+
+**A list that stops says what it leaves out.** Its last row is "11 more" with their price and tokens,
+so the rows add up to the figure above them.
+
+**What a bar measures stands right next to it.** The first version drew a bar by price beside a token
+count, and a reader took the longer bar next to the smaller number for a mistake.
 
 **`/` searches the list you are looking at; Ctrl-K finds anything.** The unreleased terminal branch
 used `/` for both, so there was no way to narrow a list.

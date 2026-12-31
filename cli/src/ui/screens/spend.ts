@@ -8,7 +8,7 @@ import { bar, dayBars, ranking } from "../charts.js";
 import { BLANK, clean, line, span, wrap, type Line } from "../line.js";
 import type { Message } from "../state.js";
 import type { Column } from "../table.js";
-import { facts, heading, listScreen, nameWidth, price, priceLine, stack, unpricedNote, type Props, type Screen } from "./common.js";
+import { capped, facts, figureHeads, heading, listScreen, nameWidth, pair, price, priceLine, stack, unpricedNote, type Props, type Screen } from "./common.js";
 
 const NOUNS: Record<string, [string, string]> = { model: ["model", "models"], agent: ["agent", "agents"], kind: ["kind of token", "kinds of token"], who: ["row", "rows"] };
 
@@ -30,19 +30,14 @@ export function chartSpan(p: Props): [string, string] | null {
 }
 
 /** What a set of replies was made of: shown for a model, a project and a session alike. */
-export function madeOf(p: Props, cut: Cut, width: number, by: "model" | "kind" = "kind", most = 6): Line[] {
+export function madeOf(p: Props, cut: Cut, width: number, by: "model" | "kind", most = 6): Line[] {
   const rows = [...cut.groups(by)].sort(GROUP_SORTS.find((s) => s.id === p.state.measure)!.compare);
-  const shown = rows.slice(0, most);
-  return ranking(
-    p.theme,
-    shown.map((g) => ({ name: g.label, value: g[p.state.measure], text: `${fmtCompact(g.tokens).padStart(6)} ${price(g, g.tokens).padStart(9)}` })),
-    width,
-  );
+  return ranking(p.theme, by === "kind" ? "Kinds of token" : "Models", figureHeads(p), capped(p, rows.map((g) => ({ name: g.label, ...g })), most), width);
 }
 
 function inProjects(p: Props, cut: Cut, width: number): Line[] {
-  const rows = [...cut.projects()].sort(PROJECT_SORTS.find((s) => s.id === p.state.measure)!.compare).slice(0, 5);
-  return ranking(p.theme, rows.map((x) => ({ name: clean(x.projectName), value: p.state.measure === "cost" ? x.cost : tok(x.usage), text: `${fmtCompact(tok(x.usage)).padStart(6)} ${price(x, tok(x.usage)).padStart(9)}` })), width);
+  const rows = [...cut.projects()].sort(PROJECT_SORTS.find((s) => s.id === p.state.measure)!.compare);
+  return ranking(p.theme, "Projects", figureHeads(p), capped(p, rows.map((x) => ({ name: clean(x.projectName), cost: x.cost, unpriced: x.unpriced, tokens: tok(x.usage) })), 5), width);
 }
 
 function detail(p: Props, g: Group, width: number): Line[] {
@@ -53,12 +48,10 @@ function detail(p: Props, g: Group, width: number): Line[] {
   if (g.unpriced && g.unpriced < g.tokens) lead.push(...wrap(unpricedNote(theme, g.unpriced), width, 2));
   if (by === "kind") return stack(lead, wrap(line(span(KIND_WORDS[g.key] ?? "", theme.muted)), width));
   const cut = view.group(by, g.key);
-  return stack(
-    lead,
-    [heading(theme, "By kind of token"), ...madeOf(p, cut, width)],
-    by === "model" ? [] : [heading(theme, "Models"), ...madeOf(p, cut, width, "model", 5)],
-    [heading(theme, "Projects"), ...inProjects(p, cut, width)],
-  );
+  const kinds = (w: number) => madeOf(p, cut, w, "kind");
+  const inside = (w: number) => inProjects(p, cut, w);
+  if (by === "model") return stack(lead, ...pair(width, kinds, inside));
+  return stack(lead, ...pair(width, (w) => madeOf(p, cut, w, "model", 5), kinds), inside(width));
 }
 
 export function spend(p: Props): Screen {
@@ -74,7 +67,7 @@ export function spend(p: Props): Screen {
   const head: Line[] = facts(
     theme,
     [
-      span(`${unpriced ? "At least " : ""}${fmtUSD(s.cost)} at API list prices`, theme.strong),
+      span(`${unpriced ? "At least " : ""}${fmtUSD(s.cost)} at API list prices, not your bill`, theme.strong),
       `${fmtCompact(s.totalTokens)} tokens`,
       plural(s.activeDays, "active day"),
       change !== null && Math.abs(change) >= 0.005 ? `${change > 0 ? "up" : "down"} ${fmtPct(Math.abs(change))} on the ${p.period === "Today" ? "same time yesterday" : `${p.period.replace("Last ", "")} before`}` : null,
@@ -86,13 +79,13 @@ export function spend(p: Props): Screen {
 
   // The list keeps at least five rows; the chart takes a share of what is left.
   const rowsLeft = height - head.length - 3 - 6;
-  const tall = Math.min(10, Math.floor(Math.min(rowsLeft - 2, height * 0.34)));
+  const tall = Math.min(10, Math.floor(Math.min(rowsLeft - 3, height * 0.32)));
   const list = state.lists.spend;
   const sorted = [...groups].sort(GROUP_SORTS.find((x) => x.id === list.sort)!.compare);
   const chosen = sorted.find((g) => g.key === list.row) ?? sorted[0];
   if (tall >= 2 && !list.open) {
     if (height >= 18) head.push(BLANK);
-    head.push(...dayBars(theme, { days: view.days(), pick: chosen.days, first: dates[0], last: dates[1], width, height: tall, measure: state.measure }));
+    head.push(...dayBars(theme, { days: view.days(), pick: groups.length > 1 ? { days: chosen.days, name: chosen.label } : undefined, first: dates[0], last: dates[1], width, height: tall, measure: state.measure }));
   }
   if (height >= 18) head.push(BLANK);
   head.push(line(span("By  ", theme.muted), ...GROUPINGS.flatMap((g) => [span(` ${g.name} `, g.id === state.grouping ? theme.chosen : theme.muted, { do: "grouping", id: g.id }), " "])));
@@ -101,7 +94,7 @@ export function spend(p: Props): Screen {
   const most = Math.max(...groups.map((g) => g[state.measure]), 0);
   const columns: Column<Group>[] = [
     { head: NOUNS[state.grouping][0].replace(/^./, (c) => c.toUpperCase()).replace("Row", "Who"), width: nameWidth(groups.map((g) => g.label), 24), cell: (g) => g.label, sorts: ["name"] },
-    { head: "", width: 8, grow: true, drop: 1, cell: () => "", draw: (g, w) => bar(theme, most ? g[state.measure] / most : 0, Math.min(w, 40)) },
+    { head: "", width: 8, grow: true, drop: 1, cell: () => "", draw: (g, w) => bar(theme, most ? g[state.measure] / most : 0, Math.min(w, 40), false) },
     { head: "Share", width: 5, right: true, drop: 3, cell: (g) => (total ? pct(g[state.measure] / total).replace("under ", "<") : ""), style: () => theme.muted },
     { head: "Replies", width: 8, right: true, drop: 2, cell: (g) => fmtNum(g.replies), style: () => theme.muted },
     { head: "Tokens", width: 8, right: true, cell: (g) => fmtCompact(g.tokens), sorts: ["tokens"] },

@@ -123,7 +123,9 @@ async function gapChecks(snap: Snapshot): Promise<Check[]> {
     });
   }
   if (health.malformedLines) out.push({ state: "note", label: "Damaged lines", text: `${plural(health.malformedLines, "log line")} could not be understood and ${health.malformedLines === 1 ? "was" : "were"} skipped.` });
-  return out.length ? out : [{ state: "ok", label: "Nothing", text: "Every log was read and every model has a price." }];
+  if (!out.length) out.push({ state: "ok", label: "Unread, unpriced", text: "Every log was read and every model has a price." });
+  // Not knowing of a gap is not the same as there being none.
+  return [...out, { state: "note", label: "Deleted earlier", text: "Logs that were gone before agentmon first ran are not in this total, and it cannot tell how many there were." }];
 }
 
 async function keepChecks(snap: Snapshot): Promise<Check[]> {
@@ -167,7 +169,7 @@ export async function checkup(): Promise<Checkup> {
     span: dated.length ? span(dateKey(dated[0].ts), dateKey(dated.at(-1)!.ts)) : null,
     groups: [
       { title: "What was read", checks: await logChecks(snap) },
-      { title: "What is missing", checks: await gapChecks(snap) },
+      { title: "What could be missing", checks: await gapChecks(snap) },
       { title: "Keeping your history", checks: await keepChecks(snap) },
       { title: "This copy", checks: [{ state: "ok", label: "Prices", text: `API list prices as of ${fmtDate(PRICES_AS_OF)}. What you pay may differ.` }, { state: "ok", label: "Node", text: process.versions.node }] },
     ],

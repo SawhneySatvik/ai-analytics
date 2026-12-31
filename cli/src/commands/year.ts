@@ -90,7 +90,7 @@ async function share(y: TokenYear, handle: string | null, yes: boolean, repeat: 
   const tty = !!process.stdout.isTTY;
   const cols = Math.min(process.stdout.columns ?? 80, 100);
   const out = (lines: string[]) => process.stdout.write(`${lines.join("\n")}\n`);
-  const picture = tty ? await terminalPicture(y, cols, process.stdout.getColorDepth()) : null;
+  const picture = tty ? terminalPicture(y, cols, process.stdout.getColorDepth()) : null;
   const rows = linkContents(link);
   const width = Math.max(...rows.map((r) => r.label.length)) + 2;
   out([...(picture ? [picture, ""] : []), "This is everything the link would hold:", ...aligned(rows).flatMap((l) => wrapText(l.replace(/ {2,}/, (s) => "\u00a0".repeat(s.length)), cols - 2, width).map((x) => `  ${x.replace(/\u00a0/g, " ")}`)), "", ...wrapText(NOT_IN_LINK, cols), ...wrapText(LINK_PRIVACY, cols)]);
@@ -172,7 +172,7 @@ export async function year(argv: string[]): Promise<number> {
     const depth = process.stdout.getColorDepth();
     const paint = (code: string, s: string) => (depth > 1 ? `\u001b[${code}m${s}\u001b[0m` : s);
     const columns = Math.min(process.stdout.columns ?? 80, 100);
-    const picture = await terminalPicture(y, columns, depth);
+    const picture = terminalPicture(y, columns, depth);
     if (picture) out.push(picture, "");
     out.push(paint("1", h.title), paint("2", h.facts), "");
     if (story?.summary) out.push(...wrapText(story.summary, columns), "");

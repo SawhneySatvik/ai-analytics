@@ -77,7 +77,7 @@ named, and never in a dollar figure.
 Ctrl-K            jump to any screen, project, session or model
 /  search         o  sort               f  only what is chosen     x  clear
 d  period         s  agent              c  main agent, subagents   m  dollars or tokens
-!  what the numbers cover               ?  all keys                q  quit
+i  what the numbers cover               ?  all keys                q  quit
 ```
 
 It fits any window from 60 by 16, answers the mouse, and follows a dark or a light terminal.
@@ -120,7 +120,7 @@ AGENTMON_THEME     dark, light or none, for the dashboard
 
 ## Your history, kept
 
-Claude Code deletes session logs after 30 days unless you change that, and your totals would shrink with them. So agentmon keeps its own record in `~/.agentmon/ledger.db` of what each log added up to. Run agentmon at least once a month and next year's Token Year will have the whole year in it. It also makes every run after the first much faster.
+Claude Code deletes session logs after 30 days unless you change that, and your totals would shrink with them. So agentmon keeps its own record in `~/.agentmon/ledger.db` of what each log added up to. Run agentmon at least every 4 weeks and next year's Token Year will have the whole year in it. It also makes every run after the first much faster.
 
 The ledger holds token counts, times, project folders, session titles, and the names of models, tools, skills, agents and branches. It never holds a prompt, a reply or code, and only your user account can read it. `agentmon ledger off` stops it and `agentmon ledger delete` removes it.
 

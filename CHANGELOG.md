@@ -26,7 +26,7 @@ agentmon reads local logs and uploads nothing.
 - "Today" and "Last 7 days" in the dashboard start at midnight. `--from 7d` is still exactly
   seven days back from now.
 - The dashboard's old screens are now part of the five: Models, Sources and Cache are in Spend,
-  Activity and Tools in Habits, and warnings behind `!`.
+  Activity and Tools in Habits, and warnings behind `i`.
 
 ## [0.2.0] — unreleased — Token Year
 

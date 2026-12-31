@@ -93,8 +93,10 @@ export interface Stage {
   only: Message | null;
   /** The detail is on screen next to the list. */
   split: boolean;
+  /** An open page about something whose sessions can be listed. */
+  within: boolean;
 }
-export const EMPTY_STAGE: Stage = { rows: [], page: 1, maxScroll: 0, cards: 0, found: [], sorts: [], only: null, split: false };
+export const EMPTY_STAGE: Stage = { rows: [], page: 1, maxScroll: 0, cards: 0, found: [], sorts: [], only: null, split: false, within: false };
 
 export function startState(filters: Filters, from: string): State {
   const typed = from.toLowerCase();
@@ -191,6 +193,7 @@ export function update(s: State, m: Message, stage: Stage): State {
       return { ...go(m.list), lists: { ...s.lists, [m.list]: { ...s.lists[m.list], row: m.key, open: true, query: "" } } };
     case "enter":
       if (s.typing) return { ...s, typing: false };
+      if (list?.open && stage.within && stage.only) return { ...update({ ...s, lists: { ...s.lists, sessions: { ...s.lists.sessions, row: null, query: "", open: false } } }, stage.only, stage), section: "sessions" };
       return list && stage.rows.length ? setList({ row: stage.rows.includes(list.row ?? "") ? list.row : stage.rows[0], open: true }, { scroll: 0 }) : s;
     case "back":
       if (s.overlay) return { ...s, overlay: null, scroll: 0 };
@@ -278,6 +281,7 @@ export function keyMessage(s: State, input: string, key: Partial<Key>, stage: St
   switch (input) {
     case "q": return { do: "quit" };
     case "?": return { do: "overlay", id: "help" };
+    case "i":
     case "!": return { do: "overlay", id: "health" };
     case ":": return { do: "overlay", id: "find" };
     case "/": return { do: "search" };

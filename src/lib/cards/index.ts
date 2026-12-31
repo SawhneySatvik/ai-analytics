@@ -15,7 +15,7 @@ import { versusAlt, versusCard } from "./versus";
 export const TEMPLATES = [
   { id: "poster", name: "Poster", about: "Your total, bent into shape by your days" },
   { id: "type", name: "Type", about: "One of eight agent types, from three measurements" },
-  { id: "receipt", name: "Receipt", about: "The year itemised at API list prices" },
+  { id: "receipt", name: "Receipt", about: "The year itemized at API list prices" },
   { id: "twist", name: "Plot twist", about: "The most unusual true thing about your year" },
   { id: "roast", name: "Roast", about: "A few lines from the agent who was there" },
   { id: "versus", name: "Versus", about: "You and a friend, seven rounds, one verdict" },

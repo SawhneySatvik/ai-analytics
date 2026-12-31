@@ -230,13 +230,14 @@ export interface Habits {
   /** Shares of all tokens, 0 to 1. Late is 8pm to 5am. */
   late: number;
   weekend: number;
-  /** Tokens by weekday (Sunday first) and local hour. */
-  grid: number[][];
+  /** Tokens and list price by weekday (Sunday first) and local hour. */
+  grid: Record<keyof Amount, number[][]>;
 }
 
 export function habitsOf(messages: MessageRecord[], now = Date.now()): Habits {
   const days = daysOf(messages);
-  const grid = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
+  const week = () => Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
+  const grid = { tokens: week(), cost: week() };
   let [all, late, weekend] = [0, 0, 0];
   for (const m of messages) {
     if (m.ts <= 0) continue;
@@ -245,7 +246,8 @@ export function habitsOf(messages: MessageRecord[], now = Date.now()): Habits {
     all += tokens;
     if (isLate(at.getHours())) late += tokens;
     if (at.getDay() % 6 === 0) weekend += tokens;
-    grid[at.getDay()][at.getHours()] += tokens;
+    grid.tokens[at.getDay()][at.getHours()] += tokens;
+    grid.cost[at.getDay()][at.getHours()] += m.cost;
   }
   const used = (date: string) => (days.get(date)?.tokens ?? 0) > 0;
   const dates = [...days.keys()].filter(used).sort();

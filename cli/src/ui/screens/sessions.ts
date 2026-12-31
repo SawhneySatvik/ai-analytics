@@ -7,7 +7,7 @@ import { tok } from "../../data.js";
 import { ranking, spark } from "../charts.js";
 import { clean, line, span, wrap, type Line } from "../line.js";
 import type { Column } from "../table.js";
-import { clock, heading, listScreen, price, priceLine, shortDay, stack, unpricedNote, type Props, type Screen } from "./common.js";
+import { clock, heading, listScreen, pair, price, priceLine, shortDay, stack, unpricedNote, type Props, type Screen } from "./common.js";
 import { madeOf, nothing } from "./spend.js";
 
 /** Some sessions have no title, so they go by where and when they happened. */
@@ -32,10 +32,12 @@ function detail(p: Props, s: SessionRecord, width: number): Line[] {
       ...(s.unpriced && s.unpriced < tokens ? wrap(unpricedNote(theme, s.unpriced), width, 2) : []),
     ],
     replies.length > 2 ? [heading(theme, "Tokens, reply by reply"), line(span(spark(replies, Math.min(width, 80)), theme.accent)), line(span(`The largest is ${fmtCompact(Math.max(...replies))}.`, theme.muted))] : [],
-    [heading(theme, "Models"), ...madeOf(p, cut, width, "model")],
-    [heading(theme, "By kind of token"), ...madeOf(p, cut, width)],
-    cut.tools().length ? [heading(theme, `Tool calls: ${fmtNum(s.toolCallCount)}`), ...ranking(theme, cut.tools().slice(0, 8).map((t) => ({ name: clean(t.name), value: t.count, text: fmtNum(t.count) })), width)] : [],
-    helpers.length ? [heading(theme, "Subagents"), ...ranking(theme, helpers.slice(0, 6).map((h) => ({ name: clean(h.agentType), value: h.tokens, text: `${fmtCompact(h.tokens)} tokens` })), width)] : [],
+    ...pair(width, (w) => madeOf(p, cut, w, "model"), (w) => madeOf(p, cut, w, "kind")),
+    ...pair(
+      width,
+      (w) => ranking(theme, "Tool calls", [fmtNum(s.toolCallCount)], cut.tools().slice(0, 8).map((t) => ({ name: clean(t.name), value: t.count, figures: [fmtNum(t.count)] })), w),
+      (w) => ranking(theme, "Subagents", ["Tokens"], helpers.slice(0, 8).map((h) => ({ name: clean(h.agentType), value: h.tokens, figures: [fmtCompact(h.tokens)] })), w),
+    ),
   );
 }
 
@@ -45,8 +47,8 @@ export function sessions(p: Props): Screen {
   if (!rows.length) return { lines: nothing(p), stage: {} };
   const columns: Column<SessionRecord>[] = [
     { head: "Last used", width: 11, drop: 5, cell: (s) => shortDay(s.lastTs), sorts: ["recent"], style: () => theme.muted },
-    { head: "Session", width: 18, grow: true, cell: sessionName, style: (s) => (s.title ? {} : theme.muted) },
-    { head: "Project", width: 16, drop: 3, cell: (s) => s.projectName, style: () => theme.muted },
+    { head: "Session", width: 26, grow: true, cell: sessionName, style: (s) => (s.title ? {} : theme.muted) },
+    { head: "Project", width: 14, drop: 3, cell: (s) => s.projectName, style: () => theme.muted },
     { head: "Agent", width: 11, drop: 1, cell: (s) => sourceLabel(s.source), style: () => theme.muted },
     { head: "Length", width: 8, right: true, drop: 2, cell: (s) => fmtDuration(s.durationMs), sorts: ["length"], style: () => theme.muted },
     { head: "Tokens", width: 8, right: true, drop: 4, cell: (s) => fmtCompact(tok(s.usage)), sorts: ["tokens"] },
@@ -63,5 +65,6 @@ export function sessions(p: Props): Screen {
     detail: (s, w) => detail(p, s, w),
     only: (s) => ({ do: "only", what: "project", key: s.projectPath, label: s.projectName }),
     noun: ["session", "sessions"],
+    share: 0.6,
   });
 }

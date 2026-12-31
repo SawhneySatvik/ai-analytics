@@ -23,8 +23,8 @@ export interface Theme {
   /** A keyboard key in a hint. */
   key: Style;
   /** Bars: the chosen part, and the rest. */
-  pick: { style: Style; glyph: string };
-  rest: { style: Style; glyph: string };
+  pick: Style;
+  rest: Style;
   /** From a day with nothing to the fullest one. */
   heat: { style: Style; glyph: string }[];
 }
@@ -40,8 +40,8 @@ const colored = (mode: Mode, c: { muted: string; faint: string; accent: string; 
   good: { color: c.good },
   chosen: { backgroundColor: c.chosen[0], color: c.chosen[1] },
   key: { color: c.accent },
-  pick: { style: { color: c.accent }, glyph: "█" },
-  rest: { style: { color: c.rest }, glyph: "█" },
+  pick: { color: c.accent },
+  rest: { color: c.rest },
   heat: c.heat.map((color) => ({ style: { color }, glyph: "■" })),
 });
 
@@ -64,8 +64,8 @@ const none: Theme = {
   good: {},
   chosen: { inverse: true },
   key: { bold: true },
-  pick: { style: {}, glyph: "█" },
-  rest: { style: {}, glyph: "░" },
+  pick: {},
+  rest: {},
   heat: ["·", "░", "▒", "▓", "█"].map((glyph) => ({ style: {}, glyph })),
 };
 const ALL: Record<Mode, Theme> = { dark, light, none };

@@ -10,8 +10,8 @@ import { block, datesLine, dollars, factsLine, GRID, spanLine, strip } from "./p
 import { busiestIndex, type SharedYear } from "./shared";
 import { drawText, fitSize, measure } from "./type";
 
-const SLIP = "#FFFDF4";
-const TONER = "#1C1B22";
+export const SLIP = "#FFFDF4";
+export const TONER = "#1C1B22";
 
 export interface Item {
   label: string;

@@ -6,7 +6,7 @@ import { tok } from "../../data.js";
 import { bar, dayBars } from "../charts.js";
 import { clean, ends, line, span, wrap, type Line } from "../line.js";
 import type { Column } from "../table.js";
-import { heading, listScreen, nameWidth, price, priceLine, shortDay, stack, unpricedNote, type Props, type Screen } from "./common.js";
+import { heading, listScreen, nameWidth, pair, price, priceLine, shortDay, stack, unpricedNote, type Props, type Screen } from "./common.js";
 import { sessionName } from "./sessions.js";
 import { chartSpan, madeOf, nothing } from "./spend.js";
 
@@ -36,7 +36,7 @@ function detail(p: Props, r: ProjectRecord, name: string, width: number): Line[]
       ...(r.unpriced && r.unpriced < tokens ? wrap(unpricedNote(theme, r.unpriced), width, 2) : []),
     ],
     dayBars(theme, { days: cut.days(), first, last, width, height: 4, measure: p.state.measure }),
-    [heading(theme, "Models"), ...madeOf(p, cut, width, "model", 5)],
+    ...pair(width, (w) => madeOf(p, cut, w, "model", 5), (w) => madeOf(p, cut, w, "kind", 5)),
     [
       heading(theme, "Latest sessions"),
       ...recent.map((s) => ends(line(span(shortDay(s.lastTs).padEnd(10), theme.muted), span(sessionName(s), undefined, { do: "open", list: "sessions", key: s.sessionId })), line(span(price(s, tok(s.usage)), theme.muted)), Math.min(width, 80))),
@@ -53,7 +53,7 @@ export function projects(p: Props): Screen {
   const most = Math.max(...rows.map(size));
   const columns: Column<ProjectRecord>[] = [
     { head: "Project", width: nameWidth([...names.values()], 28), cell: (r) => names.get(r.projectPath)!, sorts: ["name"] },
-    { head: "", width: 8, grow: true, drop: 2, cell: () => "", draw: (r, w) => bar(theme, most ? size(r) / most : 0, Math.min(w, 40)) },
+    { head: "", width: 8, grow: true, drop: 2, cell: () => "", draw: (r, w) => bar(theme, most ? size(r) / most : 0, Math.min(w, 40), false) },
     { head: "Sessions", width: 8, right: true, drop: 1, cell: (r) => fmtNum(r.sessionCount), style: () => theme.muted },
     { head: "Last used", width: 11, right: true, drop: 3, cell: (r) => shortDay(r.lastTs), sorts: ["recent"], style: () => theme.muted },
     { head: "Tokens", width: 8, right: true, cell: (r) => fmtCompact(tok(r.usage)), sorts: ["tokens"] },

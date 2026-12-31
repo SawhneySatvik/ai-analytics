@@ -120,7 +120,7 @@ describe("every section fits every window", () => {
     const s = await app.show({ cols: 100, rows: 30 });
     await s.until("Token Year");
     await s.press("2");
-    expect(s.text()).toContain(`${fmtUSD(total.cost)} at API list prices · ${fmtCompact(total.totalTokens)} tokens · ${total.activeDays} active days`);
+    expect(s.text()).toContain(`${fmtUSD(total.cost)} at API list prices, not your bill · ${fmtCompact(total.totalTokens)} tokens · ${total.activeDays} active days`);
   });
 
   it("draws no picture without the colors for it", async () => {
@@ -179,6 +179,36 @@ describe("getting around", () => {
     expect(s.text()).toContain("All sessions");
     expect(s.text()).toContain("add a dry run flag");
     expect(s.rows()[1]).toContain("Main and subagents");
+  });
+
+  it("lists every match, newest first, and says how many there are", async () => {
+    const s = await start();
+    await s.press("\u000b", "dry run");
+    const found = s.rows().filter((r) => r.includes("add a dry run flag")).map((r) => Date.parse(`${r.trim().split(/\s{2,}/).at(-1)} 2026`));
+    expect(found.length).toBeGreaterThan(1);
+    expect(found).toEqual([...found].sort((a, b) => b - a));
+    expect(s.text()).toMatch(new RegExp(`dry run▏.* ${found.length} matches`));
+  });
+
+  it("goes from a project to its sessions", async () => {
+    const s = await start();
+    // Whatever was open or searched for there before is about something else.
+    await s.press("3", "/", "dry", "\r", "\r", "4", "\r");
+    expect(s.rows().at(-1)).toContain("enter its sessions");
+    await s.press("\r");
+    expect(s.rows()[1]).toMatch(/only recipe-box ×/);
+    expect(s.text()).toMatch(/\d+ sessions, most recent first/);
+  });
+
+  it("names the colors of the chart, and shows the days on Year at every size", async () => {
+    const wide = await start(120, 36);
+    await wide.press("2", "j");
+    const name = wide.rows().find((r) => r.trimStart().startsWith("›"))!.trim().split(/\s{2,}/)[0].slice(2);
+    expect(wide.text()).toContain(`■ ${name}`);
+    expect(wide.text()).toContain("■ the rest");
+    const small = await start(60, 16);
+    expect(small.rows()[0]).toMatch(/1 Year .*5 Habits/);
+    expect(small.text()).toMatch(/[▁▂▃▄▅▆▇█]{3}/);
   });
 
   it("answers clicks on what is there", async () => {

@@ -11,9 +11,10 @@ import { listOf, type Message, type Stage, type State } from "./state.js";
 import type { Theme } from "./theme.js";
 
 export const LEAST = { width: 60, height: 16 };
-/** Shorter windows give up the blank row under the filters. */
+/** Shorter windows give up the blank row under the filters, and before that the one above the keys. */
 const roomy = (height: number) => height >= 20;
-export const contentHeight = (height: number) => height - (roomy(height) ? 4 : 3);
+const airy = (height: number) => height >= 28;
+export const contentHeight = (height: number) => height - 3 - Number(roomy(height)) - Number(airy(height));
 export const contentWidth = (width: number) => width - 2;
 
 export const periodName = (s: State, from: string) => RANGES.find((r) => r.id === s.range)?.label ?? (/^\d{4}-/.test(from) ? `Since ${from}` : `The last ${from}`);
@@ -28,14 +29,22 @@ function header(theme: Theme, s: State, warnings: number, width: number): Line {
         : [span(` ${x.name} `, on ? { ...theme.chosen, bold: true } : undefined, click)];
     });
   const click: Message = { do: "overlay", id: "health" };
-  const status = warnings ? line(span(`! ${plural(warnings, "note")} `, theme.warn, click)) : line(span("! ", theme.key, click), span("health ", theme.muted, click));
+  // It says where to look, not that all is well: deleted logs leave no warning.
+  const mark = warnings ? span(`! ${warnings}`, theme.warn, click) : span("i", theme.key, click);
+  const status = [mark, span(warnings ? ` ${plural(warnings, "note").replace(/^\d+ /, "")} ` : " coverage ", warnings ? theme.warn : theme.muted, click)];
   const brand = line(span(" agentmon  ", theme.strong));
-  for (const left of [[...brand, ...tabs(true)], tabs(true), tabs(false)]) if (lineWidth(left) + lineWidth(status) + 2 <= width) return ends(left, status, width);
+  for (const [left, right] of [[[...brand, ...tabs(true)], status], [tabs(true), status], [tabs(true), [mark, { text: " " }]]]) if (lineWidth(left) + lineWidth(right) + 2 <= width) return ends(left, right, width);
   return fit(tabs(false), width);
 }
 
-function counted(theme: Theme, s: State, period: string, yearLabel: string, width: number): Line {
-  if (s.section === "year") return fit(line(" ", span(yearLabel, theme.muted)), width);
+/** On Year this row says which year, and holds the cards like tabs. */
+function yearRow(theme: Theme, s: State, label: string, cards: string[], width: number): Line {
+  const tabs = cards.map((name, i) => span(` ${name} `, i === Math.min(s.card, cards.length - 1) ? theme.chosen : theme.muted, { do: "card", index: i }));
+  const full = [{ text: " " }, span(label, theme.muted), { text: "  " }, ...tabs];
+  return fit(lineWidth(full) <= width ? full : tabs, width);
+}
+
+function counted(theme: Theme, s: State, period: string, width: number): Line {
   interface Item { spans: Line; set: boolean }
   const item = (key: string, value: string, set: boolean, click: Message): Item => ({ spans: [span(`${key} `, theme.key, click), span(value, set ? theme.strong : theme.muted, click)], set });
   const chip = (kind: string, value: string, click: Message): Item => ({ spans: [span(`${kind} `, theme.muted, click), span(`${clip(clean(value), 28)} ×`, theme.strong, click)], set: true });
@@ -59,10 +68,10 @@ function hints(s: State, stage: Stage): [string, string, Message][] {
   if (s.overlay) return [...(stage.maxScroll ? [["↑↓", "scroll", { do: "move", by: 1 }] as [string, string, Message]] : []), ["esc", "close", { do: "back" }]];
   if (s.typing) return [["enter", "keep", { do: "enter" }], ["esc", "clear", { do: "back" }]];
   const more: [string, string, Message][] = [["^K", "find", { do: "overlay", id: "find" }], ["?", "keys", { do: "overlay", id: "help" }], ["q", "quit", { do: "quit" }]];
-  if (s.section === "year") return [["←→", "card", { do: "across", by: 1 }], ["e", "save image", { do: "save" }], ["l", "link", { do: "overlay", id: "link" }], ["p", "copy post", { do: "copyPost" }], ...more];
+  if (s.section === "year") return [["←→", "card", { do: "across", by: 1 }], ["e", "save image", { do: "save" }], ["l", "link", { do: "overlay", id: "link" }], ["p", "copy post", { do: "copyPost" }], ...(stage.maxScroll ? [["↑↓", "more", { do: "move", by: 1 }] as [string, string, Message]] : []), ...more];
   const id = listOf(s);
   if (!id) return [...(stage.maxScroll ? [["↑↓", "scroll", { do: "move", by: 1 }] as [string, string, Message]] : []), ["d", "period", { do: "nextRange" }], ["m", "dollars or tokens", { do: "measure" }], ...more];
-  if (s.lists[id].open) return [["esc", "back", { do: "back" }], ...(stage.maxScroll ? [["↑↓", "scroll", { do: "move", by: 1 }] as [string, string, Message]] : []), ...more];
+  if (s.lists[id].open) return [["esc", "back", { do: "back" }], ...(stage.within ? [["enter", "its sessions", { do: "enter" }] as [string, string, Message]] : []), ...(stage.maxScroll ? [["↑↓", "scroll", { do: "move", by: 1 }] as [string, string, Message]] : []), ...more];
   const filtered = s.model || s.project || s.source || s.scope !== "all";
   return [
     ["enter", "open", { do: "enter" }],
@@ -99,6 +108,8 @@ export interface FrameProps {
   height: number;
   period: string;
   yearLabel: string;
+  /** Names of the cards this year has something for. */
+  cards: string[];
   warnings: number;
   toast: Toast | null;
   status: string;
@@ -110,9 +121,11 @@ export function frame(p: FrameProps, content: Line[]): Line[] {
   const room = contentHeight(height);
   return [
     header(theme, state, p.warnings, width),
-    counted(theme, state, p.period, p.yearLabel, width),
+    // A page that is open over a screen follows none of its filters.
+    state.overlay ? fit(BLANK, width) : state.section === "year" ? yearRow(theme, state, p.yearLabel, p.cards, width) : counted(theme, state, p.period, width),
     ...(roomy(height) ? [fit(BLANK, width)] : []),
     ...Array.from({ length: room }, (_, i) => fit([{ text: " " }, ...fit(content[i] ?? BLANK, contentWidth(width))], width)),
+    ...(airy(height) ? [fit(BLANK, width)] : []),
     footer(theme, state, p.stage, p.toast, p.status, width),
   ];
 }

@@ -7,6 +7,7 @@ import type { Snapshot } from "@core/types";
 import { fmtDay, pct, plural } from "@core/tokenYear/words";
 import { dateKey } from "@core/aggregate";
 import type { View } from "../../data.js";
+import type { Ranked } from "../charts.js";
 import { BLANK, beside, clean, ends, fit, line, lineWidth, span, widthOf, wrap, type Line, type Part } from "../line.js";
 import { EMPTY_STAGE, type ListId, type Message, type Stage, type State } from "../state.js";
 import { scrolled, table, type Column } from "../table.js";
@@ -62,6 +63,33 @@ export function shortDay(ts: number, now = Date.now()): string {
 }
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+/** What the bars on this screen measure, and the other figure after it. */
+export const figures = (p: Props, o: { cost: number; unpriced: number }, tokens: number): [string, string] => {
+  const [cost, count] = [price(o, tokens), fmtCompact(tokens)];
+  return p.state.measure === "cost" ? [cost, count] : [count, cost.length > 7 ? cost.replace(/\.\d+/, "") : cost];
+};
+export const figureHeads = (p: Props): [string, string] => (p.state.measure === "cost" ? ["List price", "Tokens"] : ["Tokens", "Price"]);
+
+/** The largest, and one row for all the others, so that a list always adds up. */
+export function capped(p: Props, rows: { name: string; cost: number; tokens: number; unpriced: number }[], most: number): Ranked[] {
+  const asRow = (r: (typeof rows)[number], rest = false): Ranked => ({ name: r.name, value: rest ? 0 : r[p.state.measure], figures: figures(p, r, r.tokens), rest });
+  if (rows.length <= most) return rows.map((r) => asRow(r));
+  const others = rows.slice(most - 1);
+  const sum = (of: "cost" | "tokens" | "unpriced") => others.reduce((n, r) => n + r[of], 0);
+  return [...rows.slice(0, most - 1).map((r) => asRow(r)), asRow({ name: `${others.length} more`, cost: sum("cost"), tokens: sum("tokens"), unpriced: sum("unpriced") }, true)];
+}
+
+/** Two blocks next to each other where there is room, so that a wide page is not half empty. */
+export function pair(width: number, a: (width: number) => Line[], b: (width: number) => Line[]): Line[][] {
+  if (width < 92) return [a(width), b(width)];
+  const half = Math.floor((width - 4) / 2);
+  const [left, right] = [a(half), b(half)];
+  return left.length && right.length ? [beside(left, right, half, 4, half)] : [left.length ? left : right];
+}
+
+/** The order of a list in words, by the id of its sort. */
+const ORDER: Record<string, string> = { cost: "highest list price first", tokens: "most tokens first", recent: "most recent first", length: "longest first", name: "by name" };
+
 interface ListOptions<T> {
   id: ListId;
   /** Above the list, whatever is in it. */
@@ -75,6 +103,8 @@ interface ListOptions<T> {
   detail: (row: T, width: number) => Line[];
   only: (row: T) => Message | null;
   noun: [one: string, many: string];
+  /** The list's part of a wide window. */
+  share?: number;
 }
 
 export function listScreen<T>(p: Props, o: ListOptions<T>): Screen {
@@ -89,15 +119,15 @@ export function listScreen<T>(p: Props, o: ListOptions<T>): Screen {
   if (list.open && row) {
     const back = line(span("‹ ", theme.key, { do: "back" }), span(`All ${o.noun[1]}`, theme.muted, { do: "back" }));
     const page = scrolled(theme, o.detail(row, width - 2), state.scroll, width, height - 2);
-    return { lines: [back, BLANK, ...page.lines], stage: { ...stage, page: height - 2, maxScroll: page.maxScroll } };
+    return { lines: [back, BLANK, ...page.lines], stage: { ...stage, page: height - 2, maxScroll: page.maxScroll, within: o.id !== "sessions" && !!stage.only } };
   }
 
   // One row says how much is listed and takes the search, so nothing moves when you start typing.
-  const count = list.query ? `${fmtNum(rows.length)} of ${plural(o.rows.length, o.noun[0], o.noun[1])}` : `${plural(o.rows.length, o.noun[0], o.noun[1])}${o.rows.length > 1 ? `, ${sort.label.toLowerCase()} first` : ""}`;
+  const count = list.query ? `${fmtNum(rows.length)} of ${plural(o.rows.length, o.noun[0], o.noun[1])}` : `${plural(o.rows.length, o.noun[0], o.noun[1])}${o.rows.length > 1 ? `, ${ORDER[sort.id] ?? sort.label.toLowerCase()}` : ""}`;
   const search: Line =
     state.typing || list.query
       ? ends(line(span("/ ", theme.key), clean(list.query), state.typing && span("▏", theme.accent), "   ", span(count, theme.muted)), line(span("Esc clears", theme.muted, { do: "clear", what: "query" })), width)
-      : ends(line(span(sort.id === "name" ? count.replace(", name first", ", by name") : count, theme.muted)), line(span("/ ", theme.key, { do: "search" }), span("search", theme.muted, { do: "search" })), width);
+      : ends(line(span(count, theme.muted)), line(span("/ ", theme.key, { do: "search" }), span("search", theme.muted, { do: "search" })), width);
 
   const above = o.head.length ? [...o.head, search] : [search];
   const left = height - above.length;
@@ -108,7 +138,7 @@ export function listScreen<T>(p: Props, o: ListOptions<T>): Screen {
     return { lines: [...above, BLANK, ...why], stage: { ...stage, page: 1 } };
   }
   const split = width >= SPLIT_AT;
-  const listWidth = split ? Math.floor(width * 0.56) : width;
+  const listWidth = split ? Math.floor(width * (o.share ?? 0.56)) : width;
   const t = table(theme, { rows, columns: o.columns, keyOf: o.keyOf, chosen: row ? o.keyOf(row) : null, sort: sort.id, width: listWidth, height: left });
   if (!split) return { lines: [...above, ...t.lines], stage: { ...stage, page: t.page } };
   const side = o.detail(row, width - listWidth - 4);

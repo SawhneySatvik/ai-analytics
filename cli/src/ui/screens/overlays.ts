@@ -1,13 +1,14 @@
 // Pages that open over the current screen and leave it as it was.
 
 import type { Checkup } from "@core/doctor";
-import { GROUPINGS, RANGES, SECTIONS } from "@core/explore";
+import { GROUPINGS, RANGES, SECTIONS, SESSION_SORTS } from "@core/explore";
 import { fmtCompact, fmtNum } from "@core/format";
 import { SOURCE_ORDER, sourceLabel } from "@core/models";
+import { plural } from "@core/tokenYear/words";
 import { LINK_PRIVACY, linkContents, NOT_IN_LINK } from "@core/share/contents";
 import type { View } from "../../data.js";
 import { CREDIT_LINE, STAR_LINE } from "../../meta.js";
-import { BLANK, clean, clip, ends, fit, line, pad, span, widthOf, wrap, type Line } from "../line.js";
+import { BLANK, clean, ends, fit, line, pad, span, widthOf, wrap, type Line } from "../line.js";
 import type { Message, Stage } from "../state.js";
 import { scrolled, windowStart } from "../table.js";
 import type { Theme } from "../theme.js";
@@ -25,13 +26,13 @@ interface Page {
 const titled = (p: Page, title: string, body: Line[], foot?: Line): Screen => {
   const page = scrolled(p.theme, body, p.scroll, p.width, p.height - 2 - (foot ? 2 : 0));
   return {
-    lines: [ends(line(span(title, p.theme.strong)), line(span("Esc ", p.theme.key, { do: "back" }), span("close", p.theme.muted, { do: "back" })), p.width), BLANK, ...page.lines, ...(foot ? [BLANK, foot] : [])],
+    lines: [line(span(title, p.theme.strong)), BLANK, ...page.lines, ...(foot ? [BLANK, foot] : [])],
     stage: { page: Math.max(1, p.height - 3), maxScroll: page.maxScroll },
   };
 };
 
 const KEYS: [string, [string, string][]][] = [
-  ["Anywhere", [["1 to 5, Tab", "go to a section"], ["Ctrl-K or :", "jump to any screen, project, session or model"], ["up, down, j, k", "move; Space and PgUp by a page, g and G to the ends"], ["Enter, Esc", "open, and go back"], ["r", "read the logs again"], ["!", "what the numbers cover and what they leave out"], ["q", "quit"]]],
+  ["Anywhere", [["1 to 5, Tab", "go to a section"], ["Ctrl-K or :", "jump to any screen, project, session or model"], ["up, down, j, k", "move; Space and PgUp by a page, g and G to the ends"], ["Enter, Esc", "open, and go back"], ["r", "read the logs again"], ["i or !", "what the numbers cover and what they leave out"], ["q", "quit"]]],
   ["Lists", [["/", "search this list"], ["left, right", "change the sort, or on Spend what the rows are"], ["o", "sort by the next column"], ["f", "count only what is chosen, on every screen"], ["x", "clear the filters"]]],
   ["What is counted", [["d", "the period"], ["s", "which agent"], ["c", "main agent, subagents or both"], ["m", "dollars or tokens"]]],
   ["Year", [["left, right", "choose a card"], ["e, then o", "save it as images, then open them"], ["p", "copy the words to post with it"], ["l", "see what a link would hold, and copy one"]]],
@@ -83,6 +84,7 @@ export interface Place {
   name: string;
   /** More to find it by, shown when there is room. */
   note?: string;
+  day?: string;
   go: Message;
 }
 
@@ -105,7 +107,7 @@ export function places(all: View): { always: Place[]; rest: Place[] } {
     ...GROUPINGS.map((g): Place => ({ kind: "Spend", name: `By ${g.name.toLowerCase()}`, go: { do: "grouping", id: g.id } })),
     ...all.groups("model").map((g): Place => ({ kind: "Model", name: g.label, go: { do: "only", what: "model", key: g.key, label: g.label } })),
     ...all.projects().map((r): Place => ({ kind: "Project", name: names.get(r.projectPath)!, go: { do: "open", list: "projects", key: r.projectPath } })),
-    ...all.sessions().map((s): Place => ({ kind: "Session", name: sessionName(s), note: `${s.projectName}, ${shortDay(s.lastTs)}`, go: { do: "open", list: "sessions", key: s.sessionId } })),
+    ...[...all.sessions()].sort(SESSION_SORTS[0].compare).map((s): Place => ({ kind: "Session", name: sessionName(s), note: s.title ? s.projectName : undefined, day: shortDay(s.lastTs), go: { do: "open", list: "sessions", key: s.sessionId } })),
   ];
   return { always, rest };
 }
@@ -126,15 +128,21 @@ export function score(query: string, text: string): number {
   return sum - from * 0.1;
 }
 
-const MOST = 200;
+/** Names first, then whatever has every word somewhere. Sessions stay in order of date, since many share a name. */
 export function matching(p: { always: Place[]; rest: Place[] }, query: string): Place[] {
   const q = query.trim().toLowerCase();
   if (!q) return p.always;
+  const words = q.split(/\s+/);
+  const fits = (x: Place) => {
+    const name = x.name.toLowerCase();
+    const all = `${name} ${x.note?.toLowerCase() ?? ""} ${x.day?.toLowerCase() ?? ""}`;
+    const anywhere = words.every((w) => all.includes(w)) ? 500 : -Infinity;
+    return x.kind === "Session" ? (name.includes(q) ? 500 : anywhere) : Math.max(score(q, x.name), anywhere);
+  };
   return [...p.always, ...p.rest]
-    .map((place, i) => ({ place, i, score: Math.max(score(q, place.name), place.note ? score(q, place.note) - 200 : -Infinity) }))
+    .map((place, i) => ({ place, i, score: fits(place) }))
     .filter((x) => x.score > -Infinity)
     .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, MOST)
     .map((x) => x.place);
 }
 
@@ -143,16 +151,21 @@ export function find(p: Page, query: string, row: number, found: Place[]): Scree
   const page = Math.max(1, height - 2);
   const at = Math.min(row, Math.max(0, found.length - 1));
   const start = windowStart(found.length, at, page);
-  const lines: Line[] = [ends(line(span("› ", theme.key), clean(query), span("▏", theme.accent), !query && span("Type a screen, project, session or model", theme.muted)), line(span("Esc ", theme.key, { do: "back" }), span("close", theme.muted, { do: "back" })), width), BLANK];
+  const typed = line(span("› ", theme.key), clean(query), span("▏", theme.accent), !query && span("Type a screen, project, session or model", theme.muted));
+  const lines: Line[] = [query && found.length ? ends(typed, line(span(plural(found.length, "match", "matches"), theme.muted)), width) : fit(typed, width), BLANK];
   if (!found.length) lines.push(line(`Nothing is called “${clean(query)}”.`));
+  const shown = found.slice(start, start + page);
+  const most = (of: (x: Place) => string | undefined) => Math.max(0, ...shown.map((x) => widthOf(clean(of(x) ?? ""))));
+  // What tells two sessions with one title apart keeps its place.
   const kind = 9;
-  found.slice(start, start + page).forEach((x, i) => {
+  const day = most((x) => x.day);
+  const room = width - 2 - kind - (day ? day + 2 : 0);
+  const note = Math.min(most((x) => x.note), Math.floor(room * 0.4));
+  const name = room - (note ? note + 2 : 0);
+  shown.forEach((x, i) => {
     const on = start + i === at;
-    const name = clean(x.name);
-    // What tells two sessions with one title apart keeps its place.
-    const room = width - kind - 2;
-    const note = x.note ? clip(clean(x.note), Math.max(Math.floor(room * 0.4), room - widthOf(name) - 2)) : "";
-    lines.push(fit([{ text: on ? "› " : "  " }, { text: pad(x.kind, kind), style: theme.muted }, { text: clip(name, room - (note ? widthOf(note) + 2 : 0)) }, { text: note && `  ${note}`, style: theme.muted }], width, on ? { ...theme.chosen, bold: true } : undefined).map((s) => ({ ...s, click: { do: "pick" as const, go: x.go } })));
+    const cells = line(on ? "› " : "  ", span(pad(x.kind, kind), theme.muted), pad(clean(x.name), name), note ? span(`  ${pad(clean(x.note ?? ""), note)}`, theme.muted) : null, day ? span(`  ${pad(x.day ?? "", day, true)}`, theme.muted) : null);
+    lines.push(fit(cells, width, on ? { ...theme.chosen, bold: true } : undefined).map((s) => ({ ...s, click: { do: "pick" as const, go: x.go } })));
   });
   const stage: Partial<Stage> = { page, found: found.map((x) => x.go) };
   return { lines, stage };

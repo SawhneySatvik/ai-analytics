@@ -5,7 +5,7 @@ import { barsOf, runName, sumDays, type Amount, type Days } from "@core/explore"
 import { dateRange } from "@core/aggregate";
 import { fmtCompact, fmtUSD } from "@core/format";
 import { fmtDay, fmtHour, MONTH_SHORT } from "@core/tokenYear/words";
-import { clip, ends, line, pad, span, widthOf, type Line, type Style } from "./line.js";
+import { clip, fit, line, lineWidth, pad, span, widthOf, type Line, type Style } from "./line.js";
 import type { Theme } from "./theme.js";
 
 export type Measure = "cost" | "tokens";
@@ -15,16 +15,34 @@ const UP = " ▁▂▃▄▅▆▇█";
 
 export interface DayBars {
   days: Days;
-  /** The part of each day to pick out; without it, the whole bar is. */
-  pick?: Days;
+  /** The part of each day to pick out, and what to call it; without it, the whole bar is. */
+  pick?: { days: Days; name: string };
   first: string;
   last: string;
   width: number;
+  /** Rows of bars. The dates below and the words above or beside them come on top. */
   height: number;
   measure: Measure;
 }
 
-/** A bar for every day, or for every week or more when days do not fit, and a row that says which. */
+/** Where the bars stand in time: the first day, the last, and each month that has room. */
+function axis(bars: { from: string; to: string }[], slot: number, width: number): string {
+  const [from, to] = [fmtDay(bars[0].from), fmtDay(bars.at(-1)!.to)];
+  const wide = bars.length * slot;
+  if (bars.length === 1) return from === to ? from : `${from} to ${to}`;
+  if (wide < widthOf(from) + widthOf(to) + 1) return clip(`${from} to ${to}`, width);
+  const row = Array<string>(wide).fill(" ");
+  const put = (at: number, text: string) => row.splice(at, text.length, ...text);
+  put(0, from);
+  put(wide - to.length, to);
+  const months = bars.flatMap((b, i) => (i && b.from.slice(0, 7) !== bars[i - 1].from.slice(0, 7) ? [{ at: i * slot, month: Number(b.from.slice(5, 7)) - 1 }] : [])).filter((m) => m.at >= from.length + 2 && m.at + 3 <= wide - to.length - 2);
+  // Every month, or every second, third or sixth, so that the gaps between them are even.
+  const named = [1, 2, 3, 6].map((n) => months.filter((m) => m.month % n === 0)).find((ms) => ms.every((m, i) => !i || m.at >= ms[i - 1].at + 5)) ?? [];
+  for (const m of named) put(m.at, MONTH_SHORT[m.month]);
+  return row.join("");
+}
+
+/** A bar for every day, or for every week or more when days do not fit, with words that say which. */
 export function dayBars(theme: Theme, o: DayBars): Line[] {
   const { each, bars } = barsOf(o.first, o.last, o.width);
   const slot = Math.min(8, Math.max(1, Math.floor(o.width / bars.length)));
@@ -33,52 +51,52 @@ export function dayBars(theme: Theme, o: DayBars): Line[] {
   const top = Math.max(...all.map((a) => a[o.measure]), 0);
   if (!top) return [line(span(o.measure === "cost" ? "Nothing here has a price." : "No tokens in this period.", theme.muted))];
   const units = (v: number) => (v > 0 ? Math.max(1, Math.round((v / top) * o.height * 8)) : 0);
+  // Without color the two parts could not be told apart, so there is only the whole.
+  const pick = theme.mode === "none" ? undefined : o.pick;
   const cells = bars.map((b, i) => {
     const whole = units(all[i][o.measure]);
-    return { whole, pick: o.pick ? Math.min(whole, units(sumDays(o.pick, b.dates)[o.measure])) : whole };
+    return { whole, pick: pick ? Math.min(whole, units(sumDays(pick.days, b.dates)[o.measure])) : whole };
   });
   const rows: Line[] = [];
   for (let r = o.height - 1; r >= 0; r--) {
     const row: Line = [];
     for (const c of cells) {
       const [w, p] = [Math.min(8, Math.max(0, c.whole - r * 8)), Math.min(8, Math.max(0, c.pick - r * 8))];
-      let text = " ";
-      let style: Style | undefined;
-      if (p === 8 || (p && w === p)) [text, style] = [UP[p], theme.pick.style];
-      else if (p) {
+      let text = UP[w];
+      let style: Style | undefined = theme.rest;
+      if (p) {
         text = UP[p];
-        style = (w === 8 || w - p >= 4) && theme.rest.style.color ? { ...theme.pick.style, backgroundColor: theme.rest.style.color } : theme.pick.style;
-      } else if (w) {
-        // Shading only comes in whole cells, so without color the top of the rest is rounded.
-        text = theme.mode === "none" ? (w >= 4 ? theme.rest.glyph : r ? " " : "▁") : UP[w];
-        style = theme.rest.style;
+        style = p < w && (w === 8 || w - p >= 4) && theme.rest.color ? { ...theme.pick, backgroundColor: theme.rest.color } : theme.pick;
       }
-      row.push({ text: text.repeat(wide), style });
+      row.push({ text: text.repeat(wide), style: w ? style : undefined });
       if (slot > wide) row.push({ text: " " });
     }
     rows.push(row);
   }
-  const width = bars.length * slot;
+  rows.push(line(span(axis(bars, slot, o.width), theme.muted)));
+
   const peak = all.reduce((best, a, i) => (a[o.measure] > all[best][o.measure] ? i : best), 0);
   const when = each === 1 ? fmtDay(bars[peak].from) : `the ${each === 7 ? "week" : runName(each)} to ${fmtDay(bars[peak].to)}`;
-  const says = `${each === 1 ? "" : `Each bar is ${runName(each)}. `}Most: ${amountText(o.measure, all[peak])}, ${when}`;
-  const [from, to] = [fmtDay(o.first), fmtDay(o.last)];
-  if (width >= widthOf(from) + widthOf(to) + widthOf(says) + 6) {
-    const room = width - widthOf(from) - widthOf(to);
-    const left = Math.floor((room - widthOf(says)) / 2);
-    rows.push(line(span(`${from}${" ".repeat(left)}${says}${" ".repeat(room - left - widthOf(says))}${to}`, theme.muted)));
-  } else {
-    const most = `Most: ${amountText(o.measure, all[peak])}`;
-    const ways = [`${from} to ${to}. ${says}`, `${from} to ${to}, a bar is ${runName(each)}. ${most}`, `A bar is ${runName(each)}. ${most}`];
-    rows.push(line(span(clip(ways.find((s) => widthOf(s) <= o.width) ?? most, o.width), theme.muted)));
+  const amount = amountText(o.measure, all[peak]);
+  const parts = pick && cells.some((c) => c.pick < c.whole) ? [line(span("■ ", theme.pick), clip(pick.name, 22)), line(span("■ ", theme.rest), "the rest")] : [];
+  const free = o.width - bars.length * slot - 3;
+  // Beside the bars when they leave that much room, and above them otherwise.
+  const words = [...(each === 1 ? [] : [`Each bar is ${runName(each)}`]), `Most: ${amount}`, when];
+  if (free >= Math.max(...words.map(widthOf), 26) && rows.length >= words.length + parts.length) {
+    const side = [...words.map((w) => line(span(w, theme.muted))), ...parts];
+    return rows.map((r, i) => (side[i] ? [...fit(r, bars.length * slot), { text: "   " }, ...side[i]] : r));
   }
-  return rows;
+  const legend = parts.flatMap((p) => [{ text: "   " }, ...p]);
+  const says = [`${each === 1 ? "" : `Each bar is ${runName(each)}. `}Most: ${amount}, ${when}`, `${each === 1 ? "" : `A bar is ${runName(each)}. `}Most: ${amount}`, each === 1 ? "" : `A bar is ${runName(each)}`];
+  const said = says.find((x) => widthOf(x) + lineWidth(legend) <= o.width) ?? "";
+  const above = said ? line(span(said, theme.muted), ...legend) : legend.slice(1);
+  return above.length ? [fit(above, o.width), ...rows] : rows;
 }
 
 /** A bar along a row, thin enough to stay apart from the one below. Anything above zero shows. */
-export function bar(theme: Theme, share: number, width: number): Line {
+export function bar(theme: Theme, share: number, width: number, picked = true): Line {
   const halves = share > 0 ? Math.max(1, Math.round(Math.min(1, share) * width * 2)) : 0;
-  return [{ text: ("━".repeat(Math.floor(halves / 2)) + (halves % 2 ? "╸" : "")).padEnd(width), style: theme.pick.style, plain: true }];
+  return [{ text: ("━".repeat(Math.floor(halves / 2)) + (halves % 2 ? "╸" : "")).padEnd(width), style: picked ? theme.pick : theme.rest, plain: true }];
 }
 
 /** One tick for each value, or for the largest of a few when there are more values than columns. */
@@ -152,12 +170,30 @@ export function legend(theme: Theme): Line {
   return line("    ", span("Less ", theme.muted), ...theme.heat.map((h) => span(`${h.glyph} `, h.style)), span("More", theme.muted));
 }
 
-/** Names with a bar and a figure, widest first. */
-export function ranking(theme: Theme, rows: { name: string; value: number; text: string; note?: string }[], width: number): Line[] {
+export interface Ranked {
+  name: string;
+  value: number;
+  /** What the bar measures, and one more figure. */
+  figures: [string, string?];
+  /** Stands for all that is not listed, so it has no bar to compare. */
+  rest?: boolean;
+}
+const FIGURES = [10, 7];
+
+/** Names with a bar and what it measures right next to it. Blocks of one width line up with each other. */
+export function ranking(theme: Theme, title: string, heads: [string, string?], rows: Ranked[], width: number): Line[] {
   if (!rows.length) return [];
-  const right = Math.max(...rows.map((r) => widthOf(r.text)));
-  const names = Math.min(Math.max(...rows.map((r) => widthOf(r.name))), Math.max(10, Math.floor(width * 0.4)));
-  const room = width - names - right - 4;
+  const names = Math.min(24, Math.max(14, Math.floor(width * 0.3), Math.min(18, Math.max(...rows.map((r) => widthOf(r.name))))));
+  const figures = FIGURES[0] + 2 + FIGURES[1];
+  const room = Math.min(40, width - names - figures - 2);
   const top = Math.max(...rows.map((r) => r.value), 1e-9);
-  return rows.map((r) => ends([{ text: `${pad(r.name, names)}  ` }, ...(room >= 6 ? bar(theme, r.value / top, Math.min(room, 32)) : [])], line(span(r.text, theme.muted)), Math.min(width, names + right + 4 + Math.min(Math.max(room, 0), 32))));
+  const both = ([a, b]: [string, string?]) => [pad(a, FIGURES[0], true), `  ${pad(b ?? "", FIGURES[1], true)}`];
+  const [head, more] = both(heads);
+  return [
+    line(span(pad(title, names + 1 + room + 1), theme.strong), span(head + more, theme.muted)),
+    ...rows.map((r) => {
+      const [figure, other] = both(r.figures);
+      return line(span(`${pad(r.name, names)} `, r.rest ? theme.muted : undefined), ...(room >= 4 ? [...bar(theme, r.value / top, room), { text: " " }] : [" ".repeat(Math.max(0, room + 1))]), figure, span(other, theme.muted));
+    }),
+  ];
 }

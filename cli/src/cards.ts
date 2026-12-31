@@ -16,12 +16,11 @@ const renderer = async () => {
   return Resvg;
 };
 let started: ReturnType<typeof renderer> | undefined;
-export const startRenderer = () => (started ??= renderer());
 
 /** PNG bytes, or null where the image renderer cannot start. */
 export async function toPng(svg: string): Promise<Uint8Array | null> {
   try {
-    const Resvg = await startRenderer();
+    const Resvg = await (started ??= renderer());
     const card = new Resvg(svg, { font: { loadSystemFonts: false } });
     const image = card.render();
     const png = image.asPng();

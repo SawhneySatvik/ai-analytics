@@ -17,7 +17,7 @@ import { copyText } from "../clipboard.js";
 import { ledgerIsOn, ledgerNotice, loadSnapshot, look, type View } from "../data.js";
 import { keptStory, linkFor } from "../draw.js";
 import type { Pointer, TerminalInput } from "../terminal.js";
-import { drawPicture, type Picture } from "../terminalCard.js";
+import { drawPicture } from "../terminalCard.js";
 import { contentHeight, contentWidth, frame, LEAST, loading, message, periodName, type Progress, type Toast } from "./frame.js";
 import { clean, clickAt, line, span, wrap, type Line } from "./line.js";
 import { withStage, type Props, type Screen } from "./screens/common.js";
@@ -91,7 +91,7 @@ export function App({ filters, from, theme, depth, input, motion, printLater }: 
       setReport(null);
       setFailed(null);
       const notice = again ? "" : ledgerNotice();
-      if (notice) setToast({ tone: "good", text: "Now keeping a record in ~/.agentmon. Press ! for more." });
+      if (notice) setToast({ tone: "good", text: "Now keeping a record in ~/.agentmon. Press i for more." });
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e));
     } finally {
@@ -128,18 +128,10 @@ export function App({ filters, from, theme, depth, input, motion, printLater }: 
   const box = { width: contentWidth(width), height: contentHeight(height) };
   const { columns: across, rows: most } = pictureSize(box.width, box.height);
   const tall = theme.mode === "none" || depth < 8 ? 0 : most;
-  const [picture, setPicture] = useState<Picture | null>(null);
-  useEffect(() => {
-    let current = true;
-    if (year && tall) void drawPicture(year, across, depth, tall).then((p) => current && setPicture(p));
-    return () => {
-      current = false;
-    };
-  }, [year, tall, across, depth]);
-  const fits = picture && tall && picture.width === across && picture.cells.length === tall ? picture : null;
+  const picture = useMemo(() => (year && card && tall ? drawPicture(card.id, year, across, depth, tall, story?.words) : null), [year, card, story, tall, across, depth]);
 
   const [arrived, setArrived] = useState(motion ? 0 : 1);
-  const started = !!fits;
+  const started = !!picture;
   useEffect(() => {
     if (!started || !motion) return;
     const t0 = Date.now();
@@ -250,13 +242,14 @@ export function App({ filters, from, theme, depth, input, motion, printLater }: 
       : state.overlay === "health" ? health(page, report)
       : state.overlay === "link" ? link(page, url)
       : state.overlay === "find" ? find(page, state.find.query, state.find.row, everything ? matching(everything, state.find.query) : [])
-      : state.section === "year" ? yearScreen({ ...page, card: Math.min(state.card, cards.length - 1), year, cards, drawn, picture: fits, coming: tall && !fits ? tall : 0, shown: fits ? Math.round(arrived * across) : undefined, remembers: ledgerIsOn() })
+      : state.section === "year" ? yearScreen({ ...page, year, card, cards: cards.length, drawn, picture, shown: picture ? Math.round(arrived * across) : undefined, remembers: ledgerIsOn(), whyNot: theme.mode === "none" || depth < 8 ? "The cards need colors to show here" : "This window is too short to show it" })
       : SCREENS[state.section](props);
     stage.current = withStage(screen.stage);
     return frame(
       {
         theme, state, stage: stage.current, width, height, period,
         yearLabel: `Token Year ${year.period.label}`,
+        cards: cards.map((c) => c.name),
         warnings: snap.warnings.length,
         toast: toast ?? (failed ? { tone: "bad", text: `The logs could not be read again: ${clean(failed)}` } : null),
         status: busy ? "reading..." : `read ${relativeTime(snap.builtAt)}`,

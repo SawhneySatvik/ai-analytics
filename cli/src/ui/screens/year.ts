@@ -1,10 +1,12 @@
-import { TEMPLATES, type Card, type TemplateId } from "@core/cards";
+import { dateKey } from "@core/aggregate";
+import { TEMPLATES, toShared, type Card } from "@core/cards";
+import { countedLine } from "@core/cards/parts";
 import type { Days } from "@core/explore";
 import { caveats, highlights } from "@core/tokenYear/report";
 import type { TokenYear } from "@core/tokenYear/types";
 import { pictureRows, type Picture } from "../../terminalCard.js";
 import { dayBars } from "../charts.js";
-import { beside as sideBySide, BLANK, line, lineWidth, span, wrap, type Line } from "../line.js";
+import { beside as sideBySide, BLANK, line, span, wrap, type Line } from "../line.js";
 import { scrolled } from "../table.js";
 import type { Theme } from "../theme.js";
 import type { Screen } from "./common.js";
@@ -17,19 +19,22 @@ export interface YearProps {
   width: number;
   height: number;
   scroll: number;
-  card: number;
   year: TokenYear;
-  /** The cards this year has something for. */
-  cards: { id: TemplateId; name: string; about: string }[];
-  /** The chosen one, drawn. */
+  /** The chosen card: what it is called and shows, and the card itself. */
+  card: { name: string; about: string } | undefined;
   drawn: Card | null;
+  /** How many there are to choose from. */
+  cards: number;
   picture: Picture | null;
-  /** Rows to keep free for a picture that is still being drawn. */
-  coming: number;
+  /** Said when there is no picture. */
+  whyNot: string;
   /** Columns of the picture on show, while it arrives. */
   shown?: number;
   remembers: boolean;
 }
+
+/** "30 Dec" never ends up on two rows. */
+const unbroken = (s: string) => s.replace(/(\d) ([A-Z][a-z]{2})\b/g, "$1\u00a0$2");
 
 /** Wide enough for the picture and the words next to it. */
 const SIDE_AT = 130;
@@ -39,37 +44,47 @@ const WORDS = 50;
 export function pictureSize(width: number, height: number): { columns: number; rows: number } {
   // Two columns go to the scrollbar, whether or not there is one, so it is never drawn twice.
   const columns = width >= SIDE_AT ? Math.min(width - WORDS - 4, 120) : width - 2;
-  const rows = Math.min(Math.round(columns * 0.27), height - (width >= SIDE_AT ? 1 : 9));
+  // Next to the words it may be as tall as it likes, up to a card's own shape.
+  const rows = width >= SIDE_AT ? Math.min(Math.round(columns * 0.36), height - 1) : Math.min(Math.round(columns * 0.27), height - (height >= 25 ? 8 : 9));
   return { columns, rows: rows >= 10 ? rows : 0 };
 }
 
 export function year(p: YearProps): Screen {
-  const { theme, width, height, picture } = p;
+  const { theme, width, height, picture, cards } = p;
   const y = p.year;
   const h = highlights(y);
-  if (!h) return { lines: [line(`No activity in ${y.period.label}.`), ...wrap(line(span("Press ! to see where agentmon looked and what it found.", theme.muted)), width)], stage: {} };
+  if (!h) return { lines: [line(`No activity in ${y.period.label}.`), ...wrap(line(span("Press i to see where agentmon looked and what it found.", theme.muted)), width)], stage: {} };
 
-  const beside = width >= SIDE_AT && (picture || p.coming > 0);
+  const beside = width >= SIDE_AT && !!picture;
   const inner = beside ? WORDS : width - 2;
-  const art: Line[] = picture ? pictureRows(picture, p.shown).map((r): Line => [{ text: r, width: picture.width }]) : Array.from({ length: p.coming }, () => BLANK);
-
-  const text: Line[] = [...wrap(line(span(h.title, theme.strong), " ", span(h.facts, theme.muted)), inner)];
-  if (!art.length) {
+  const art: Line[] = picture ? pictureRows(picture, p.shown).map((r): Line => [{ text: r, width: picture.width }]) : [];
+  const chart: Line[] = [];
+  if (picture) art.push(line(...picture.keys.flatMap(({ color, name }) => [span("■ ", { color }), span(`${name}   `, theme.muted)]), span(picture.note, theme.muted)));
+  else {
     const days: Days = new Map(y.days.filter((d) => d.tokens).map((d) => [d.date, { cost: 0, tokens: d.tokens }]));
-    // Not at the cost of the cards, which are what this screen is for.
-    const tall = Math.min(8, height - 15);
-    if (tall >= 3 && y.coverage.first && y.coverage.last) text.push(BLANK, ...dayBars(theme, { days, first: y.coverage.first, last: y.coverage.last, width: inner, height: tall, measure: "tokens" }));
+    const { first, last } = y.coverage;
+    const today = dateKey(Date.now());
+    if (first && last) chart.push(...dayBars(theme, { days, first, last: today > last && today.slice(0, 4) === last.slice(0, 4) ? today : last, width: inner, height: Math.max(2, Math.min(8, height - 14)), measure: "tokens" }));
   }
+
   const [type, twist] = h.rows;
   const [name, ...saying] = type.text.split(/(?<=^[^.]+\.)/);
-  // A short window gives up its blank rows before it hides what the cards are for.
-  const gap = height < 22 && !beside ? [] : [BLANK];
-  text.push(BLANK, ...wrap(line(span(name, theme.strong), saying.join("")), inner), ...wrap(line(twist.text, " ", span(twist.detail ?? "", theme.muted)), inner));
-
-  const names = p.cards.map((c, i) => span(` ${c.name} `, i === p.card ? theme.chosen : theme.muted, { do: "card", index: i }));
-  text.push(...gap, ...chips(line(span("Cards ", theme.muted), ...names), inner));
-  const card = p.cards[p.card];
-  if (card && p.drawn) text.push(...wrap(line(`${card.about}. `, span(`To post with it: ${p.drawn.post.replace(/\s+/g, " ")}`, theme.muted)), inner));
+  // A short window gives up its blank rows first.
+  const gap = height < 18 && !beside ? [] : [BLANK];
+  const about: Line[] = [];
+  if (p.card && p.drawn) {
+    const why = picture ? [] : [span(` ${p.whyNot}; `, theme.muted), span("e", theme.key), span(" saves it as an image.", theme.muted)];
+    about.push(...wrap(line(span(p.card.name, theme.strong), span(`: ${p.card.about.charAt(0).toLowerCase()}${p.card.about.slice(1)}.`, theme.muted), ...why), inner));
+  }
+  const text: Line[] = [
+    // The card on show comes first; without one, the total does.
+    ...(chart.length || !about.length ? [] : [...about, BLANK]),
+    ...wrap(line(span(h.title, theme.strong), span(`, ${unbroken(countedLine(toShared(y)!))}`, theme.muted)), inner),
+    ...(chart.length ? [...gap, ...chart, ...gap] : [BLANK]),
+    ...wrap(line(span(name, theme.strong), saying.join("")), inner),
+    ...wrap(line(twist.text, " ", span(twist.detail ?? "", theme.muted)), inner),
+  ];
+  if (chart.length && about.length) text.push(...gap, ...about);
 
   const rest = h.rows.slice(2);
   const label = Math.max(...rest.map((r) => r.label.length)) + 2;
@@ -77,8 +92,8 @@ export function year(p: YearProps): Screen {
 
   const notes = caveats(y, p.remembers);
   if (notes.length) text.push(BLANK, line(span("Before you trust the total", theme.strong)), ...notes.flatMap((n) => wrap(line(span(`- ${n}`, theme.muted)), inner, 2)));
+  if (p.drawn) text.push(BLANK, line(span("Words to post with the saved image", theme.strong)), ...wrap(line(span(p.drawn.post.replace(/\s+/g, " "), theme.muted)), inner));
 
-  const cards = p.cards.length;
   if (beside) {
     const wide = pictureSize(width, height).columns;
     const page = scrolled(theme, text, p.scroll, width - wide - 2, height);
@@ -86,14 +101,4 @@ export function year(p: YearProps): Screen {
   }
   const page = scrolled(theme, art.length ? [...art, ...gap, ...text] : text, p.scroll, width, height);
   return { lines: page.lines, stage: { page: height - 1, maxScroll: page.maxScroll, cards } };
-}
-
-/** Buttons on as many rows as they need, each in one piece. */
-function chips(items: Line, width: number): Line[] {
-  const rows: Line[] = [[]];
-  for (const s of items) {
-    if (lineWidth(rows.at(-1)!) + lineWidth([s]) > width) rows.push([]);
-    rows.at(-1)!.push(s);
-  }
-  return rows;
 }
