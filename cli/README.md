@@ -6,7 +6,7 @@ Your year with coding agents, drawn from its days. Paste this into Claude Code, 
 OpenCode:
 
 ```text
-Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. It will ask you for a short roast: write it in your own words, then show me the Poster and the Roast. How it works: https://agentmon-ai-analytics.vercel.app/year.md
+Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. It will ask you for a short roast: write it in your own words, then show me the Poster and the Roast. How it works: https://agentmon.satviksawhney.in/year.md
 ```
 
 Or run it yourself, with Node 22.15 or later:
@@ -16,7 +16,7 @@ npx agentmon@latest year
 ```
 
 You get cards to post, in sizes for X, LinkedIn and stories. You can also
-[play an invented year](https://agentmon-ai-analytics.vercel.app/) first.
+[play an invented year](https://agentmon.satviksawhney.in/) first.
 
 **Everything is counted and drawn on your computer, and agentmon uploads nothing.** Cards
 hold totals, dates and model names, never prompts, code or project names. If your agent runs

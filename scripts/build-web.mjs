@@ -32,7 +32,6 @@ export async function buildWeb({ outdir, hosted, watch = false }) {
       "process.env.NODE_ENV": '"production"',
       // Where links point. The hosted site says where it is; a published package always means the real one.
       "process.env.NEXT_PUBLIC_SITE_URL": JSON.stringify((hosted && process.env.NEXT_PUBLIC_SITE_URL) || ""),
-      "process.env.VERCEL_PROJECT_PRODUCTION_URL": JSON.stringify((hosted && process.env.VERCEL_PROJECT_PRODUCTION_URL) || ""),
     },
   };
   if (watch) return (await context(options)).watch();

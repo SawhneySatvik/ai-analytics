@@ -300,6 +300,12 @@ still compares 2026.
 used to pasting unknown addresses into this command. The address the command uses comes from
 `AGENTMON_SITE_URL` only: `NEXT_PUBLIC_SITE_URL` is a name other projects set too.
 
+**The site's addresses are a list in the code, today's first.** The address used to come from Vercel
+when it was built there. Hours after 0.3.0 was published a domain was connected, the next build moved
+every shared page to it, and the published command refused those links. Now a connected domain changes
+nothing by itself. To move the site, its new address is added to the list and published first, and old
+addresses stay on the list, because links on them have been sent.
+
 **The Versus card prints `npx agentmon year`**, not `--vs <link>`. Someone who sees the
 picture in a feed has no link, and `<link>` typed into a shell is an error.
 
