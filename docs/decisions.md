@@ -58,8 +58,9 @@ the last section.)
 **Node 22.15 is the minimum.** It is the first version that opens the compressed
 sessions Codex now writes.
 
-**Next.js stays on 15.5.** 15.5.31 has the security fixes; version 16 is a
-separate migration.
+**Next.js stayed on 15.5 until the old web app was gone.** 15.5.31 had the security fixes, and
+moving ten pages to 16 only to delete them made no sense. The site is on 16 now; it is a few route
+handlers, and none of them needed a change.
 
 **Examples are invented.** `scripts/synth.ts` writes histories in the real log
 formats for tests, the demo and every sample card.

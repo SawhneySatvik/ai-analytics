@@ -8,7 +8,11 @@ import { MOVED } from "./src/web/address";
 const config: NextConfig = {
   // A lockfile in a parent folder must not be mistaken for ours.
   outputFileTracingRoot: import.meta.dirname,
+  turbopack: { root: import.meta.dirname },
   poweredByHeader: false,
+  // `next dev` would write an AGENTS.md of its own into the repository.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   rewrites: async () => ({ beforeFiles: [{ source: "/", destination: "/welcome" }], afterFiles: [], fallback: [] }),
   // Addresses from before there were five sections.
   redirects: async () => Object.entries(MOVED).map(([from, to]) => ({ source: `/${from}`, destination: `/${to}`, permanent: true })),
