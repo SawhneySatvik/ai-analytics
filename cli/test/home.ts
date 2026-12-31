@@ -5,12 +5,16 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { expect } from "vitest";
 
 export interface Ran {
   code: number | null;
   out: string;
   err: string;
 }
+
+/** What the run that starts the ledger adds, and no other run does. */
+export const FIRST_RUN = expect.stringMatching(/^\nagentmon now keeps its own record in ~\/\.agentmon[^!]+ledger off\n$/) as string;
 
 export const newHome = () => mkdtempSync(join(tmpdir(), "agentmon-home-"));
 export const remove = (home: string) => rmSync(home, { recursive: true, force: true });

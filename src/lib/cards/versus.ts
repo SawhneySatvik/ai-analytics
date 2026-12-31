@@ -49,7 +49,7 @@ export function versus(a: SharedYear, b: SharedYear): Verdict {
     // The most work done on a single prompt.
     ["Longest run", (s) => s.longestRun, (v) => plural(v, "reply", "replies")],
     // Share of days with no agent at all.
-    ["Touched grass", daysOff, (v) => `${pct(v)} of days`],
+    ["Touched grass", daysOff, pct],
     ["Done by 8pm", (s) => 1 - s.lateShare, pct],
   ];
   // Judged as printed: two figures that read the same are a tie.
@@ -130,10 +130,13 @@ const TEASER = { ...LAYOUT.wide, from: 236, to: 440, score: 150, name: 50, small
 
 /** How each round is won, for anyone who asks. */
 export const ROUND_NOTES = "The higher figure wins each round. From cache is the share of what the agents read that was cached. Longest run is the most replies, subagents included, before the person typed or answered anything. Touched grass is days without any agent, between the first day counted and the last. Done by 8pm is prompts typed between 5am and 8pm.";
-export const scaleNote = (v: Verdict) => {
+/** Why the two scores do not make seven, or nothing when they do. */
+export const tieNote = (v: Verdict) => {
   const tied = v.rounds.filter((r) => !r.winner).length;
-  return `${tied ? `${plural(tied, "round")} tied. ` : ""}Each year to its own scale`;
+  return tied ? `${plural(tied, "round")} tied` : "";
 };
+/** Each year is drawn to its own scale, and this is what its tallest bar stands for. */
+export const tallest = (s: SharedYear) => `up to ${fmtCompact(s.busiestTokens)} a day`;
 
 /** The winner goes first, so the scores read in the order of the headline. */
 export function ranked(a: SharedYear, b: SharedYear): [SharedYear, SharedYear, Verdict] {
@@ -156,8 +159,8 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
   const across = `x="${-OVERSCAN}" width="${w + OVERSCAN * 2}"`;
   let out = `<rect ${across} y="${L.to}" height="${h - L.to}" fill="${pb.paper}"/><rect ${across} y="${L.from}" height="${L.to - L.from}" fill="${BOARD}"/>`;
 
-  const note = scaleNote(v);
-  const mono = L.small * (wide ? 1.15 : 1.1);
+  const note = tieNote(v);
+  const mono = L.small * (wide ? 1.27 : 1.1);
 
   const [da, db] = align(a, b);
   const air = wide ? 14 : 22;
@@ -170,7 +173,7 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
     let g = `<path d="${digit.letters}" fill="${p.ink}"/>`;
 
     // Name and dates on the outer edge, then every day, reaching for the other person's.
-    const facts = wide ? datesLine(s) : `${plural(s.activeDays, "active day")}, ${datesLine(s)}`;
+    const facts = `${datesLine(s)}, ${tallest(s)}`;
     // On the wide card a line is shared: the name, the dates, and at the end a note or the command.
     const beside = teaser ? 300 : Math.max(measure(note, "text", L.small), measure(command, "mono", mono)) + measure(facts, "text", L.small) + L.small * 2.5;
     const nameSize = fitSize(name, "bold", wide ? right - x0 - beside : (right - x0) * 0.7, L.name);
@@ -178,29 +181,22 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
     g += drawText(name, x0, nameY, { face: "bold", size: nameSize, fill: p.ink });
     if (teaser) g += drawText(`${fmtCompact(s.tokens)} tokens`, right, nameY, { face: "bold", size: nameSize, fill: p.ink, anchor: "end" });
     else if (wide) g += drawText(facts, x0 + measure(name, "bold", nameSize) + L.small, nameY, { face: "text", size: L.small, fill: p.ink });
-    else g += drawText(facts, x0, nameY + L.small * 1.7, { face: "text", size: L.small, fill: p.ink });
+    else g += drawText(facts, x0, nameY + L.small * 1.7, { face: "text", size: fitSize(facts, "text", right - x0, L.small), fill: p.ink });
 
     const taken = capHeight("bold", L.name) + (wide ? 0 : L.small * 1.7) + L.small * 0.9;
     const H = Math.abs(base - edge) - taken;
     const cell = (right - x0) / marks.length;
     const bar = cell * (cell > 6 ? 0.76 : 0.82);
-    let day = "";
-    let night = "";
-    marks.forEach((d, i) => {
-      if (!d.level) return;
-      const path = `M${(x0 + i * cell).toFixed(2)} ${base}v${((-up * H * d.level) / TOP_LEVEL).toFixed(1)}h${bar.toFixed(2)}V${base}z`;
-      if (d.late) night += path;
-      else day += path;
-    });
-    g += `<path d="${day}" fill="${p.day}"/><path d="${night}" fill="${p.night}"/>`;
-    return g;
+    // One colour to a person: the board uses the same one for the rounds they won.
+    const path = marks.map((d, i) => d.level && `M${(x0 + i * cell).toFixed(2)} ${base}v${((-up * H * d.level) / TOP_LEVEL).toFixed(1)}h${bar.toFixed(2)}V${base}z`).filter(Boolean);
+    return `${g}<path d="${path.join("")}" fill="${tint(p) === p.paper ? p.day : tint(p)}"/>`;
   };
-  out += half(a, da, pa, 1, v.a, v.names[0]);
-  out += half(b, db, pb, -1, v.b, v.names[1]);
-
   // On the board each person keeps a colour from their own half.
   const [ta, tb] = boardColours(pa, pb);
   const tint = (p: Palette) => (p === pa ? ta : tb);
+  out += half(a, da, pa, 1, v.a, v.names[0]);
+  out += half(b, db, pb, -1, v.b, v.names[1]);
+
   const value = (text: string, x: number, y: number, max: number, room: number, wins: boolean, p: Palette, anchor: "middle" | "end") =>
     drawText(text, x, y, { face: wins ? "bold" : "text", size: fitSize(text, "bold", room, max), fill: wins ? tint(p) : CHALK, anchor, opacity: wins ? 1 : 0.78 });
 
@@ -241,7 +237,7 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
     });
   }
   const [noteY, noteInk] = wide ? [L.sky + capHeight("bold", L.name), pa.ink] : [h - L.foot + L.small * 1.9, pb.ink];
-  out += drawText(note, right, noteY, { face: "text", size: wide ? L.small : fitSize(note, "text", (right - L.m) * 0.44, L.small), fill: noteInk, anchor: "end" });
+  if (note) out += drawText(note, right, noteY, { face: "text", size: L.small, fill: noteInk, anchor: "end" });
   if (wide) out += drawText(command, right, h - L.foot, { face: "mono", size: mono, fill: pb.ink, anchor: "end" });
   else out += drawText(command, L.m, h - L.foot + L.small * 1.9, { face: "mono", size: fitSize(command, "mono", (right - L.m) * 0.5, mono), fill: pb.ink });
   return card(size, pa, versusAlt(a, b), out);

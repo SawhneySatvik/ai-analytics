@@ -11,8 +11,8 @@ export const SIZES = {
 export type Size = keyof typeof SIZES;
 export const SIZE_IDS = Object.keys(SIZES) as Size[];
 
-// The mascot, the same drawing as src/components/Logo.tsx, without its last row.
-const MASCOT = [
+// The mascot, the same drawing as app/icon.svg.
+export const MASCOT = [
   "...#....#...",
   "...#....#...",
   "..########..",

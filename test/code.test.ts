@@ -6,7 +6,7 @@ import { rng } from "../scripts/synth";
 import { SIZE_IDS } from "@/lib/cards";
 import { decodeYear, encodeYear, MAX_CODE, MAX_DAYS } from "@/lib/cards/code";
 import { poster } from "@/lib/cards/poster";
-import { dayAt, toShared, type SharedYear } from "@/lib/cards/shared";
+import { toShared, type SharedYear } from "@/lib/cards/shared";
 import { versus, versusCard } from "@/lib/cards/versus";
 import { fmtCompact } from "@/lib/format";
 import { buildTokenYear } from "@/lib/tokenYear/build";

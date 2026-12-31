@@ -1,6 +1,7 @@
 // The Plot twist: one true sentence, standing on the evidence for it.
 
 import { fmtNum } from "../format";
+import { called } from "../tokenYear/period";
 import type { TokenYear, Twist } from "../tokenYear/types";
 import { fmtDay, fmtHour, pct, twistWords } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
@@ -169,7 +170,7 @@ export function twist(y: TokenYear, s: SharedYear, size: Size, command: string, 
   const gap = L.detail * 0.9;
   const say = block(detail ?? words.detail, G.m, head.bottom + gap + capHeight("text", L.detail) * 0.4, width, L.detail * 2.4, { max: L.detail, fill: p.ink, face: "text", leading: 1.24 });
   const proof = evidence(t, y, s);
-  const line = `The plot twist of ${s.handle ? `@${s.handle}'s` : "my"} Token Year`;
+  const line = `The plot twist of ${s.handle ? `@${s.handle}'s` : "my"} ${called(s.period).title}`;
   const out = head.svg + say.svg + draw(proof, s, size, p) + strip(size, p, { line, facts: factsLine(s), command, keys: keysFor(proof, p) });
   return card(size, p, twistAlt(t, s), out);
 }

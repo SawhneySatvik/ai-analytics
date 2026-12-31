@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "tsup";
 
+import { buildWeb } from "../scripts/build-web.mjs";
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Bundle the CLI and the shared `src/lib` data layer into ESM. React, Ink and the
@@ -20,11 +22,20 @@ export default defineConfig({
   minifyWhitespace: true,
   banner: { js: "#!/usr/bin/env node" },
   external: ["react", "react/*", "ink", "ink/*", "@resvg/resvg-wasm"],
-  // The card lettering is drawn from two open fonts, whose licence travels with them.
+  // The pages of `agentmon web`. The licence of everything that is copied into a bundle
+  // travels with it: the two open fonts the card lettering is drawn from, what measures
+  // the width of text, and what draws the pages.
   async onSuccess() {
+    await buildWeb({ outdir: path.join(__dirname, "dist/web"), hosted: false });
     mkdirSync(path.join(__dirname, "dist/licenses"), { recursive: true });
     for (const font of ["Bricolage-Grotesque", "Martian-Mono"]) {
       copyFileSync(path.resolve(__dirname, `../src/lib/cards/type/OFL-${font}.txt`), path.join(__dirname, `dist/licenses/OFL-${font}.txt`));
+    }
+    for (const name of ["string-width", "strip-ansi", "ansi-regex", "get-east-asian-width"]) {
+      copyFileSync(path.join(__dirname, "node_modules", name, "license"), path.join(__dirname, `dist/licenses/MIT-${name}.txt`));
+    }
+    for (const name of ["react", "react-dom", "scheduler"]) {
+      copyFileSync(path.join(__dirname, "../node_modules", name, "LICENSE"), path.join(__dirname, `dist/licenses/MIT-${name}.txt`));
     }
   },
   esbuildOptions(options) {

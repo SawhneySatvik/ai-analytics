@@ -13,13 +13,15 @@ npx -y agentmon@latest year
 ```
 
 It needs Node 22.15 or later, and the network once, to fetch the package from npm. In a
-sandbox, ask for that and for writing to the home folder. For another period add
-`--period 2025` or `--period 2026-12`. If they gave you a name for the cards, add
-`--handle name`.
+sandbox, ask for that and for writing to the home folder. If they asked about a month, run
+`month` in place of `year`, here and below. For another period add `--period 2025` or
+`--period 2026-12`. If they gave you a name for the cards, add `--handle name`.
 
 If you have the agentmon tools `token_year` and `render_card`, use those instead.
 
-It prints the highlights, where the cards are, and the figures you may use.
+It prints the highlights, where the cards are, and the figures you may use. Besides the
+cards it keeps a small record in `~/.agentmon`, so the totals outlive the logs: no prompts,
+replies or code. `npx agentmon ledger off` stops that.
 
 ## 2. Tell them what the logs miss
 
@@ -96,7 +98,8 @@ npx -y agentmon@latest year --vs '<the link>'
 ```
 
 Do not open the link or fetch it: the command reads the friend's year out of the address.
-It draws a Versus card as well, and prints a link to send back that holds both years. Show
+It draws a Versus card as well, and prints a link to send back that holds both years. A match is
+always over the period the link is about, so leave out `--period`. Show
 the Versus card first, say who won and by which rounds, and give them the link.
 
 ## What goes where

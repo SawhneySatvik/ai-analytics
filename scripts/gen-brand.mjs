@@ -20,7 +20,7 @@ await initWasm(readFileSync(fromCli.resolve("@resvg/resvg-wasm/index_bg.wasm")))
 
 const ACCENT = "#609bfb";
 
-// Pixel mascot — mirrors src/components/Logo.tsx
+// Pixel mascot — the same drawing as src/lib/cards/frame.ts
 const PIXELS = [
   "...#....#...",
   "...#....#...",

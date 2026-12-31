@@ -22,8 +22,8 @@ beforeAll(() => {
 afterEach(() => setParseWorker(null));
 
 const totals = async (list = jobs) => {
-  const { files, unread } = await parseAll("codex", list, 0);
-  const { messages } = mergeFiles(files);
+  const { read, unread } = await parseAll("codex", list, 0);
+  const { messages } = mergeFiles([...read.values()].map((r) => r.file));
   return { calls: messages.length, input: messages.reduce((n, m) => n + m.usage.input + m.usage.cacheRead, 0), order: messages.map((m) => m.messageId), unread };
 };
 

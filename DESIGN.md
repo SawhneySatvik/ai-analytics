@@ -11,7 +11,7 @@ stands on top of it as a bar. The lettering is wide, blunt and drawn in
 their weight while its height follows a smooth line through the days.
 
 - Bars and lettering share one scale. The tallest bar is the busiest day, and only
-  that day reaches full height.
+  that day reaches full height. The rest are in proportion to their tokens.
 - A light day in a busy stretch keeps a stub, so no active day vanishes.
 - Big years stand a little taller than small ones, by the logarithm of the total.
 - The figure is always repeated in plain type underneath. Bent lettering is a
@@ -24,14 +24,14 @@ their weight while its height follows a smooth line through the days.
 | Receipt | days | list price; the barcode is the same days again |
 | Plot twist | nothing | a sentence, standing on the bars that prove it |
 | Roast | nothing | one joke set large, and the mascot looking at it |
-| Versus | nothing | the two scores, with two years meeting on one calendar |
+| Versus | nothing | the two scores, with two years meeting on one calendar, one color to a person |
 
 ## Colour
 
 The agent type picks the palette, so colour is measured too: people who work by
 day get light paper, people who work at night get deep paper. Each palette has one
 paper, one ink and two bar colours, `day` and `night`, which always mean before
-and after 8pm. Ink is at least 7:1 on paper and bars at least 3:1
+and after 8pm, except on Versus, where a person has one colour. Ink is at least 7:1 on paper and bars at least 3:1
 (`test/cards.test.ts` checks all eight). No gradients, glows or shadows.
 
 ## Type
@@ -49,7 +49,9 @@ Three sizes: 1200 × 675 for X (and, with wider sides, 1200 × 630 for link prev
 Instagram, 1080 × 1920 for stories, which keeps clear of the app's own controls.
 Every card ends in the same strip, in the same place: the message in plain type
 starting with whose it is, which tools and dates were counted, what the bar colours mean,
-and the one command that makes them all. Small print is at least 22 px on a 1200 px card.
+and the one command that makes them all. The wide Poster keeps its colour key up by the bars, in the
+corner away from the mascot. The command is 36 px on a 1200 px card and small print at least 22 px,
+because most people meet a card at a third of its size.
 
 ## The page behind a link
 
@@ -73,9 +75,31 @@ ordinary scrolling strip and the people are radio buttons, so it plays by swipe,
 link and needs no script. Below it are the four things someone asks before running a stranger's
 command, in plain sentences. No feature grid, no logos, no testimonials.
 
+## The terminal
+
+The same picture opens the dashboard, at two pixels to a character: the letters, the days and the
+mascot, in the palette of the agent type. Everything else is the terminal's own text. Blue marks what
+is chosen and which key does something, yellow what to know before trusting a number, and grey what
+can be skipped. Lines are for scrollbars and for the edge between a list and its detail; nothing is
+in a box. Without color the picture gives way to a chart of the same days.
+
+## The dashboard in a browser
+
+A tool someone uses, so it is quiet: one typeface for text and the wide one only for the name and the
+figure a page is about. One accent marks what is chosen and what can be followed. Everything else is
+ink, one grey and hairlines, and nothing is in a card or a box. Six looks share the same structure,
+and `test/themes.test.ts` holds every pair that has to be readable: text at 4.5:1 on both surfaces,
+bars and the edges of fields at 3:1.
+
+- A page says its main figure first, then shows the days, then the list, and next to the list whatever
+  row is chosen. On a phone the chosen row becomes a page of its own.
+- The mascot stands on the bar the words next to it are about. Point at another and it walks there.
+- A chart is drawn at its real size or not at all, so nothing slides into place while a page opens.
+- Models have no colors. The chosen one is accent, the rest are grey, and the name is on the row.
+
 ## The mascot
 
-One drawing, from `src/components/Logo.tsx`. It stands on whatever the card is about:
+One drawing, from `src/lib/cards/frame.ts`. It stands on whatever the card is about:
 the busiest day, the busiest hour, the gap where someone vanished, the winner.
 
 ## Words

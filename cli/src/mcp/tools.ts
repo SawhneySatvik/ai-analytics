@@ -1,6 +1,6 @@
 // What an agent may ask. Every answer is totals, dates and model names. Project
-// names are given only for one question and only when asked for; prompts, code and
-// session titles are never read out.
+// names, and those of skills, MCP servers and subagents, are given only for one
+// question and only when asked for; prompts, code and session titles are never read out.
 //
 // The logs, and the code that reads them, load on the first question, so a client
 // that only wants the list gets it at once.
@@ -17,7 +17,7 @@ const READS = { readOnlyHint: true, openWorldHint: false } as const;
 const object = (properties: Record<string, Schema>, required: string[] = []): Schema => ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false });
 
 const load = async () => {
-  const [{ loadSnapshot }, { buildTokenYear }, period, report, spend, story, contents, draw] = await Promise.all([
+  const [{ ledgerIsOn, loadSnapshot }, { buildTokenYear }, period, report, spend, story, contents, draw] = await Promise.all([
     import("../data.js"),
     import("@core/tokenYear/build"),
     import("@core/tokenYear/period"),
@@ -27,7 +27,7 @@ const load = async () => {
     import("@core/share/contents"),
     import("../draw.js"),
   ]);
-  return { snap: await loadSnapshot(), buildTokenYear, ...period, ...report, ...spend, ...story, ...contents, ...draw };
+  return { snap: await loadSnapshot(), ledgerIsOn, buildTokenYear, ...period, ...report, ...spend, ...story, ...contents, ...draw };
 };
 type Core = Awaited<ReturnType<typeof load>>;
 
@@ -51,14 +51,14 @@ export const TOOLS: readonly Tool[] = [
       name: "token_year",
       title: "Token Year",
       description:
-        "The person's year with coding agents (Claude Code, Codex, OpenCode), counted from the logs on this machine: tokens, agent type, plot twist, busiest day, streaks, top model and list price, plus the rules and figures for writing captions. Use it when they ask for their Token Year, a recap, a wrapped or a roast of their year. Then call render_card.",
+        "The person's year with coding agents (Claude Code, Codex, OpenCode), counted from the logs on this machine: tokens, agent type, plot twist, busiest day, streaks, top model and list price, plus the rules and figures for writing captions. Use it when they ask for their Token Year, a recap, a wrapped or a roast of their year, and for the same of a month. Then call render_card with the same period.",
       inputSchema: object({ period: { ...PERIOD, description: `${PERIOD.description} Left out, it is this year, or last year in January and February.` } }),
       annotations: READS,
     },
     (core, a) => {
       const y = core.buildTokenYear(core.snap, period(core, a.period, undefined));
       if (!y.totals.activeDays) return core.reportText(y);
-      return [core.reportText(y), "", "To make the cards, call render_card. You may pass a story in your own words.", "", core.storyGuide(y)].join("\n");
+      return [core.reportText(y, core.ledgerIsOn()), "", "To make the cards, call render_card. You may pass a story in your own words.", "", core.storyGuide(y)].join("\n");
     },
   ),
   tool(
@@ -66,10 +66,10 @@ export const TOOLS: readonly Tool[] = [
       name: "render_card",
       title: "Make Token Year cards",
       description:
-        "Draws Token Year cards as PNG files on this machine and returns their paths, a page showing them all, and a post to go with each. Writes only to a token-year folder in the home folder, replacing cards made there before and keeping the words of an earlier story unless you pass a new one. Nothing is uploaded or posted.",
+        "Draws Token Year cards as PNG files on this machine and returns their paths, a page showing them all, and a post to go with each. Puts them in a token-year folder in the home folder, replacing cards made there before and keeping the words of an earlier story unless you pass a new one. Nothing is uploaded or posted.",
       inputSchema: object({
         card: { type: "string", enum: CARDS, description: "One card. Left out, all are made. versus needs vs." },
-        period: PERIOD,
+        period: { ...PERIOD, description: `${PERIOD.description} Left out, it is this year, or last year in January and February. With vs it is always the period of the link.` },
         handle: HANDLE,
         vs: { type: "string", description: "A Token Year link that a friend sent this person. Adds the Versus card and a link to send back. It is read here and never opened." },
         story: {
@@ -87,7 +87,7 @@ export const TOOLS: readonly Tool[] = [
     },
     async (core, a) => {
       const rival = core.readRival(a.vs as string | undefined, "vs");
-      const y = core.buildTokenYear(core.snap, period(core, a.period, rival?.period));
+      const y = core.buildTokenYear(core.snap, core.readPeriodWith(rival, a.period as string | undefined, undefined, "period"));
       if (!y.totals.activeDays) throw new ToolError(core.reportText(y));
       const read = a.story === undefined ? null : core.readStory(a.story, y, core.projectNames(core.snap));
       if (read?.problems) throw new ToolError(`The story was not used:\n${read.problems.map((p) => `- ${p}`).join("\n")}\nNo cards were made. Fix these and call render_card again.`);
@@ -152,16 +152,16 @@ export const TOOLS: readonly Tool[] = [
     {
       name: "what_drove_spend",
       title: "What drove the spend",
-      description: "Where the list-price cost of a period came from: models, kinds of tokens, tools, subagents, the most expensive days, sessions and projects.",
+      description: "Where the list-price cost of a period came from: models, kinds of tokens, tools, subagents, skills, MCP servers, effort levels, the most expensive days, sessions and projects.",
       inputSchema: object({
         period: { ...PERIOD, description: `${PERIOD.description} Left out, it is last-30d.` },
-        project_names: { type: "boolean", description: "Name the projects instead of numbering them. Only when the person asks, since the names then become part of this conversation." },
+        names: { type: "boolean", description: "Name the projects, skills, MCP servers and subagents instead of numbering them. Only when the person asks, since the names then become part of this conversation." },
       }),
       annotations: READS,
     },
     (core, a) => {
       const p = period(core, a.period, "last-30d");
-      return core.spendText(core.spendIn(core.snap, p), core.buildTokenYear(core.snap, p), a.project_names === true);
+      return core.spendText(core.spendIn(core.snap, p), core.buildTokenYear(core.snap, p), a.names === true);
     },
   ),
   tool(

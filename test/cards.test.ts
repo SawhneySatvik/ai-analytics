@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMMAND, HANDLE, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type SharedYear } from "../src/lib/cards";
+import { commandFor, HANDLE, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type SharedYear } from "../src/lib/cards";
 import { drawSwell, TOP_LEVEL } from "../src/lib/cards/lettering";
 import { PALETTES } from "../src/lib/cards/palette";
 import { dollars } from "../src/lib/cards/parts";
@@ -79,8 +79,9 @@ describe("every card in every size", () => {
   });
 
   it("prints one command, which makes every card", () => {
-    expect(COMMAND).toBe("npx agentmon year");
-    expect(canDraw(COMMAND)).toBe(true);
+    expect(commandFor("2026")).toBe("npx agentmon year");
+    expect(commandFor("2026-10")).toBe("npx agentmon month");
+    for (const id of ["2026", "2026-10"]) expect(canDraw(commandFor(id))).toBe(true);
   });
 });
 
@@ -90,6 +91,12 @@ describe("the same picture for everyone", () => {
     const s = toShared(y)!;
     expect(s.days.filter((d) => d.level > 0)).toHaveLength(y.totals.activeDays);
     s.days.forEach((d, i) => expect(d.level > 0).toBe((y.days.find((x) => x.date === dayAt(s, i))?.tokens ?? 0) > 0));
+  });
+
+  it("draws bars that add up to the printed total", () => {
+    const s = toShared(year())!;
+    const bars = s.days.reduce((n, d) => n + d.level, 0) / TOP_LEVEL;
+    expect((bars * s.busiestTokens) / s.tokens).toBeCloseTo(1, 1);
   });
 
   it("gives the full height to the busiest day alone", () => {
@@ -221,7 +228,7 @@ describe("versus", () => {
     // Ten days on the calendar, active on the first five; the last five are still to come.
     const days = Array.from({ length: 10 }, (_, i) => ({ level: i < 5 && i !== 2 ? 9 : 0, late: false }));
     const s = shared({ start: "2026-12-01", first: "2026-12-01", last: "2026-12-05", days, activeDays: 4, gaps: false });
-    expect(versus(s, shared({ handle: "bo" })).rounds.find((r) => r.label === "Touched grass")!.a).toBe("20% of days");
+    expect(versus(s, shared({ handle: "bo" })).rounds.find((r) => r.label === "Touched grass")!.a).toBe("20%");
   });
 
   it("puts the winner first, whoever made the card", () => {

@@ -109,7 +109,7 @@ export class CodexParser implements FileParser {
   private covered = false; // the next running total already has its own record
   private pending: { names: string[]; ids: string[] } = { names: [], ids: [] };
   private recorded = new Set<string>();
-  private reviews = new Map<string, { usage: Counts; ts: number; stamp: string; model: string }>();
+  private reviews = new Map<string, { usage: Counts; ts: number; model: string }>();
   private items = new Set<string>();
   private asked = new Set<string>(); // questions still open, by call id
 
@@ -130,8 +130,7 @@ export class CodexParser implements FileParser {
       return;
     }
     const p = o.payload ?? {};
-    const stamp = str(o.timestamp) ?? "";
-    const ts = Date.parse(stamp);
+    const ts = Date.parse(str(o.timestamp) ?? "");
     if (Number.isFinite(ts)) {
       if (ts < out.firstTs) out.firstTs = ts;
       if (ts > out.lastTs) out.lastTs = ts;
@@ -153,14 +152,14 @@ export class CodexParser implements FileParser {
         if (this.recorded.has(id)) return;
         this.recorded.add(id);
         this.covered = true;
-        return this.emit(id, counts(p.usage), ts, stamp);
+        return this.emit(id, counts(p.usage), ts);
       }
       case "event_msg":
-        return this.event(p, ts, stamp);
+        return this.event(p, ts);
     }
   }
 
-  private event(p: Json, ts: number, stamp: string): void {
+  private event(p: Json, ts: number): void {
     switch (p.type) {
       case "thread_settings_applied": {
         const s = (p.thread_settings ?? {}) as Json;
@@ -171,7 +170,7 @@ export class CodexParser implements FileParser {
         if (!id || !p.token_usage) return;
         this.covered = true;
         const model = str((p.guardian as Json | undefined)?.model) ?? "";
-        this.reviews.set(id, { usage: counts(p.token_usage), ts, stamp, model });
+        this.reviews.set(id, { usage: counts(p.token_usage), ts, model });
         return;
       }
       case "user_message":
@@ -183,7 +182,7 @@ export class CodexParser implements FileParser {
         return this.prompt(firstText(item.content), id, ts);
       }
       case "token_count":
-        return this.runningTotal((p.info ?? null) as Json | null, ts, stamp);
+        return this.runningTotal((p.info ?? null) as Json | null, ts);
     }
   }
 
@@ -222,10 +221,6 @@ export class CodexParser implements FileParser {
     if (out.isSidechain || !t || /^<[a-z_]+>/.test(t) || this.items.has(id)) return;
     this.items.add(id);
     out.prompts.push({ id, ts });
-    if (!out.title) {
-      out.title = t.slice(0, 120);
-      out.titleRank = 1;
-    }
   }
 
   private answer(id: string | null, ts: number): void {
@@ -242,7 +237,7 @@ export class CodexParser implements FileParser {
     this.pending.ids.push(str(p.call_id) ?? str(p.id) ?? `${this.threadId}:t${this.out.lines}`);
   }
 
-  private runningTotal(info: Json | null, ts: number, stamp: string): void {
+  private runningTotal(info: Json | null, ts: number): void {
     if (!info?.total_token_usage) return;
     const total = counts(info.total_token_usage);
     const before = this.previous ?? (info.last_token_usage ? minus(total, counts(info.last_token_usage)) : counts(null));
@@ -251,22 +246,19 @@ export class CodexParser implements FileParser {
     this.covered = false;
     const delta = minus(total, before);
     if (isCovered || delta.input + delta.output === 0) return;
-    this.emit(`${this.threadId}:c${this.out.messages.length}`, delta, ts, stamp);
+    this.emit(`${this.threadId}:c${this.out.messages.length}`, delta, ts);
   }
 
-  private emit(id: string, c: Counts, ts: number, stamp: string, rawModel = this.model): void {
+  private emit(id: string, c: Counts, ts: number, rawModel = this.model): void {
     const { out, pending } = this;
     const model = identifyModel(rawModel);
     this.pending = { names: [], ids: [] };
     out.assistantLines++;
     out.messages.push({
       messageId: id,
-      uuid: id,
-      requestId: null,
       sessionId: "",
       projectPath: "",
       ts: Number.isFinite(ts) ? ts : 0,
-      timestamp: stamp,
       source: "codex",
       vendor: model.vendor,
       model: model.key,
@@ -288,7 +280,7 @@ export class CodexParser implements FileParser {
   finish(): ParsedFile {
     const { out } = this;
     for (const [id, r] of this.reviews) {
-      if (!this.recorded.has(id)) this.emit(id, r.usage, r.ts, r.stamp, r.model || this.model);
+      if (!this.recorded.has(id)) this.emit(id, r.usage, r.ts, r.model || this.model);
     }
     // Usage logged before the first turn_context belongs to the model named next.
     const named = out.messages.find((m) => m.model !== "unknown");
@@ -305,6 +297,21 @@ export class CodexParser implements FileParser {
     }
     return out;
   }
+}
+
+/** Thread names by thread id. The last one written holds. */
+export function parseCodexNames(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const o = JSON.parse(line) as { id?: unknown; thread_name?: unknown };
+      if (str(o.id) && str(o.thread_name)) out.set(o.id as string, o.thread_name as string);
+    } catch {
+      /* one bad line only loses a name */
+    }
+  }
+  return out;
 }
 
 export function parseCodexHistory(text: string): HistoryEntry[] {

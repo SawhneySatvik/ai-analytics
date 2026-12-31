@@ -27,6 +27,8 @@ export function readCodes(codes: readonly string[]): Shared | null {
   if (codes.length < 1 || codes.length > 2) return null;
   const [mine, theirs] = codes.map(decodeYear);
   if (!mine || (codes.length === 2 && !theirs)) return null;
+  // A month cannot lose to a year: a match is over one stretch of time.
+  if (theirs && theirs.period !== mine.period) return null;
   return { mine, theirs: theirs ?? null };
 }
 

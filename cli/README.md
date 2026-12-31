@@ -23,6 +23,8 @@ hold totals, dates and model names, never prompts, code or project names. If you
 it, the totals it prints become part of that conversation, so they go to the company behind
 your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
+For a month in place of the year, run `npx agentmon@latest month`.
+
 <img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
 
 ### Put yours next to a friend's
@@ -54,42 +56,57 @@ settings.
 ## The dashboard
 
 ```bash
-npx agentmon@latest
+npx agentmon@latest       # in your terminal
+npx agentmon@latest web   # in your browser
 ```
 
-A terminal dashboard over the same logs, for Claude Code, Codex and OpenCode: tokens, cost at
-API prices, models, projects, sessions and when you work. To keep it, `npm i -g agentmon`.
+The same logs in five sections. To keep it, `npm i -g agentmon`.
 
-## Screens
+<img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/terminal.png" alt="The Year and Spend sections in a terminal, showing an invented year." width="800">
 
-| Screen | What it shows |
+| Section | What it answers |
 | --- | --- |
-| **Overview** | Headline KPIs, a tokens-per-day sparkline, and your top models / projects / tools |
-| **Models** | Per-model tokens, cost, and share |
-| **Projects** | Every project ranked; press <kbd>Enter</kbd> to drill into its sessions |
-| **Sessions** | Recent sessions; press <kbd>Enter</kbd> for a detail view (timeline, tools, models) |
-| **Activity** | An hour × weekday heatmap plus by-hour and by-weekday breakdowns |
+| **Year** | Your Token Year, or one of its months: choose a card, save it, copy the words to post or a link |
+| **Spend** | Where the tokens went, by model, agent, kind of token, subagent, skill, MCP server and effort |
+| **Sessions** | What happened in each session: its models, its tools and how each reply grew |
+| **Projects** | Which work cost what, and when |
+| **Habits** | Streaks, busiest day, hours of the week and tool calls |
 
-## Keys
+Dollars are API list prices, not your bill. Tokens without a public price are counted and
+named, and never in a dollar figure.
 
 ```
-1–5 / Tab / ← →   switch screens        ↑ ↓  or  j k   move selection
-Enter             open detail           Esc            back
-f   date range    s   source (CLI)      m   heatmap metric (Activity)
-r   refresh       ?   help              q / Ctrl-C      quit
+1 to 5, Tab       sections              up, down, Enter, Esc   move, open, go back
+Ctrl-K            jump to any screen, project, session or model
+/  search         o  sort               f  only what is chosen     x  clear
+d  period         s  agent              c  main agent, subagents   m  dollars or tokens
+i  what the numbers cover               ?  all keys                q  quit
 ```
+
+In a terminal it fits any window from 60 by 16, answers the mouse, and follows a dark or a light terminal.
+Choose for yourself with `--theme dark`, `light` or `none`, or with `AGENTMON_THEME`.
+
+In a browser, `agentmon web` serves the same sections at `http://127.0.0.1:4477`, or the next free
+port, until you press Ctrl-C. Only this computer can reach it, it answers no other website, and it
+only reads. While it runs, other accounts on the same computer can open it too. Filters, searches
+and opened rows are in the address, so Back, reload and bookmarks work.
 
 ## Options
 
 ```
 agentmon [options]          the dashboard
 agentmon year [options]     your Token Year; see agentmon year --help
+agentmon month [options]    the same for a month
+agentmon web [options]      the dashboard in your browser; --port, --no-open
+agentmon doctor             what the numbers cover, and what they leave out
+agentmon ledger             the record that outlives your logs: on, off, delete
 agentmon mcp                figures for your coding agent, over MCP
 
   --from <when>     all, an age like 7d, 24h or 6w, or a date like 2026-11-18
   --source <tool>   claude | codex | opencode     (default: all)
   --scope <scope>   all | main | subagent         (default: all)
   --json            print a JSON summary and exit (great for scripts/CI)
+  --theme <look>    dark | light | none           (default: found from the terminal)
   --no-color        disable colors (also honors NO_COLOR)
   -h, --help        show help
   -v, --version     print version
@@ -106,11 +123,22 @@ CLAUDE_HOME        alternate Claude dir   (default: ~/.claude)
 CODEX_HOME         alternate Codex dir    (default: ~/.codex)
 OPENCODE_HOME      alternate OpenCode dir (default: ~/.local/share/opencode)
 ANALYTICS_SOURCES  comma list, e.g. claude,codex   (default: all)
+AGENTMON_HOME      where the ledger lives (default: ~/.agentmon)
+AGENTMON_LEDGER    off: neither read nor write the ledger
+AGENTMON_THEME     dark, light or none, for the dashboard
 ```
+
+## Your history, kept
+
+Claude Code deletes session logs after 30 days unless you change that, and your totals would shrink with them. So agentmon keeps its own record in `~/.agentmon/ledger.db` of what each log added up to. Run agentmon at least every 4 weeks and next year's Token Year will have the whole year in it. It also makes every run after the first much faster.
+
+The ledger holds token counts, times, project folders, session titles, and the names of models, tools, skills, agents and branches. It never holds a prompt, a reply or code, and only your user account can read it. `agentmon ledger off` stops it and `agentmon ledger delete` removes it.
+
+`agentmon doctor` lists what was read, what is missing and why.
 
 ## Privacy
 
-Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in your cards or to the agent that asked. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
+Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards or to the agent that asked. It writes the cards you ask for and its own record in `~/.agentmon`. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
 
 ## Author
 
