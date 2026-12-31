@@ -118,8 +118,13 @@ describe("a pasted link", () => {
     expect([match.mine.handle, match.theirs!.handle]).toEqual([null, "ana"]);
   });
 
+  it.each(["agentmon.satviksawhney.in", "agentmon-ai-analytics.vercel.app"])("is ours on %s, now and later", (host) => {
+    expect(readLink(`https://${host}/y/${a}`)?.mine.handle).toBe("ana");
+    expect(readLink(`https://${host}/y/${b}/${a}`)?.theirs?.handle).toBe("ana");
+  });
+
   it("is refused when it is not one of ours", () => {
-    for (const text of ["", link.slice(0, -4), link.replace("https://", "https://evil.example/"), `https://evil.example/y/${a}`, `${SITE_URL}/card/${a}`, `${SITE_URL}@evil.example/y/${a}`, "javascript:alert(1)", `file:///y/${a}`, "x".repeat(1e6)]) {
+    for (const text of ["", link.slice(0, -4), link.replace("https://", "https://evil.example/"), `https://evil.example/y/${a}`, `https://agentmon.satviksawhney.in.evil.example/y/${a}`, `${SITE_URL}/card/${a}`, `${SITE_URL}@evil.example/y/${a}`, "javascript:alert(1)", `file:///y/${a}`, "x".repeat(1e6)]) {
       expect(readLink(text), text.slice(0, 40)).toBeNull();
     }
   });

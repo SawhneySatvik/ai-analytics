@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SECTIONS } from "@/lib/explore";
 import { isLocalHost, isLocalRequest } from "@/lib/localOnly";
@@ -71,6 +71,18 @@ it("previews the site on this machine only", () => {
   expect(scripts.start).toContain("-H 127.0.0.1");
 });
 
-it("points links and images at the real site", () => {
-  expect(SITE_URL).toBe("https://agentmon-ai-analytics.vercel.app");
+describe("where links and images point", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is the real site", () => {
+    expect(SITE_URL).toBe("https://agentmon.satviksawhney.in");
+  });
+
+  // On 31 December 2026 a domain was connected in Vercel after 0.3.0 was published. Shared pages
+  // moved to it at the next build, and the published command refused every link they gave out.
+  it("does not move because a domain was connected to the host", async () => {
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "new-domain.example");
+    vi.resetModules();
+    expect((await import("@/lib/site")).SITE_URL).toBe(SITE_URL);
+  });
 });

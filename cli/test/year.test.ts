@@ -190,6 +190,13 @@ describe("sharing", () => {
     for (const period of ["2026", "2026-11"]) expect(month("--vs", link, "--period", period)).toMatchObject({ code: 2, out: "", err: expect.stringContaining("That link is about October 2026") });
   });
 
+  it.each(["agentmon.satviksawhney.in", "agentmon-ai-analytics.vercel.app"])("answers a link on %s", (host) => {
+    const code = new URL(linkIn(year(["--share", "--yes", "--handle", "mia_builds"]).out)).pathname;
+    const r = year(["--vs", `https://${host}${code}`, "--template", "versus", "--out", home()]);
+    expect([r.code, r.err]).toEqual([0, ""]);
+    expect(readLink(linkIn(r.out))!.theirs!.handle).toBe("mia_builds");
+  });
+
   it("makes links to this project's site whatever the shell says", () => {
     const env = { NEXT_PUBLIC_SITE_URL: "https://evil.example", VERCEL_PROJECT_PRODUCTION_URL: "evil.example" };
     expect(year(["--share", "--yes"], { env }).out).not.toContain("evil");
