@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
-  Award,
   Boxes,
   Database,
   FolderGit2,
@@ -38,8 +37,7 @@ const NAV = [
   { href: "/tools", label: "Tool Calls", icon: Wrench },
   { href: "/activity", label: "Activity", icon: Activity },
   { href: "/cache", label: "Cache", icon: Database },
-  { href: "/badges", label: "Badges", icon: Award },
-  { href: "/share", label: "Share", icon: Share2 },
+  { href: "/share", label: "Token Year", icon: Share2 },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -121,6 +119,7 @@ function DataSourceControl() {
 
 /** Data endpoint each nav route fetches first — used to warm the cache on hover. */
 function endpointFor(href: string): string {
+  if (href === "/share") return "/api/year";
   return href === "/sessions" ? "/api/sessions" : "/api/summary";
 }
 
@@ -257,7 +256,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <NavRail />
             </div>
           </header>
-          <FilterBar />
+          {/* A Token Year is always the whole period, so filters would do nothing. */}
+          {pathname !== "/share" && <FilterBar />}
         </div>
 
         <Warnings />

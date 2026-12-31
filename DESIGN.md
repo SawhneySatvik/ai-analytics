@@ -1,0 +1,62 @@
+# Design
+
+Token Year is drawn from the person's own days. If a picture could belong to
+someone else, it is decoration and does not go in.
+
+## The idea
+
+A big word or number is **bent by the data that made it**, and every single day
+stands on top of it as a bar. The lettering is wide, blunt and drawn in
+`src/lib/cards/lettering.ts`: each letter is a row of slices, so its strokes keep
+their weight while its height follows a smooth line through the days.
+
+- Bars and lettering share one scale. The tallest bar is the busiest day, and only
+  that day reaches full height.
+- A light day in a busy stretch keeps a stub, so no active day vanishes.
+- Big years stand a little taller than small ones, by the logarithm of the total.
+- The figure is always repeated in plain type underneath. Bent lettering is a
+  picture first; nobody should have to decode it.
+
+| Card | Bent by | Lettering |
+|---|---|---|
+| Poster | days | total tokens |
+| Type | hours of the day | the type's name |
+| Receipt | days | list price; the barcode is the same days again |
+| Plot twist | nothing | a sentence, standing on the bars that prove it |
+| Roast | nothing | one joke set large, and the mascot looking at it |
+| Versus | nothing | the two scores, with two years meeting on one calendar |
+
+## Colour
+
+The agent type picks the palette, so colour is measured too: people who work by
+day get light paper, people who work at night get deep paper. Each palette has one
+paper, one ink and two bar colours, `day` and `night`, which always mean before
+and after 8pm. Ink is at least 7:1 on paper and bars at least 3:1
+(`test/cards.test.ts` checks all eight). No gradients, glows or shadows.
+
+## Type
+
+- **Bricolage Grotesque**, 700 for messages and 500 for facts.
+- **Martian Mono** for commands and the receipt. A receipt is a column of sums, and
+  monospaced figures are what lets the eye check it.
+- Both are open fonts, converted to outlines by `npm run gen:type`. Cards contain no
+  text elements, so they look the same in a terminal, a browser and a server, and
+  need no installed fonts.
+
+## Layout
+
+Three sizes: 1200 × 675 for X and link previews, 1080 × 1350 for LinkedIn and
+Instagram, 1080 × 1920 for stories, which keeps clear of the app's own controls.
+Every card ends in the same strip, in the same place: the message in plain type, the
+handle, which tools and which dates were counted, and the command that made it.
+
+## The mascot
+
+One drawing, from `src/components/Logo.tsx`. It stands on whatever the card is about:
+the busiest day, the busiest hour, the gap where someone vanished, the winner.
+
+## Words
+
+Short sentences that are true of this person. No percentiles or rankings, since we
+hold no data about anyone else. The roast is about habits, never skill, money or
+sleep. Dollars are always "at API list prices" and never "spent".

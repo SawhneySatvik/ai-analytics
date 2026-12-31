@@ -1,350 +1,204 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, Eye, EyeOff, Share2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Copy, Download, Share2 } from "lucide-react";
 
 import { useDashboardData } from "@/components/dashboard-context";
 import { PageHeader } from "@/components/PageHeader";
-import { Card, ErrorNote, Label, PageSkeleton, PanelTitle } from "@/components/ui";
-import { ShareCard } from "@/components/share/ShareCard";
-import type { SummaryResponse } from "@/lib/dto";
-import {
-  deriveShareStats,
-  RATIOS,
-  TEMPLATES,
-  type ShareRatio,
-  type ShareTemplate,
-} from "@/lib/share";
-import { derivePersona } from "@/lib/badges";
-import { THEMES } from "@/lib/themes";
-import { fmtCompact } from "@/lib/format";
+import { EmptyState, ErrorNote, PageSkeleton } from "@/components/ui";
+import { cardPng, svgUrl } from "@/lib/browser/cardImage";
+import { HANDLE, renderCard, SIZES, SIZE_IDS, TEMPLATES, type Size, type TemplateId } from "@/lib/cards";
+import type { YearResponse } from "@/lib/responses";
+import { coverageDates, coverageNotes, KEEP_HISTORY_TIP } from "@/lib/tokenYear/words";
 import { cn } from "@/lib/utils";
 
-const MAX_PREVIEW_H = 680;
+// Versus needs somebody else's link, so it is made from one.
+const CARDS = TEMPLATES.filter((t) => t.id !== "versus");
 
-export default function SharePage() {
-  const { data, error } = useDashboardData<SummaryResponse>("/api/summary");
+const button =
+  "flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
-  const [template, setTemplate] = useState<ShareTemplate>("wrapped");
-  const [ratio, setRatio] = useState<ShareRatio>("landscape");
-  const [theme, setTheme] = useState<string>("midnight");
+export default function TokenYearPage() {
+  const [period, setPeriod] = useState<string | null>(null);
+  const { data, error } = useDashboardData<YearResponse>("/api/year", { applyFilters: false, extra: period ? { period } : undefined });
+  const [picked, setId] = useState<TemplateId>("poster");
+  const [size, setSize] = useState<Size>("wide");
   const [handle, setHandle] = useState("");
-  const [redact, setRedact] = useState(false);
-  const [busy, setBusy] = useState<null | "download" | "copy" | "share">(null);
-  const [copied, setCopied] = useState(false);
-  const [canShareFiles, setCanShareFiles] = useState(false);
-  const [exportErr, setExportErr] = useState<string | null>(null);
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [canShare, setCanShare] = useState(false);
 
-  const cardRef = useRef<HTMLDivElement>(null);
-  const previewRef = useRef<HTMLDivElement>(null);
-  const [pw, setPw] = useState(0);
-
-  // Detect Web Share API file support post-mount (avoids a hydration mismatch).
   useEffect(() => {
     try {
-      const probe = new File([new Blob()], "card.png", { type: "image/png" });
-      setCanShareFiles(typeof navigator.canShare === "function" && navigator.canShare({ files: [probe] }));
+      setCanShare(!!navigator.canShare?.({ files: [new File([""], "card.png", { type: "image/png" })] }));
     } catch {
-      setCanShareFiles(false);
+      setCanShare(false);
     }
   }, []);
 
-  // Default the card theme to whatever the app is currently showing.
-  useEffect(() => {
-    const cur = document.documentElement.getAttribute("data-theme");
-    if (cur) setTheme(cur);
-  }, []);
+  const name = handle.trim().replace(/^@/, "");
+  const badName = name !== "" && !HANDLE.test(name);
+  const who = badName || !name ? null : name;
+  const year = data?.year;
+  const thumbs = useMemo(() => (year ? CARDS.map((t) => ({ ...t, svg: renderCard(t.id, year, { size: "wide", handle: who })?.svg })).filter((t) => t.svg) : []), [year, who]);
+  // Some years cannot fill every card; another year may not offer the one picked.
+  const id = thumbs.some((t) => t.id === picked) ? picked : "poster";
+  const card = useMemo(() => (year ? renderCard(id, year, { size, handle: who }) : null), [year, id, size, who]);
 
-  // Track preview container width so we can scale the full-size card to fit.
-  useEffect(() => {
-    const el = previewRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setPw(el.clientWidth));
-    ro.observe(el);
-    setPw(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
+  if (error && !data) return <ErrorNote message={`Your year could not be read: ${error}`} />;
+  if (!data || !year) return <PageSkeleton kpis={4} />;
 
-  if (error && !data) return <ErrorNote message={`Couldn't load data — ${error}`} />;
-  if (!data) return <PageSkeleton kpis={4} />;
+  const { w, h } = SIZES[size];
+  const file = `token-year-${year.period.id}-${id}.png`;
 
-  const stats = deriveShareStats(data, { redact });
-  const persona = derivePersona(stats);
-  const { w, h } = RATIOS[ratio];
-  const scale = pw ? Math.min(pw / w, MAX_PREVIEW_H / h, 1) : 0.4;
-
-  const fileName = `cli-usage-${template}-${ratio}.png`;
-  const captionText = `apparently I'm a ${persona.title} ${persona.emoji} — ${fmtCompact(stats.totalTokens)} tokens across ${stats.days} active days, all on-device with CLI Usage Analytics →`;
-
-  /** Render the off-screen card to a PNG File (2× for retina). */
-  async function capture(): Promise<File> {
-    const node = cardRef.current;
-    if (!node) throw new Error("card not ready");
-    const { domToPng } = await import("modern-screenshot");
-    const dataUrl = await domToPng(node, { scale: 2 });
-    const blob = await (await fetch(dataUrl)).blob();
-    return new File([blob], fileName, { type: "image/png" });
-  }
-
-  async function withCard(action: "download" | "copy") {
-    setBusy(action);
-    setExportErr(null);
+  async function run(done: string, work: () => Promise<void>) {
     try {
-      const file = await capture();
-      if (action === "download") {
-        const url = URL.createObjectURL(file);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-      } else {
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": file })]);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      setExportErr("Couldn't render the image. Try Download, or a Chromium browser.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  /** Post the card image directly via the native share sheet (Web Share API). */
-  async function shareImage() {
-    setBusy("share");
-    setExportErr(null);
-    try {
-      const file = await capture();
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: captionText, title: "CLI Usage Analytics" });
-      } else {
-        // capability changed / unavailable — fall back to a download
-        const url = URL.createObjectURL(file);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-      }
+      await work();
+      setNote({ text: done });
     } catch (e) {
-      // user-cancelled share is an AbortError — not an error to surface
-      if ((e as DOMException)?.name !== "AbortError") {
-        setExportErr("Couldn't open the share sheet. Try Download instead.");
-      }
-    } finally {
-      setBusy(null);
+      // Closing the share sheet is not a failure.
+      if ((e as DOMException)?.name !== "AbortError") setNote({ text: "That did not work in this browser. Try Save image.", bad: true });
     }
   }
-
-  function postToX() {
-    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(captionText)}`, "_blank", "noopener");
-  }
+  const save = () =>
+    run(`Saved ${file}`, async () => {
+      const url = URL.createObjectURL(await cardPng(card!.svg, w, h));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  const copyImage = () =>
+    // Safari only allows this if the image is handed over as a promise.
+    run("Image copied", () => navigator.clipboard.write([new ClipboardItem({ "image/png": cardPng(card!.svg, w, h) })]));
+  const copyPost = () => run("Post copied", () => navigator.clipboard.writeText(card!.post));
+  const share = () =>
+    run("Shared", async () => navigator.share({ files: [new File([await cardPng(card!.svg, w, h)], file, { type: "image/png" })], text: card!.post }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
-        title="Share"
-        description="Generate a card from your usage — rendered and exported entirely on-device, nothing uploaded."
+        title="Token Year"
+        description={card ? `Counted from logs dated ${coverageDates(year)}. Cards are drawn on this device.` : "Your year with coding agents, as cards."}
+        right={
+          new Set([year.period.id, ...data.years]).size > 1 ? (
+            <label className="flex items-center gap-2 text-sm text-fg-muted">
+              Year
+              <select
+                value={year.period.id}
+                onChange={(e) => setPeriod(e.target.value)}
+                className="h-9 rounded-lg border border-border bg-bg-elev px-2 text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {[...new Set([year.period.id, ...data.years])].map((y) => (
+                  <option key={y}>{y}</option>
+                ))}
+              </select>
+            </label>
+          ) : undefined
+        }
       />
 
-      <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
-        {/* ── controls ─────────────────────────────────────────────── */}
-        <Card className="space-y-6 p-5">
-          <div className="flex items-center gap-2.5 rounded-xl border border-accent/30 bg-accent/[0.06] px-3 py-2.5">
-            <span className="text-xl leading-none">{persona.emoji}</span>
-            <div className="min-w-0">
-              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">your persona</div>
-              <div className="truncate text-sm font-semibold text-fg">{persona.title}</div>
-            </div>
-          </div>
-
+      {!card ? (
+        <EmptyState title={`No activity in ${year.period.label}`} hint="Pick another year, or check that your logs are being read." />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
           <div>
-            <PanelTitle title="Template" />
-            <div className="grid grid-cols-2 gap-2">
-              {TEMPLATES.map((t) => (
+            {/* eslint-disable-next-line @next/next/no-img-element -- a data URL has nothing to optimise */}
+            <img src={svgUrl(card.svg)} alt={card.alt} width={w} height={h} className="mx-auto h-auto max-h-[72vh] w-auto max-w-full rounded-lg" />
+            <div role="group" aria-label="Card" className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
+              {thumbs.map((t) => (
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setTemplate(t.id)}
-                  className={cn(
-                    "rounded-xl border px-3 py-2.5 text-left transition-all active:scale-[0.98]",
-                    template === t.id
-                      ? "border-accent/50 bg-accent/10 ring-1 ring-inset ring-accent/20"
-                      : "border-border bg-bg/40 hover:border-accent/40",
-                  )}
+                  aria-pressed={id === t.id}
+                  title={t.about}
+                  onClick={() => setId(t.id)}
+                  className={cn("rounded-lg p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent", id === t.id ? "bg-accent/20" : "hover:bg-bg-elev")}
                 >
-                  <div className="text-sm font-medium text-fg">{t.label}</div>
-                  <div className="text-[11px] text-fg-muted">{t.blurb}</div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={svgUrl(t.svg ?? "")} alt="" width={1200} height={675} className="h-auto w-full rounded" />
+                  <span className={cn("mt-1 block px-0.5 text-xs", id === t.id ? "font-medium text-fg" : "text-fg-muted")}>{t.name}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          <div>
-            <PanelTitle title="Format" />
-            <div className="grid grid-cols-3 gap-2">
-              {(Object.keys(RATIOS) as ShareRatio[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRatio(r)}
-                  className={cn(
-                    "rounded-xl border px-2 py-2 text-center transition-all active:scale-[0.98]",
-                    ratio === r
-                      ? "border-accent/50 bg-accent/10 ring-1 ring-inset ring-accent/20"
-                      : "border-border bg-bg/40 hover:border-accent/40",
-                  )}
-                >
-                  <div className="text-xs font-medium text-fg">{RATIOS[r].label}</div>
-                  <div className="text-[10px] text-fg-muted">{RATIOS[r].sub}</div>
-                </button>
-              ))}
-            </div>
-          </div>
+          <div className="space-y-6">
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium text-fg">Size</legend>
+              <div className="space-y-1">
+                {SIZE_IDS.map((s) => (
+                  <label key={s} className={cn("flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent", size === s ? "bg-accent/15 text-fg" : "text-fg-muted hover:bg-bg-elev")}>
+                    <input type="radio" name="size" className="sr-only" checked={size === s} onChange={() => setSize(s)} />
+                    {SIZES[s].label}
+                    <span className="tabular text-xs">
+                      {SIZES[s].w} × {SIZES[s].h}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
-          <div>
-            <PanelTitle title="Theme" />
-            <div className="flex flex-wrap gap-2">
-              {THEMES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTheme(t.id)}
-                  aria-label={t.label}
-                  title={t.label}
-                  className={cn(
-                    "relative h-8 w-8 overflow-hidden rounded-lg ring-1 ring-inset transition-all",
-                    theme === t.id ? "ring-2 ring-accent" : "ring-border hover:ring-accent/50",
-                  )}
-                  style={{ background: t.swatch.bg }}
-                >
-                  <span className="absolute inset-x-0 bottom-0 h-3" style={{ background: t.swatch.elev }} />
-                  <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full" style={{ background: t.swatch.accent }} />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-3">
             <div>
-              <Label>Handle (optional)</Label>
+              <label htmlFor="handle" className="mb-2 block text-sm font-medium text-fg">
+                Handle, if you want one on it
+              </label>
               <input
+                id="handle"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
-                placeholder="@yourhandle"
-                className="mt-1.5 h-9 w-full rounded-lg border border-border bg-bg/40 px-3 text-sm text-fg outline-none transition-colors placeholder:text-fg-muted/60 hover:border-accent/40 focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/35"
+                placeholder="@you"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={badName}
+                aria-describedby="handle-note"
+                className="h-10 w-full rounded-lg border border-border bg-bg-elev px-3 text-base text-fg placeholder:text-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm"
               />
+              <p id="handle-note" className={cn("mt-1.5 text-xs", badName ? "text-red-500" : "text-fg-muted")}>
+                {badName ? "Use up to 15 letters, digits or underscores." : "Up to 15 letters, digits or underscores."}
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setRedact((v) => !v)}
-              className="flex w-full items-center justify-between rounded-lg border border-border bg-bg/40 px-3 py-2 text-sm text-fg transition-colors hover:border-accent/40"
-            >
-              <span className="flex items-center gap-2">
-                {redact ? <EyeOff className="h-4 w-4 text-accent" /> : <Eye className="h-4 w-4 text-fg-muted" />}
-                Redact project names
-              </span>
-              <span
-                className={cn(
-                  "relative h-5 w-9 rounded-full transition-colors",
-                  redact ? "bg-accent" : "bg-border",
-                )}
-              >
-                <span
-                  className={cn(
-                    "absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all",
-                    redact ? "left-[18px]" : "left-0.5",
-                  )}
-                />
-              </span>
-            </button>
-          </div>
 
-          <div className="space-y-2 border-t border-border pt-4">
-            {canShareFiles ? (
-              <button
-                type="button"
-                onClick={shareImage}
-                disabled={busy !== null}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-bg transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
-              >
-                <Share2 className="h-4 w-4" /> {busy === "share" ? "Opening…" : "Share image"}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={canShare ? share : save} className={cn(button, "col-span-2 bg-accent text-bg hover:opacity-90")}>
+                {canShare ? <Share2 className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+                {canShare ? "Share image" : "Save image"}
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => withCard("download")}
-                disabled={busy !== null}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-bg transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
-              >
-                <Download className="h-4 w-4" /> {busy === "download" ? "Rendering…" : "Download PNG"}
-              </button>
-            )}
-            <div className={cn("grid gap-2", canShareFiles ? "grid-cols-3" : "grid-cols-2")}>
-              {canShareFiles && (
-                <button
-                  type="button"
-                  onClick={() => withCard("download")}
-                  disabled={busy !== null}
-                  className="flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-bg/40 text-sm text-fg transition-all hover:border-accent/50 active:scale-[0.98] disabled:opacity-60"
-                >
-                  <Download className="h-4 w-4" /> {busy === "download" ? "…" : "Save"}
+              {canShare && (
+                <button type="button" onClick={save} className={cn(button, "col-span-2 border border-border text-fg hover:bg-bg-elev")}>
+                  <Download className="h-4 w-4" /> Save image
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => withCard("copy")}
-                disabled={busy !== null}
-                className="flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-bg/40 text-sm text-fg transition-all hover:border-accent/50 active:scale-[0.98] disabled:opacity-60"
-              >
-                {copied ? <Check className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />}
-                {copied ? "Copied" : busy === "copy" ? "…" : "Copy"}
+              <button type="button" onClick={copyImage} className={cn(button, "border border-border text-fg hover:bg-bg-elev")}>
+                <Copy className="h-4 w-4" /> Copy image
               </button>
-              <button
-                type="button"
-                onClick={postToX}
-                className="flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-bg/40 text-sm text-fg transition-all hover:border-accent/50 active:scale-[0.98]"
-              >
-                <Share2 className="h-4 w-4" /> X
+              <button type="button" onClick={copyPost} className={cn(button, "border border-border text-fg hover:bg-bg-elev")}>
+                <Copy className="h-4 w-4" /> Copy post
               </button>
-            </div>
-            {exportErr ? (
-              <p className="text-[11px] leading-relaxed text-amber-500">{exportErr}</p>
-            ) : (
-              <p className="text-[11px] leading-relaxed text-fg-muted">
-                {canShareFiles
-                  ? "“Share image” attaches the card to your device’s share sheet — post it straight to X, nothing uploaded by us."
-                  : "Copy puts the image on your clipboard; “X” opens a draft to paste it into."}
+              <p role="status" className={cn("col-span-2 flex min-h-5 items-center gap-1.5 text-xs", note?.bad ? "text-red-500" : "text-fg-muted")}>
+                {note && !note.bad && <Check className="h-3.5 w-3.5" />}
+                {note?.text}
               </p>
-            )}
-          </div>
-        </Card>
-
-        {/* ── preview ──────────────────────────────────────────────── */}
-        <Card className="flex flex-col p-5">
-          <PanelTitle title="Preview" hint={`${w}×${h} · exported at 2×`} />
-          <div ref={previewRef} className="flex flex-1 flex-col items-center justify-start">
-            <div style={{ width: w * scale, height: h * scale }} className="relative">
-              <div
-                className="absolute left-0 top-0 overflow-hidden rounded-2xl shadow-pop ring-1 ring-border"
-                style={{ transform: `scale(${scale})`, transformOrigin: "top left" }}
-              >
-                <ShareCard stats={stats} template={template} theme={theme} ratio={ratio} handle={handle.trim() || undefined} />
-              </div>
             </div>
-            <p className="mt-4 text-center text-[11px] text-fg-muted">
-              apparently you&apos;re a <span className="font-medium text-fg">{persona.title}</span> {persona.emoji} · rendered &amp; exported on-device
-            </p>
-          </div>
-        </Card>
-      </div>
 
-      {/* Off-screen full-size card used for the PNG export. Kept separate from
-          the preview so the preview's scale transform can't shrink the capture. */}
-      <div aria-hidden style={{ position: "fixed", top: 0, left: 0, width: 0, height: 0, overflow: "hidden" }}>
-        <ShareCard ref={cardRef} stats={stats} template={template} theme={theme} ratio={ratio} handle={handle.trim() || undefined} />
-      </div>
+            <div>
+              <h2 className="mb-1.5 text-sm font-medium text-fg">To post with it</h2>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-fg-muted">{card.post}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {coverageNotes(year).length > 0 && (
+        <section className="max-w-prose space-y-1.5 text-sm text-fg-muted">
+          <h2 className="font-medium text-fg">Before you trust the total</h2>
+          {coverageNotes(year).map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+          <p>{KEEP_HISTORY_TIP}</p>
+        </section>
+      )}
     </div>
   );
 }

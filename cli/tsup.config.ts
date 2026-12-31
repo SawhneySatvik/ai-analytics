@@ -1,3 +1,4 @@
+import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "tsup";
@@ -19,6 +20,13 @@ export default defineConfig({
   minifyWhitespace: true,
   banner: { js: "#!/usr/bin/env node" },
   external: ["react", "react/*", "ink", "ink/*", "@resvg/resvg-js"],
+  // The card lettering is drawn from two open fonts, whose licence travels with them.
+  async onSuccess() {
+    mkdirSync(path.join(__dirname, "dist/licenses"), { recursive: true });
+    for (const font of ["Bricolage-Grotesque", "Martian-Mono"]) {
+      copyFileSync(path.resolve(__dirname, `../src/lib/cards/type/OFL-${font}.txt`), path.join(__dirname, `dist/licenses/OFL-${font}.txt`));
+    }
+  },
   esbuildOptions(options) {
     options.alias = { "@core": path.resolve(__dirname, "../src/lib") };
     options.jsx = "automatic";

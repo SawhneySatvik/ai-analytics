@@ -1,0 +1,52 @@
+// What to say when posting a card. First person, one thought, and the command, in
+// under 280 characters. The figures are the ones on the card.
+
+
+import type { TokenYear } from "../tokenYear/types";
+import { pct, plural, TYPE_WORDS, twistWords } from "../tokenYear/words";
+import { dollars, totalLine, withTools } from "./parts";
+import type { Roast } from "./roast";
+import { busiestIndex, dayAt, type SharedYear } from "./shared";
+import { versus } from "./versus";
+
+export const POST_LIMIT = 280;
+
+const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthOf = (day: string) => MONTH[Number(day.slice(5, 7)) - 1];
+
+/** Shorten the quoted part, never the rest. */
+function fit(quote: string, around: (q: string) => string): string {
+  const spare = POST_LIMIT - 1 - around("").length;
+  return around(quote.length <= spare ? quote : `${quote.slice(0, spare - 3).replace(/\s+\S*$/, "")}...`);
+}
+
+export function posterPost(s: SharedYear, command: string): string {
+  const total = totalLine(s);
+  if (s.activeDays === 1) return `${total} ${withTools(s.tools)}, all of it on one day. Everyone starts somewhere.\n\n${command}`;
+  return `${total} ${withTools(s.tools)}. Every bar is a day, and you can tell exactly what happened to me in ${monthOf(dayAt(s, busiestIndex(s)))}.\n\nYours: ${command}`;
+}
+
+export function typePost(y: TokenYear, s: SharedYear, command: string): string {
+  const w = TYPE_WORDS[s.type];
+  const leash = Math.max(1, Math.round(y.type!.axes[0].value));
+  return `Apparently I'm ${w.name}: ${plural(leash, "reply", "replies")} for every prompt, ${pct(s.lateShare)} of prompts after 8pm. I'd argue, but it counted.\n\nWhich one are you? ${command}`;
+}
+
+export function receiptPost(y: TokenYear, command: string): string {
+  return `My coding agents ran up ${y.models.some((m) => m.listPrice == null) ? "at least " : ""}${dollars(y.totals.listPrice)} at API list prices. That's the sticker price, not my bill, and I'd like to keep it that way.\n\n${command}`;
+}
+
+export function twistPost(y: TokenYear, command: string): string {
+  return fit(twistWords(y.twists[0]).headline, (q) => `I had my year with coding agents counted. It opened with: "${q}"\n\nRude. Accurate. ${command}`);
+}
+
+export function roastPost(r: Roast, command: string): string {
+  return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our year together.` : "I asked for a summary of my year with coding agents."} "${q}"\n\nIt gets worse. ${command}`);
+}
+
+export function versusPost(a: SharedYear, b: SharedYear, command: string): string {
+  const v = versus(a, b);
+  const [x, y] = [a.handle ? `@${a.handle}` : "Me", b.handle ? `@${b.handle}` : "my friend"];
+  return `${x} ${v.a}, ${y} ${v.b}. Seven rounds of whose year with coding agents went better, and only one of them is about volume.\n\nWho's next? ${command}`;
+}
+

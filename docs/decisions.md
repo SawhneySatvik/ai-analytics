@@ -102,3 +102,45 @@ candidate is scored by its distance from what the figure would be if nothing wer
 unusual, such as two weekend days in seven.
 
 **In January and February the default is the year that just ended.**
+
+## Token Year cards
+
+**The big figure is tokens.** The campaign is called Token Year and it is the number
+people compare. Who someone is lives on the Type card.
+
+**Chosen from three directions: the number bent by the days.** The others were a
+calendar of moons and growth rings. The moons were accurate but read as a chart, with
+large gaps for a short history. The rings were handsome, but nobody could find their
+own week in them, and a full year turned to moire at phone size. Only the number says
+what it is about in a second and still looks different for every history.
+
+**The figure appears twice.** In a blind reading at phone width, the first lettering
+was misread on three of six cards (7 as 1, 4 as 1). The digits were redrawn and a
+second blind reading of eight new totals got all eight. The plain-type repeat stays
+anyway, because a wrong reading would be repeated as fact.
+
+**All bars share one scale.** An earlier version stood each bar on the bent lettering,
+so an ordinary day in a busy month looked taller than a bigger day in a quiet one.
+
+**Cards are outlines, not text.** Fonts would have to be present in the terminal, the
+browser and the server, and would differ between them. Outlines cost about 70 KB a
+card and remove the problem, along with the screenshot library the web page used.
+
+**Local cards are drawn from the same reduced data a link holds**: 32 heights and a
+night flag per day. What you see on your disk is what a friend will see.
+
+**Versus has one round about volume.** The others are longest streak, cache use,
+models tried, longest run on one prompt, days without an agent ("touched grass") and
+finishing by 8pm, so stopping counts for something. Figures that print the same are a
+tie. Touched grass is not judged when session logs are missing. A reviewer asked for
+fewer rounds with one meaning each; seven stay because the brief asks for them, and
+the result is now the headline so the rounds are there for whoever wants them.
+
+**Cards say "I", the terminal says "you".** "41% of your prompts" on a posted card
+would be talking to that person's followers.
+
+**The receipt says "not my bill", not "not what I paid".** The first is true for
+everyone. The second might not be for someone who pays per token.
+
+**The nine old templates, the emoji personas and the badges page are gone.** They
+said different things about the same person than the new agent type does.

@@ -5,7 +5,7 @@ import { fmtCompact, fmtNum } from "../format";
 import { modelLabel } from "../models";
 import type { AgentTypeId, Axis, TokenYear, Twist, YearDay } from "./types";
 
-const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const parts = (day: string) => day.split("-").map(Number) as [number, number, number];
@@ -13,7 +13,7 @@ const parts = (day: string) => day.split("-").map(Number) as [number, number, nu
 /** `2026-11-18` → `18 Nov`. */
 export function fmtDay(day: string): string {
   const [, m, d] = parts(day);
-  return `${d} ${SHORT[m - 1]}`;
+  return `${d} ${MONTH_SHORT[m - 1]}`;
 }
 
 export function weekdayOf(day: string): string {
@@ -31,7 +31,7 @@ export const pct = (share: number) => {
 export const fmtHour = (h: number) => `${h % 12 || 12}${h % 24 < 12 ? "am" : "pm"}`;
 
 export function fmtMinutes(minutes: number): string {
-  if (minutes < 90) return `${Math.max(1, minutes)} minutes`;
+  if (minutes < 90) return plural(Math.max(1, minutes), "minute");
   const h = Math.round(minutes / 60);
   return `${h} hours`;
 }
@@ -75,7 +75,7 @@ export function coverageNotes(y: TokenYear): string[] {
 
 /** How to have more to show next time. We say how; we do not change settings. */
 export const KEEP_HISTORY_TIP =
-  "Claude Code deletes session logs after 30 days. To keep a year, set \"cleanupPeriodDays\": 400 in ~/.claude/settings.json.";
+  "By default, Claude Code deletes session logs after 30 days. To keep a year, set \"cleanupPeriodDays\": 400 in ~/.claude/settings.json.";
 
 // ── agent type ───────────────────────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ export function axisWords(a: Axis): { ends: [string, string]; verdict: string; m
     case "leash":
       return { ends: ["Hands on", "Hands off"], verdict: a.high ? "Hands off" : "Hands on", measured: `${fmtNum(Math.max(1, Math.round(a.value)))} replies for every prompt` };
     case "rhythm":
-      return { ends: ["Steady", "Sprints"], verdict: a.high ? "Sprints" : "Steady", measured: `${pct(a.value)} of tokens on the busiest tenth of days` };
+      return { ends: ["Steady", "Sprints"], verdict: a.high ? "Sprints" : "Steady", measured: `${pct(a.value)} of tokens on the top tenth of days` };
     case "clock":
       return { ends: ["Day", "Night"], verdict: a.high ? "Night" : "Day", measured: `${pct(a.value)} of prompts between 8pm and 5am` };
   }
@@ -103,46 +103,81 @@ export function axisWords(a: Axis): { ends: [string, string]; verdict: string; m
 
 // ── plot twist ───────────────────────────────────────────────────────────────
 
-export function twistWords(t: Twist): { headline: string; detail: string } {
+/**
+ * `you` talks to the person whose year it is. `me` is that person talking, for a
+ * card they post: "41% of your prompts" would be addressed to their followers.
+ */
+export function twistWords(t: Twist, voice: "you" | "me" = "you"): { headline: string; detail: string } {
+  const me = voice === "me";
+  const [I, my] = me ? ["I", "my"] : ["You", "your"];
   const n = (k: string) => Number(t.values[k]);
   const s = (k: string) => String(t.values[k]);
   switch (t.id) {
     case "singleDay":
-      return { headline: "It all happened on one day.", detail: `${fmtDay(s("date"))}: ${fmtCompact(n("tokens"))} tokens. Day two is up to you.` };
+      return { headline: "It all happened on one day.", detail: `${fmtDay(s("date"))}: ${fmtCompact(n("tokens"))} tokens. Day two is up to ${me ? "me" : "you"}.` };
     case "oneDay":
       return { headline: `${pct(n("share"))} of it happened on one day.`, detail: `${weekdayOf(s("date"))} ${fmtDay(s("date"))}: ${fmtCompact(n("tokens"))} tokens.` };
     case "halfInDays":
-      return { headline: `Half of it fits in ${plural(n("days"), "day")}.`, detail: `You were there for ${plural(n("active"), "day")} in all.` };
+      return { headline: `Half of it fits in ${plural(n("days"), "day")}.`, detail: `${me ? "I was" : "You were"} there for ${plural(n("active"), "day")} in all.` };
     case "lateBloom":
       return { headline: `Half of it happened after ${fmtDay(s("date"))}.`, detail: "Everything before that was a warm-up." };
     case "vanished":
-      return { headline: `You vanished for ${plural(n("days"), "day")}.`, detail: `Last seen ${fmtDay(s("from"))}. Back on ${fmtDay(s("back"))}.` };
+      return { headline: `${I} vanished for ${plural(n("days"), "day")}.`, detail: `Last seen ${fmtDay(s("from"))}. Back on ${fmtDay(s("back"))}.` };
     case "afterMidnight":
       return {
-        headline: n("share") > 0.3 ? `${pct(n("share"))} of your prompts came after midnight.` : `1 in ${n("oneIn")} prompts came after midnight.`,
-        detail: "Between midnight and 5am, to be exact.",
+        headline: n("share") > 0.3 ? `${pct(n("share"))} of ${my} prompts came after midnight.` : `1 in ${n("oneIn")} prompts came after midnight.`,
+        detail: "Counting midnight to 5am, local time.",
       };
     case "weekends":
-      return { headline: `${pct(n("share"))} of your prompts were typed on a weekend.`, detail: "Two days in seven would be 29%." };
+      return { headline: `${pct(n("share"))} of ${my} prompts were typed on a weekend.`, detail: "Two days in seven would be 29%." };
     case "oneHour":
-      return { headline: `Your hour is ${fmtHour(n("hour"))}.`, detail: `${pct(n("share"))} of your prompts were typed between ${fmtHour(n("hour"))} and ${fmtHour(n("hour") + 1)}.` };
+      return { headline: `${me ? "My" : "Your"} hour is ${fmtHour(n("hour"))}.`, detail: `${pct(n("share"))} of ${my} prompts were typed between ${fmtHour(n("hour"))} and ${fmtHour(n("hour") + 1)}.` };
     case "longestRun":
-      return { headline: `One prompt. ${fmtNum(n("replies"))} replies.`, detail: `On ${fmtDay(s("date"))} you asked once and it worked for ${fmtMinutes(n("minutes"))}.` };
+      return { headline: `One prompt. ${fmtNum(n("replies"))} replies.`, detail: `On ${fmtDay(s("date"))} ${me ? "I" : "you"} asked once and it worked for ${fmtMinutes(n("minutes"))}.` };
     case "helpers":
-      return { headline: `${pct(n("share"))} of the tokens went to your agent's agents.`, detail: "You hired one. It hired the rest." };
+      return { headline: `${pct(n("share"))} of the tokens went to ${my} agent's agents.`, detail: `${I} hired one. It hired the rest.` };
     case "bothSides":
-      return { headline: `You played rival agents against each other on ${plural(n("days"), "day")}.`, detail: `Two tools, same day, ${fmtNum(n("days"))} days out of ${fmtNum(n("active"))}.` };
+      return { headline: `${I} played rival agents against each other on ${plural(n("days"), "day")}.`, detail: `Two tools, same day, ${fmtNum(n("days"))} days out of ${fmtNum(n("active"))}.` };
     case "loyal":
-      return { headline: `You tried ${n("models")} models. One got ${pct(n("share"))} of the tokens.`, detail: `It was ${modelLabel(s("model"))}.` };
+      return { headline: `${I} tried ${n("models")} models. One got ${pct(n("share"))} of the tokens.`, detail: `It was ${modelLabel(s("model"))}.` };
     case "switches":
-      return { headline: `Your favorite model changed ${n("times")} times.`, detail: "Going by which one you used most each month." };
+      return { headline: `${me ? "My" : "Your"} favorite model changed ${n("times")} times.`, detail: `Going by which one ${me ? "I" : "you"} used most each month.` };
     case "unbroken":
-      return { headline: `You did not miss a day for ${n("days")} days.`, detail: `${fmtDay(s("from"))} to ${fmtDay(s("to"))}, weekends included.` };
+      return { headline: `${I} did not miss a day for ${n("days")} days.`, detail: `${fmtDay(s("from"))} to ${fmtDay(s("to"))}, weekends included.` };
     case "roundTheClock":
-      return { headline: `On ${fmtDay(s("date"))} it worked in ${n("hours")} of the 24 hours.`, detail: "You presumably slept through some of them." };
+      return { headline: `On ${fmtDay(s("date"))} it worked in ${n("hours")} of the 24 hours.`, detail: `${I} presumably slept through some of them.` };
     case "rereading":
       return { headline: `It read ${fmtNum(Math.round(n("ratio")))} tokens from cache for every one it wrote.`, detail: "Most of a coding agent's life is rereading." };
   }
 }
 
 export const busiestLine = (d: YearDay) => `Busiest day: ${weekdayOf(d.date)} ${fmtDay(d.date)}, ${fmtCompact(d.tokens)} tokens`;
+
+// ── roast ────────────────────────────────────────────────────────────────────
+
+/**
+ * Three lines for when no agent has written any. Each needs its figure to be
+ * remarkable, so nobody is teased for something that is not true of them. Habits
+ * are fair game; skill, money and sleep are not.
+ */
+export function roastLines(y: TokenYear): string[] {
+  const { totals: t, models } = y;
+  const axis = (id: Axis["id"]) => y.type?.axes.find((a) => a.id === id);
+  const leash = axis("leash");
+  const rhythm = axis("rhythm");
+  const clock = axis("clock");
+  if (t.activeDays === 1) {
+    return ["One active day.", "That is not a year with coding agents. That is a first date.", "Call it back."];
+  }
+  const all: [boolean, string][] = [
+    [!!leash && !leash.high && leash.value >= 2 && leash.value < 10, `You check in every ${Math.round(leash?.value ?? 2)} replies. Toddlers with scissors get more space.`],
+    [!!leash && leash.high, `${fmtNum(Math.round(leash?.value ?? 0))} replies per prompt. You say one thing and leave the room.`],
+    [!!clock && clock.high, `${pct(clock?.value ?? 0)} of your prompts came after 8pm. Morning you must have questions.`],
+    [models.length >= 8, `${models.length} models tried. At some point it was the prompt.`],
+    [y.streak.days >= 21, `${y.streak.days} days in a row. Houseplants have been shown less commitment.`],
+    [!!rhythm && rhythm.high, `${pct(rhythm?.value ?? 0)} of the tokens went on a tenth of your days. The rest was planning, presumably.`],
+    [t.prompts > 0, `${plural(t.prompts, "prompt")}. I would bet a third of them said "continue".`],
+    [true, `${plural(t.activeDays, "day")} together and you still read the diff. Fair.`],
+  ];
+  return all.filter(([ok]) => ok).slice(0, 3).map(([, line]) => line);
+}

@@ -8,6 +8,7 @@ import {
   buildSessionDetailResponse,
   buildSessionsResponse,
   buildSummaryResponse,
+  buildYearResponse,
 } from "./responses";
 import type { Snapshot } from "./types";
 
@@ -29,6 +30,11 @@ export function resolveLocal(url: string, snap: Snapshot): unknown {
         return detail;
       }
       return buildSessionsResponse(snap, filters);
+    }
+    case "/api/year": {
+      const year = buildYearResponse(snap, params.get("period"));
+      if (!year) throw new Error("unknown period");
+      return year;
     }
     case "/api/meta":
     case "/api/refresh":

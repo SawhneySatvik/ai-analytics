@@ -137,11 +137,30 @@ export const PROFILES = {
       return r() < 0.05 ? 0 : Math.max(1, Math.round((2 + i / 60) * wave * (0.6 + r())));
     },
     hour: (_d, r) => pick(r, [22, 23, 0, 0, 1, 1, 2, 3, 11, 14, 18, 21]),
-    turns: [4, 14],
-    steps: [4, 14],
+    turns: [2, 8],
+    steps: [8, 26],
     context: [60_000, 880_000],
     subagents: 0.5,
     projects: ["kernel", "compiler", "render-farm", "atlas", "scheduler", "evals", "gateway", "notebook", "crawler", "mesh"],
+  },
+  /** Hardly there until autumn, then a few enormous unattended runs. */
+  bursts: {
+    seed: 91,
+    start: "2026-04-03",
+    end: "2026-12-31",
+    codex: 0.4,
+    sessions: (d, _i, r) => {
+      if (inRange(d, "12-13", "12-21") || inRange(d, "12-26", "12-29")) return between(r, 5, 9);
+      if (inRange(d, "11-20", "11-23")) return between(r, 2, 6);
+      if (inRange(d, "11-01", "12-31")) return r() < 0.45 ? 1 : 0;
+      return r() < 0.09 ? 1 : 0;
+    },
+    hour: (_d, r) => pick(r, [11, 12, 15, 18, 21, 23, 0, 1, 2]),
+    turns: [1, 3],
+    steps: [25, 140],
+    context: [30_000, 900_000],
+    subagents: 0.6,
+    projects: ["simulator", "studio", "paper", "sandbox"],
   },
   /** A single afternoon. */
   oneDay: {

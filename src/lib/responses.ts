@@ -2,6 +2,9 @@
 // out so BOTH the Node API routes and the in-browser (static) client produce
 // byte-identical results. No fs, no fetch — just a Snapshot + Filters in.
 
+import { buildTokenYear } from "./tokenYear/build";
+import { defaultPeriod, parsePeriod } from "./tokenYear/period";
+import type { TokenYear } from "./tokenYear/types";
 import type { Snapshot, Filters } from "./types";
 import type {
   SnapshotMeta,
@@ -42,6 +45,20 @@ function snapshotMeta(snap: Snapshot): SnapshotMeta {
     warnings: snap.warnings,
     health: snap.health,
   };
+}
+
+export interface YearResponse {
+  year: TokenYear;
+  /** Calendar years with any activity, newest first. */
+  years: string[];
+}
+
+/** Null when `period` is not one. */
+export function buildYearResponse(snap: Snapshot, period: string | null): YearResponse | null {
+  const p = period ? parsePeriod(period) : defaultPeriod();
+  if (!p) return null;
+  const years = [...new Set(snap.messages.map((m) => String(new Date(m.ts).getFullYear())))].sort().reverse();
+  return { year: buildTokenYear(snap, p), years };
 }
 
 export function buildSummaryResponse(snap: Snapshot, filters: Filters): SummaryResponse {

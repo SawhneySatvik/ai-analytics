@@ -18,7 +18,7 @@ import { Activity } from "./screens/Activity.js";
 import { Sources } from "./screens/Sources.js";
 import { Tools } from "./screens/Tools.js";
 import { Cache } from "./screens/Cache.js";
-import { Wrapped } from "./screens/Wrapped.js";
+import { Year } from "./screens/Year.js";
 
 export interface InitialOptions {
   filters: Filters;
@@ -37,7 +37,7 @@ const SCREEN_COMPS: ((p: ScreenProps) => React.ReactNode)[] = [
   Sources,
   Tools,
   Cache,
-  Wrapped,
+  Year,
 ];
 
 export function App({ initial }: { initial: InitialOptions }) {

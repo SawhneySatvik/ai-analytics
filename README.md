@@ -44,7 +44,7 @@ transcripts (hit **Refresh** to re-ingest).
 ### Pages
 
 Overview · Tools (per-source) · Models · Projects · Sessions · Tool Calls ·
-Activity · Cache · **Share**. A global filter bar scopes everything by date range,
+Activity · Cache · **Token Year**. A global filter bar scopes everything by date range,
 project, model, branch, source, and main-vs-subagent.
 
 ### Themes
@@ -53,12 +53,12 @@ Six curated themes via the header theme menu (+ an **Auto / system** option),
 persisted with no flash on reload: **Midnight** (default dark), **Nord**, **Mono**,
 **Paper**, **Rosé**, and **Solar**. Charts recolor per theme.
 
-### Share cards
+### Token Year cards
 
-`/share` builds customizable, shareable stat cards (token totals, cache savings,
-model journey, tool personality, …) and exports them to **PNG entirely
-client-side** — pick a template, theme, and aspect ratio (OG / square / story),
-optionally redact project names, then download or copy. Nothing is uploaded.
+`/share` draws your year as a Poster, a Type, a Receipt, a Plot twist and a Roast, in
+sizes for X, LinkedIn and stories. Cards are drawn and saved on your device. They
+hold totals, dates and model names, never project names or prompts. See
+[DESIGN.md](./DESIGN.md).
 
 ### Fast revisits
 

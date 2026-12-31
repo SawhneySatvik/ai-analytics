@@ -14,7 +14,7 @@ export const SCREENS = [
   "CLIs",
   "Tools",
   "Cache",
-  "Wrapped",
+  "Token Year",
 ] as const;
 
 // Tab label x-positions (row 0) for mouse hit-testing. Base = paddingX(1) +
@@ -106,7 +106,7 @@ export function HelpOverlay({ warnings }: { warnings: string[] }) {
     ["s", "cycle source (CLI tool)"],
     ["c", "cycle scope (all / main / subagent)"],
     ["g / v", "Overview: cycle chart metric / style"],
-    ["g / e / o", "Wrapped: cycle card / export image / open"],
+    ["g  e  o", "Token Year: next card, save image, open"],
     ["m", "toggle heatmap metric (Activity)"],
     ["mouse", "click tabs/chips/rows · wheel scrolls"],
     ["r", "refresh — re-read the data dirs"],
