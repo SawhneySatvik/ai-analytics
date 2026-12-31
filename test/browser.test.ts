@@ -1,7 +1,8 @@
 import { zstdCompressSync } from "node:zlib";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { ingestSourceFiles, type SourceFile } from "@/lib/browser/loaders";
+import type { SourceFile } from "@/lib/browser/collect";
+import { ingestSourceFiles } from "@/lib/browser/loaders";
 import { claudeUsage, codexUsage, event, lines, prompt, reply, sum } from "./support/logs";
 
 const file = (relPath: string, body: string | Uint8Array): SourceFile => ({ relPath, open: async () => new Blob([body as BlobPart]) });

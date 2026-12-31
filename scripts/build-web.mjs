@@ -16,7 +16,8 @@ export async function buildWeb({ outdir, hosted, watch = false }) {
   mkdirSync(outdir, { recursive: true });
   const options = {
     absWorkingDir: root,
-    entryPoints: { app: "src/web/main.tsx" },
+    // On the site, folders are read by a worker of its own.
+    entryPoints: { app: "src/web/main.tsx", ...(hosted && { reader: "src/web/reader.ts" }) },
     outdir,
     bundle: true,
     splitting: true,

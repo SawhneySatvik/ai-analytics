@@ -1402,48 +1402,216 @@ table {
   display: none;
 }
 
-/* The hosted site before there is anything to count */
+/* The hosted site before there is anything to count: a Poster nobody has made yet */
 .connect {
   display: grid;
-  gap: 24px;
-  max-width: 720px;
+  grid-template: auto 1fr auto / minmax(0, 1fr) minmax(260px, 340px);
+  column-gap: 72px;
+  width: 100%;
+  max-width: 1360px;
   min-height: 100svh;
-  align-content: start;
   margin: 0 auto;
-  padding: 24px;
+  padding: 0 24px;
 }
-.connect[data-dragging] {
-  outline: 2px dashed var(--accent);
-  outline-offset: -8px;
+.connect > header {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
 }
 .connect h1 {
-  margin-top: 28px;
-  font-size: 2rem;
-  line-height: 1.12;
+  font-size: clamp(2.25rem, 4.4vw, 3.75rem);
+  line-height: 1.04;
   text-wrap: balance;
 }
-.connect section {
+.connect .ask {
   display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 16px;
+  padding-top: clamp(20px, 5svh, 56px);
+}
+.connect .ask > p {
+  max-width: 34rem;
+  font-size: 1.0625rem;
+}
+.connect aside {
+  display: grid;
+  align-content: start;
   justify-items: start;
   gap: 10px;
+  padding-top: calc(clamp(20px, 5svh, 56px) + 14px);
 }
-.connect ol {
-  display: grid;
-  gap: 10px;
-  padding-left: 20px;
+.connect .stage-year {
+  grid-column: 1 / -1;
+  margin-top: 28px;
+  transition: height 300ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.connect ol .actions {
-  margin-top: 8px;
-}
-.connect .warning {
-  margin: 0;
+.button.large {
+  min-height: 48px;
+  padding: 10px 22px;
+  font-size: 1.0625rem;
 }
 .button.code {
   font: 500 0.8125rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+.opener {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.pick .segmented span {
+  min-height: 42px;
+  padding: 0 14px;
+}
+.how {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+  list-style: none;
+}
+.steps li {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+}
+.keys-of {
+  display: flex;
+  gap: 4px;
+}
+.steps kbd {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--rest);
+  border-bottom-width: 4px;
+  border-radius: 9px;
+  color: var(--fg);
+  font: 550 1.1875rem/1 system-ui, sans-serif;
+}
+.how .button.code {
+  margin-left: 4px;
+}
+.other summary {
+  min-height: 36px;
+  line-height: 36px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.other ul {
+  display: grid;
+  gap: 14px;
+  max-width: 34rem;
+  padding: 8px 0 4px;
+}
+.other li {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.found[data-on] {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 34rem;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in oklab, var(--warn), transparent 45%);
+  border-radius: 8px;
+}
+.found[data-quiet] {
+  border-color: var(--line);
+}
+.found p {
+  overflow-wrap: anywhere;
+}
 .reading {
   display: grid;
-  gap: 8px;
+  justify-items: start;
+  gap: 12px;
+  width: 100%;
+}
+.connect .reading progress {
+  width: min(520px, 100%);
+}
+.stage-year {
+  position: relative;
+}
+.stage-year svg {
+  display: block;
+  overflow: visible;
+}
+.stage-year .stand {
+  fill: var(--rest);
+}
+.stage-year .word {
+  fill: var(--fg);
+}
+.stage-year .line {
+  stroke: var(--rest);
+  stroke-width: 2;
+}
+.stander {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--accent);
+}
+.stand-note {
+  position: absolute;
+  color: var(--muted);
+}
+.months {
+  position: absolute;
+  inset: auto 0 0;
+  height: 22px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.months span {
+  position: absolute;
+  bottom: 0;
+}
+.dropping {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--accent);
+  background: color-mix(in oklab, var(--bg), transparent 12%);
+  font: 700 2rem/1.2 Bricolage, system-ui, sans-serif;
+  pointer-events: none;
+}
+
+/* On the site: what to add next, and how that is going */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 20px;
+}
+.strip .icon-button {
+  margin-left: -8px;
+}
+.strip .reading {
+  display: flex;
+  width: auto;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 /* Too narrow for two columns: the chosen row becomes a page of its own */
@@ -1670,13 +1838,29 @@ table {
     display: none;
   }
   .connect {
-    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 0 16px;
   }
-  .connect h1 {
-    margin-top: 12px;
-    font-size: 1.75rem;
+  .connect .ask,
+  .connect aside {
+    padding-top: 0;
   }
-  .connect .actions .button:not(.code) {
+  .connect .stage-year {
+    margin-top: auto;
+  }
+  .connect .button.main {
+    width: 100%;
+  }
+  .opener,
+  .connect .ask {
+    justify-items: stretch;
+  }
+  .pick .segmented label {
+    flex: 1;
+  }
+  .pick .segmented {
     width: 100%;
   }
 }

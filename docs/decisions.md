@@ -577,3 +577,38 @@ and other tools already do it well. Codex writes its limits into its logs, so it
 Both were finished before either was published. A bar on a card also means something slightly
 different in the two: links made by the first would have been drawn with ordinary days too tall by
 the second. With one release there are no such links. The number 0.2.0 is skipped, not reused.
+
+## Opening a folder on the site
+
+**Nobody is told to choose their home folder.** The page, an error and the README all said Chrome
+could take it. Chrome refuses it, and Desktop, Documents and Downloads too, and since `.claude` is
+hidden in the window, home is what people picked next. The page now leads with the way that works:
+the button copies the path, and the keys that get the window there stand next to it before it opens.
+
+**One rule says which folders are opened** (`src/lib/browser/places.ts`), for the picker, a drop and
+an upload: where Claude Code and Codex keep logs, and nothing else. A drop used to go through
+everything it was given. So a home folder can still be dropped, and only its data folders are looked
+into. Someone's own `~/projects` is told from Claude Code's by how the folders in it are named.
+
+**Every try ends in something to see**: numbers, how far it has got, or one sentence that says what was
+found and what to do. A drop with nothing in it used to change nothing on the page. The sentences are
+in `finding.ts`, which knows no browser, so the tests go through all of them.
+
+**A closed window is not called an error.** Chrome gives the page the same `AbortError` when someone
+presses Cancel and when it turns a folder down, so the page cannot know which it was. It says that no
+folder was opened and shows the two other ways.
+
+**Logs are read in a worker, one, oldest first.** 2.2 GB in 5,200 files took 11 to 13 seconds in Chrome
+on an M-series Mac, with the page answering all the while, so more workers would add code for little.
+Progress is in bytes, since one log can be most of a folder. Stopping ends the worker. The oldest log
+comes first so that the year fills in from January; a day is only drawn once it is counted.
+
+**The two agents are kept apart, and joined to be shown.** That is what lets Codex be added after
+Claude Code by a drop, which a browser gives once and never again. Files of an agent that is already
+counted replace its earlier ones, and the page says so, because the two cannot be checked for copies
+of each other any more. Folders can be opened again, so those are counted together.
+
+**Two pages were drawn, and the one with the year on it was kept.** The other set `~/.claude` across the
+page as the button. It was louder, but it did not look like something to press, and it had nowhere to
+show what comes of it. On this one the line at the bottom is a Poster nobody has made yet, and the days
+stand up on it as they are read.
