@@ -83,6 +83,23 @@ describe("threads", () => {
   });
 });
 
+describe("MCP servers", () => {
+  it("are credited with the response that reads their answer", () => {
+    const snap = snapshotOf(
+      codexFile(
+        "rollout-a.jsonl",
+        event("session_meta", { id: "a", cwd: "/work/shop" }),
+        event("turn_context", { model: "gpt-6-sol", effort: "low" }),
+        event("response_item", { type: "function_call", namespace: "mcp__github", name: "search", call_id: "c1" }, 1),
+        event("token_usage_record", { response_id: "r1", usage: codexUsage(100, 0, 1) }, 2),
+        event("token_usage_record", { response_id: "r2", usage: codexUsage(100, 0, 1) }, 3),
+        event("token_usage_record", { response_id: "r3", usage: codexUsage(100, 0, 1) }, 4),
+      ),
+    );
+    expect(snap.messages.map((m) => [m.mcpServer, m.effort])).toEqual([[null, "low"], ["github", "low"], [null, "low"]]);
+  });
+});
+
 describe("compressed sessions", () => {
   it("reads .jsonl.zst like .jsonl", async () => {
     const text = lines(meta(), turn(), record("r1", codexUsage(1000, 0, 50)));

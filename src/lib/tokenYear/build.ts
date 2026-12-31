@@ -254,10 +254,16 @@ function fullest(hoursOfDay: Map<string, Set<number>>): { hours: number; date: s
 export const lostPromptDays = (snap: Snapshot): string[] => snap.lostPrompts.map(dateKey);
 
 /** The years with anything in them, latest first. */
-export function yearsIn(snap: Snapshot): string[] {
+export function yearsIn(snap: Pick<Snapshot, "messages">): string[] {
   const years = new Set<string>();
   for (const m of snap.messages) if (m.ts) years.add(String(new Date(m.ts).getFullYear()));
   return [...years].sort().reverse();
+}
+
+/** The years and then the months with something in them, newest first. */
+export function periodsIn(snap: Pick<Snapshot, "messages">): string[] {
+  const months = new Set(snap.messages.filter((m) => m.ts > 0 && totalTokens(m.usage)).map((m) => dateKey(m.ts).slice(0, 7)));
+  return [...yearsIn(snap), ...[...months].sort().reverse()];
 }
 
 /** The current year, or the last one with anything in it. */

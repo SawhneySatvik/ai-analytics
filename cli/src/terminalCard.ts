@@ -14,6 +14,7 @@ import { clockHour } from "@core/cards/typeCard";
 import { runName } from "@core/explore";
 import { fmtCompact } from "@core/format";
 import { isLate } from "@core/tokenYear/build";
+import { called } from "@core/tokenYear/period";
 import type { TokenYear } from "@core/tokenYear/types";
 import { fmtDay, MONTH_SHORT, roastLines, TYPE_WORDS, twistWords } from "@core/tokenYear/words";
 import { letters } from "./pixelFont.js";
@@ -147,7 +148,7 @@ function slip(y: TokenYear, dates: string, p: Palette, width: number, rows: numb
   const saved = roomy && uncached > total ? [[row("Caching saved", fmtCents(uncached - total)), ""]] : [];
   const lines = [
     ...(roomy ? [["", ""]] : []),
-    [row(`TOKEN YEAR ${y.period.id}`, dates), BOLD],
+    [row(called(y.period.id).heading.toUpperCase(), dates), BOLD],
     [rule, ""],
     ...items.map((i) => [row(i.label, i.cents == null ? "no price" : fmtCents(i.cents)), ""]),
     [rule, ""],

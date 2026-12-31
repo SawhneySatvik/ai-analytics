@@ -2,7 +2,7 @@
 // has its own version of a sentence. Plain text: each adds its own emphasis.
 
 import { dateKey } from "./aggregate";
-import type { Amount, Grouping, Habits } from "./explore";
+import type { Amount, Group, Grouping, Habits } from "./explore";
 import { fmtCompact, fmtDuration, fmtNum, fmtPct, fmtUSD } from "./format";
 import { fmtDay, pct, plural, weekdayOf } from "./tokenYear/words";
 import type { ProjectRecord, SessionRecord } from "./types";
@@ -16,10 +16,34 @@ export const NOUNS: Record<Grouping, [one: string, many: string]> = {
   model: ["model", "models"],
   agent: ["agent", "agents"],
   kind: ["kind of token", "kinds of token"],
-  who: ["row", "rows"],
+  who: ["subagent", "subagents"],
+  skill: ["skill", "skills"],
+  server: ["MCP server", "MCP servers"],
+  effort: ["effort", "efforts"],
 };
 
-export const KIND_WORDS: Record<string, string> = {
+/** "By kind of token", and "By MCP server" with its capitals. */
+export const byName = (name: string) => `By ${name.startsWith("MCP") ? name : name.toLowerCase()}`;
+
+/** What a row counts, where its name does not say. */
+export function groupNote(by: Grouping, g: Pick<Group, "key" | "rest">): string | null {
+  switch (by) {
+    case "kind":
+      return KIND_WORDS[g.key] ?? null;
+    case "who":
+      return g.rest ? "Every reply outside a subagent, reading what they send back included." : "Every reply this kind of subagent made. Reading what it sends back counts for the main agent.";
+    case "skill":
+      return g.rest ? "Replies with no skill running, and logs that do not say. Only Claude Code's do." : "Every reply made while this skill was running, whatever it was doing. Only Claude Code's logs say so.";
+    case "server":
+      return g.rest ? "Replies that did not come right after a call to a server. OpenCode's logs do not tell such calls apart." : "The replies that came right after a call to this server, which are the first to read its answer. Later replies read it again, and that is not counted here.";
+    case "effort":
+      return g.rest ? "Logs that do not say how hard the model was asked to think." : "How hard the model was asked to think, as the agent wrote it down.";
+    default:
+      return null;
+  }
+}
+
+const KIND_WORDS: Record<string, string> = {
   output: "What the models wrote, thinking included. The dearest kind.",
   cacheRead: "Text a model had already been sent, read again for about a tenth of the price of fresh input.",
   cacheWrite: "Text kept so that it can be read again cheaply. Codex does not record these.",

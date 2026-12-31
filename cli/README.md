@@ -23,6 +23,8 @@ hold totals, dates and model names, never prompts, code or project names. If you
 it, the totals it prints become part of that conversation, so they go to the company behind
 your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
+For a month in place of the year, run `npx agentmon@latest month`.
+
 <img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
 
 ### Put yours next to a friend's
@@ -64,8 +66,8 @@ The same logs in five sections. To keep it, `npm i -g agentmon`.
 
 | Section | What it answers |
 | --- | --- |
-| **Year** | Your Token Year: choose a card, save it, copy the words to post or a link |
-| **Spend** | Where the tokens went, by model, agent, kind of token, and main agent or subagents |
+| **Year** | Your Token Year, or one of its months: choose a card, save it, copy the words to post or a link |
+| **Spend** | Where the tokens went, by model, agent, kind of token, subagent, skill, MCP server and effort |
 | **Sessions** | What happened in each session: its models, its tools and how each reply grew |
 | **Projects** | Which work cost what, and when |
 | **Habits** | Streaks, busiest day, hours of the week and tool calls |
@@ -94,6 +96,7 @@ and opened rows are in the address, so Back, reload and bookmarks work.
 ```
 agentmon [options]          the dashboard
 agentmon year [options]     your Token Year; see agentmon year --help
+agentmon month [options]    the same for a month
 agentmon web [options]      the dashboard in your browser; --port, --no-open
 agentmon doctor             what the numbers cover, and what they leave out
 agentmon ledger             the record that outlives your logs: on, off, delete

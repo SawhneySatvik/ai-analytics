@@ -24,6 +24,11 @@ agentmon reads local logs and uploads nothing.
   build. The same five sections and the same numbers as the terminal. Every filter, search, sort and
   opened row is in the address, so Back, reload and bookmarks work. Lists can be searched and sorted,
   everything works from the keyboard, and it fits a phone.
+- **`agentmon month`**: the same cards and links for a month. In the first week it is about the
+  month that just ended. Both dashboards offer every month under Year.
+- **Spend by subagent, skill, MCP server and effort**, next to model, agent and kind of token, in
+  both dashboards and in `what_drove_spend`. An MCP server is counted for the replies that were
+  first to read its answers; older versions of Claude Code credited it with everything after.
 - The site keeps what it counted, so a reload no longer asks for your folder again, and it no longer
   offers OpenCode, whose database a browser cannot read.
 

@@ -39,9 +39,11 @@ function header(theme: Theme, s: State, warnings: number, width: number): Line {
 
 /** On Year this row says which year, and holds the cards like tabs. */
 function yearRow(theme: Theme, s: State, label: string, cards: string[], width: number): Line {
+  const next: Message = { do: "nextRecap" };
   const tabs = cards.map((name, i) => span(` ${name} `, i === Math.min(s.card, cards.length - 1) ? theme.chosen : theme.muted, { do: "card", index: i }));
-  const full = [{ text: " " }, span(label, theme.muted), { text: "  " }, ...tabs];
-  return fit(lineWidth(full) <= width ? full : tabs, width);
+  const full = (name: string) => [{ text: " " }, span("d ", theme.key, next), span(name, theme.muted, next), { text: "  " }, ...tabs];
+  // "Token Year 2026", or "2026" where that is all there is room for.
+  return fit([full(label), full(label.replace("Token Year ", ""))].find((l) => lineWidth(l) <= width) ?? tabs, width);
 }
 
 function counted(theme: Theme, s: State, period: string, width: number): Line {
@@ -68,7 +70,7 @@ function hints(s: State, stage: Stage): [string, string, Message][] {
   if (s.overlay) return [...(stage.maxScroll ? [["↑↓", "scroll", { do: "move", by: 1 }] as [string, string, Message]] : []), ["esc", "close", { do: "back" }]];
   if (s.typing) return [["enter", "keep", { do: "enter" }], ["esc", "clear", { do: "back" }]];
   const more: [string, string, Message][] = [["^K", "find", { do: "overlay", id: "find" }], ["?", "keys", { do: "overlay", id: "help" }], ["q", "quit", { do: "quit" }]];
-  if (s.section === "year") return [["←→", "card", { do: "across", by: 1 }], ["e", "save image", { do: "save" }], ["l", "link", { do: "overlay", id: "link" }], ["p", "copy post", { do: "copyPost" }], ...(stage.maxScroll ? [["↑↓", "more", { do: "move", by: 1 }] as [string, string, Message]] : []), ...more];
+  if (s.section === "year") return [["←→", "card", { do: "across", by: 1 }], ["e", "save image", { do: "save" }], ["l", "link", { do: "overlay", id: "link" }], ["p", "copy post", { do: "copyPost" }], ...(stage.recaps.length > 1 ? [["d", "month", { do: "nextRecap" }] as [string, string, Message]] : []), ...(stage.maxScroll ? [["↑↓", "more", { do: "move", by: 1 }] as [string, string, Message]] : []), ...more];
   const id = listOf(s);
   if (!id) return [...(stage.maxScroll ? [["↑↓", "scroll", { do: "move", by: 1 }] as [string, string, Message]] : []), ["d", "period", { do: "nextRange" }], ["m", "dollars or tokens", { do: "measure" }], ...more];
   if (s.lists[id].open) return [["esc", "back", { do: "back" }], ...(stage.within ? [["enter", "its sessions", { do: "enter" }] as [string, string, Message]] : []), ...(stage.maxScroll ? [["↑↓", "scroll", { do: "move", by: 1 }] as [string, string, Message]] : []), ...more];

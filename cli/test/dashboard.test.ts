@@ -38,7 +38,7 @@ async function inTerminal(steps: Step[], o: { cols?: number; rows?: number; env?
   return { code, text, last, after: rowsOf(term).join("\n").trim(), screen: term.buffer.active.type, restored };
 }
 
-const READY = { until: "Token Year" };
+const READY = { until: "Plot twist" };
 const LIGHT = "\u001b]11;rgb:ffff/ffff/ffff\u0007\u001b[?1;2c";
 
 /** Nothing left behind: the first screen is back, and the mouse and the keys are the shell's again. */

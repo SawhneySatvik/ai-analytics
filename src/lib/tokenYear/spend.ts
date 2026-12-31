@@ -3,6 +3,7 @@
 
 import { dateKey } from "../aggregate";
 import { dollars } from "../cards/parts";
+import { identity, isEffort, NONE } from "../explore";
 import { fmtCompact, fmtNum } from "../format";
 import { sourceLabel } from "../models";
 import { costByKind, KINDS, uncachedCost } from "../pricing";
@@ -19,6 +20,10 @@ export interface Share {
   /** Of the total, 0 to 1. */
   share: number;
 }
+export interface Named {
+  rows: Share[];
+  rest: Share | null;
+}
 export interface Spend {
   total: number;
   /** What caching took off the list price. */
@@ -27,7 +32,11 @@ export interface Spend {
   tools: Share[];
   /** Fresh input, output, cache reads and writes, and web searches. */
   kinds: Share[];
-  who: Share[];
+  /** By subagent, skill, MCP server and effort. What has none of them is `rest`, and is in no list. */
+  who: Named;
+  skills: Named;
+  servers: Named;
+  efforts: Named;
   days: (Share & { date: string })[];
   /** Sessions that make up half the spend, of all sessions. */
   half: { sessions: number; of: number };
@@ -36,7 +45,8 @@ export interface Spend {
 }
 
 export function spendIn(snap: Snapshot, period: Period): Spend {
-  const groups = { models: new Map<string, number>(), tools: new Map<string, number>(), who: new Map<string, number>(), days: new Map<string, number>(), projects: new Map<string, number>(), sessions: new Map<string, number>() };
+  const groups = { models: new Map<string, number>(), tools: new Map<string, number>(), days: new Map<string, number>(), projects: new Map<string, number>(), sessions: new Map<string, number>() };
+  const cuts = { who: new Map<string, Share>(), skill: new Map<string, Share>(), server: new Map<string, Share>(), effort: new Map<string, Share>() };
   const kinds = KINDS.map(() => 0);
   let [total, saved, unpricedTokens] = [0, 0, 0];
   const add = (map: Map<string, number>, key: string, cost: number) => map.set(key, (map.get(key) ?? 0) + cost);
@@ -51,7 +61,11 @@ export function spendIn(snap: Snapshot, period: Period): Spend {
     saved += uncachedCost(m.usage, m) - m.cost;
     add(groups.models, publicModel(m).label, m.cost);
     add(groups.tools, sourceLabel(m.source), m.cost);
-    add(groups.who, m.isSidechain ? "Subagents" : "Main agent", m.cost);
+    for (const [by, map] of Object.entries(cuts) as [keyof typeof cuts, Map<string, Share>][]) {
+      const { key, label } = identity[by](m);
+      const row = map.get(key) ?? map.set(key, { label, cost: 0, share: 0 }).get(key)!;
+      row.cost += m.cost;
+    }
     add(groups.days, date, m.cost);
     add(groups.projects, projectDisplayName(m.projectPath), m.cost);
     add(groups.sessions, m.sessionId, m.cost);
@@ -59,6 +73,12 @@ export function spendIn(snap: Snapshot, period: Period): Spend {
   }
   const list = (map: Map<string, number>): Share[] =>
     [...map].map(([label, cost]) => ({ label, cost, share: total ? cost / total : 0 })).filter((x) => x.cost > 0).sort((a, b) => b.cost - a.cost);
+  const cut = (map: Map<string, Share>, label = (l: string) => l): Named => {
+    const all = [...map].map(([key, r]) => ({ key, label: key === NONE ? r.label : label(r.label), cost: r.cost, share: total ? r.cost / total : 0 })).filter((r) => r.cost > 0).sort((a, b) => b.cost - a.cost);
+    const bare = ({ key: _key, ...r }: (typeof all)[number]): Share => r;
+    const rest = all.find((r) => r.key === NONE);
+    return { rows: all.filter((r) => r !== rest).map(bare), rest: rest ? bare(rest) : null };
+  };
   const sessions = list(groups.sessions);
   let [sum, half] = [0, 0];
   while (sum < total / 2 && half < sessions.length) sum += sessions[half++].cost;
@@ -68,7 +88,11 @@ export function spendIn(snap: Snapshot, period: Period): Spend {
     models: list(groups.models),
     tools: list(groups.tools),
     kinds: list(new Map(KINDS.map(({ label }, i) => [label, kinds[i]]))),
-    who: list(groups.who),
+    who: cut(cuts.who),
+    skills: cut(cuts.skill),
+    servers: cut(cuts.server),
+    // Any text can stand where a log keeps the effort, so only the levels we know are repeated.
+    efforts: cut(cuts.effort, (l) => (isEffort(l) ? l : "Other")),
     days: list(groups.days).map((d) => ({ ...d, date: d.label, label: fmtDay(d.label) })),
     half: { sessions: half, of: sessions.length },
     projects: list(groups.projects),
@@ -76,7 +100,7 @@ export function spendIn(snap: Snapshot, period: Period): Spend {
   };
 }
 
-/** Project names appear only when `names` is set; otherwise they are numbered. */
+/** Names the person chose appear only when `names` is set; otherwise they are numbered. */
 export function spendText(s: Spend, y: TokenYear, names = false): string {
   if (s.total < 0.005) return `No priced usage in ${y.period.label}.`;
   const rows = (title: string, items: Share[], most: number) => {
@@ -85,20 +109,26 @@ export function spendText(s: Spend, y: TokenYear, names = false): string {
     if (rest.length) shown.push({ label: `${rest.length} more`, cost: rest.reduce((n, r) => n + r.cost, 0), share: rest.reduce((n, r) => n + r.share, 0) });
     return [title, ...shown.map((r) => `  ${r.label}: ${dollars(r.cost)} (${pct(r.share)})`)];
   };
+  const numbered = (items: Share[], what: string) => (names ? items : items.map((r, i) => ({ ...r, label: `${what} ${i + 1}` })));
+  const cut = (title: string, { rows: items, rest }: Named, what: string | null) =>
+    items.length ? [...rows(title, what ? numbered(items, what) : items, 5), ...(rest ? rows("", [rest], 1).slice(1) : [])] : [];
   return [
     `${dollars(s.total)} at API list prices, ${coverageDates(y)}. This is not a bill: people on a plan pay the plan's price.`,
     "",
     ...rows("By model", s.models, 6),
     ...rows("By kind of use", s.kinds, 5),
     ...(s.tools.length > 1 ? rows("By tool", s.tools, 3) : []),
-    ...(s.who.length > 1 ? rows("By who did the work", s.who, 2) : []),
+    ...cut("By subagent", s.who, "Subagent"),
+    ...cut("By the skill that was running", s.skills, "Skill"),
+    ...cut("By the MCP server whose answer was being read for the first time", s.servers, "Server"),
+    ...cut("By the effort asked for", s.efforts, null),
     ...rows("Most expensive days", s.days.slice(0, 5), 5),
-    ...rows("By project", names ? s.projects : s.projects.map((p, i) => ({ ...p, label: `Project ${i + 1}` })), 5),
+    ...rows("By project", numbered(s.projects, "Project"), 5),
     "",
     `Half of it came from ${plural(s.half.sessions, "session")} out of ${fmtNum(s.half.of)}.`,
     ...(s.saved > 0.005 ? [`Without prompt caching the same work would list at ${dollars(s.total + s.saved)}.`] : []),
     ...(s.unpricedTokens ? [`${fmtCompact(s.unpricedTokens)} tokens went to models with no public price and are not in these figures.`] : []),
-    ...(names ? [] : ["Project names are left out. Ask for them with project_names if the person wants them in this conversation."]),
+    ...(names ? [] : ["The names of projects, skills, MCP servers and subagents are left out. Ask for them with names if the person wants them in this conversation."]),
   ].join("\n");
 }
 

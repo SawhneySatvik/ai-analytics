@@ -1,11 +1,13 @@
 // Pages that open over the current screen and leave it as it was.
 
 import type { Checkup } from "@core/doctor";
-import { GROUPINGS, RANGES, SECTIONS, SESSION_SORTS } from "@core/explore";
+import { RANGES, SECTIONS, SESSION_SORTS } from "@core/explore";
 import type { Place, Places } from "@core/find";
 import { fmtCompact, fmtNum } from "@core/format";
 import { SOURCE_ORDER, sourceLabel } from "@core/models";
-import { projectNames, sessionName, shortDay } from "@core/phrases";
+import { byName, projectNames, sessionName, shortDay } from "@core/phrases";
+import { periodsIn } from "@core/tokenYear/build";
+import { called } from "@core/tokenYear/period";
 import { plural } from "@core/tokenYear/words";
 import { LINK_PRIVACY, linkContents, NOT_IN_LINK } from "@core/share/contents";
 import type { View } from "../../data.js";
@@ -35,7 +37,7 @@ const KEYS: [string, [string, string][]][] = [
   ["Anywhere", [["1 to 5, Tab", "go to a section"], ["Ctrl-K or :", "jump to any screen, project, session or model"], ["up, down, j, k", "move; Space and PgUp by a page, g and G to the ends"], ["Enter, Esc", "open, and go back"], ["r", "read the logs again"], ["i or !", "what the numbers cover and what they leave out"], ["q", "quit"]]],
   ["Lists", [["/", "search this list"], ["left, right", "change the sort, or on Spend what the rows are"], ["o", "sort by the next column"], ["f", "count only what is chosen, on every screen"], ["x", "clear the filters"]]],
   ["What is counted", [["d", "the period"], ["s", "which agent"], ["c", "main agent, subagents or both"], ["m", "dollars or tokens"]]],
-  ["Year", [["left, right", "choose a card"], ["e, then o", "save it as images, then open them"], ["p", "copy the words to post with it"], ["l", "see what a link would hold, and copy one"]]],
+  ["Year", [["left, right", "choose a card"], ["d", "the year or one of its months"], ["e, then o", "save it as images, then open them"], ["p", "copy the words to post with it"], ["l", "see what a link would hold, and copy one"]]],
 ];
 
 export function help(p: Page): Screen {
@@ -65,7 +67,7 @@ export function health(p: Page, checkup: Checkup | null): Screen {
 }
 
 export function link(p: Page, url: string | null): Screen {
-  if (!url) return titled(p, "Your link", [line("This year has nothing to put in a link yet.")]);
+  if (!url) return titled(p, "Your link", [line("There is nothing here to put in a link yet.")]);
   const rows = linkContents(url);
   const label = Math.max(...rows.map((r) => r.label.length)) + 2;
   const body = [
@@ -74,7 +76,7 @@ export function link(p: Page, url: string | null): Screen {
     BLANK,
     ...wrap(line(`${NOT_IN_LINK} ${LINK_PRIVACY}`), p.width - 2),
   ];
-  return titled(p, "Your link", body, line(span("Enter ", p.theme.key, { do: "copyLink" }), span("copies it. Whoever opens it can put their year next to yours.", undefined, { do: "copyLink" })));
+  return titled(p, "Your link", body, line(span("Enter ", p.theme.key, { do: "copyLink" }), span("copies it. Whoever opens it can put theirs next to yours.", undefined, { do: "copyLink" })));
 }
 
 // ── jump to anything ─────────────────────────────────────────────────────────
@@ -92,10 +94,11 @@ export function places(all: View): Places<Message> {
   ];
   const names = projectNames(all.projects());
   const rest: Place<Message>[] = [
+    ...periodsIn(all).map((id): Place<Message> => ({ kind: "Cards", name: called(id).heading, go: { do: "recap", id } })),
     ...RANGES.map((r): Place<Message> => ({ kind: "Period", name: r.label, go: { do: "range", id: r.id } })),
     ...SOURCE_ORDER.map((s): Place<Message> => ({ kind: "Agent", name: sourceLabel(s), go: { do: "source", id: s } })),
     { kind: "Agent", name: "All agents", go: { do: "source", id: null } },
-    ...GROUPINGS.map((g): Place<Message> => ({ kind: "Spend", name: `By ${g.name.toLowerCase()}`, go: { do: "grouping", id: g.id } })),
+    ...all.groupings().map((g): Place<Message> => ({ kind: "Spend", name: byName(g.name), go: { do: "grouping", id: g.id } })),
     ...all.groups("model").map((g): Place<Message> => ({ kind: "Model", name: g.label, go: { do: "only", what: "model", key: g.key, label: g.label } })),
     ...all.projects().map((r): Place<Message> => ({ kind: "Project", name: names.get(r.projectPath)!, go: { do: "open", list: "projects", key: r.projectPath } })),
     ...[...all.sessions()].sort(SESSION_SORTS[0].compare).map((s): Place<Message> => ({ kind: "Session", name: sessionName(s), note: s.projectName, day: shortDay(s.lastTs), go: { do: "open", list: "sessions", key: s.sessionId } })),

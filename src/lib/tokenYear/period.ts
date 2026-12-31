@@ -1,5 +1,6 @@
-// The span a Token Year covers: a calendar year, a month, or the last N days.
-// Days are local calendar days, written YYYY-MM-DD.
+// The span a Token Year covers: a calendar year, a month, or the last N days, and
+// what each of them is called, so that a month is never spoken of as a year. Days are
+// local calendar days, written YYYY-MM-DD.
 
 import { dateKey, dateRange } from "../aggregate";
 
@@ -48,4 +49,35 @@ export function defaultPeriod(now = Date.now()): Period {
   const d = new Date(now);
   const year = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear();
   return parsePeriod(String(year), now)!;
+}
+
+/** This month, or in its first week the one that just ended. */
+export function defaultMonth(now = Date.now()): Period {
+  const d = new Date(now);
+  const at = new Date(d.getFullYear(), d.getMonth() - (d.getDate() <= 7 ? 1 : 0), 1);
+  return parsePeriod(`${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}`, now)!;
+}
+
+export const isMonth = (id: string) => /^\d{4}-\d\d$/.test(id);
+
+export interface Called {
+  /** Goes after "my": "my October with coding agents". */
+  span: string;
+  /** The recap itself, after "my" as well: "my Token Year", "my October 2026". */
+  title: string;
+  /** On its own, as a heading. */
+  heading: string;
+  /** "That is not a month with coding agents." */
+  kind: string;
+  /** What to run for one like it. */
+  command: "year" | "month";
+}
+
+/** The words for a period, from its id. */
+export function called(id: string): Called {
+  const label = parsePeriod(id)?.label ?? id;
+  if (isMonth(id)) return { span: label.split(" ")[0], title: label, heading: label, kind: "a month with coding agents", command: "month" };
+  const last = id.match(/^last-(\d+)d$/);
+  if (last) return { span: `last ${last[1]} days`, title: `last ${last[1]} days`, heading: `Last ${last[1]} days`, kind: "a habit", command: "year" };
+  return { span: "year", title: "Token Year", heading: `Token Year ${label}`, kind: "a year with coding agents", command: "year" };
 }

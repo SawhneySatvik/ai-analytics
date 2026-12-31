@@ -25,6 +25,7 @@ export interface YearProps {
   drawn: Card | null;
   /** How many there are to choose from. */
   cards: number;
+  recaps: readonly string[];
   picture: Picture | null;
   /** Said when there is no picture. */
   whyNot: string;
@@ -50,10 +51,11 @@ export function pictureSize(width: number, height: number): { columns: number; r
 }
 
 export function year(p: YearProps): Screen {
-  const { theme, width, height, picture, cards } = p;
+  const { theme, width, height, picture } = p;
   const y = p.year;
+  const choices = { cards: p.cards, recaps: p.recaps, recap: y.period.id };
   const h = highlights(y);
-  if (!h) return { lines: [line(`No activity in ${y.period.label}.`), ...wrap(line(span("Press i to see where agentmon looked and what it found.", theme.muted)), width)], stage: {} };
+  if (!h) return { lines: [line(`No activity in ${y.period.label}.`), ...wrap(line(span("Press i to see where agentmon looked and what it found.", theme.muted)), width)], stage: { recaps: p.recaps, recap: y.period.id } };
 
   const beside = width >= SIDE_AT && !!picture;
   const inner = beside ? WORDS : width - 2;
@@ -97,8 +99,8 @@ export function year(p: YearProps): Screen {
   if (beside) {
     const wide = pictureSize(width, height).columns;
     const page = scrolled(theme, text, p.scroll, width - wide - 2, height);
-    return { lines: sideBySide(art, page.lines, wide, 2, width - wide - 2), stage: { page: height - 1, maxScroll: page.maxScroll, cards } };
+    return { lines: sideBySide(art, page.lines, wide, 2, width - wide - 2), stage: { page: height - 1, maxScroll: page.maxScroll, ...choices } };
   }
   const page = scrolled(theme, art.length ? [...art, ...gap, ...text] : text, p.scroll, width, height);
-  return { lines: page.lines, stage: { page: height - 1, maxScroll: page.maxScroll, cards } };
+  return { lines: page.lines, stage: { page: height - 1, maxScroll: page.maxScroll, ...choices } };
 }

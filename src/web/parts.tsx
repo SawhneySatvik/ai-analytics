@@ -51,14 +51,23 @@ export function Segmented<T extends string>({ name, value, options, onChange, cl
 }
 
 /** One of several, behind the control the system has for that. */
-export function Select<T extends string>({ name, value, options, onChange, className = "" }: { name: string; value: T; options: { id: T; label: string }[]; onChange: (id: T) => void; className?: string }) {
+export function Select<T extends string>({ name, value, options, onChange, className = "" }: { name: string; value: T; options: { id: T; label: string; group?: string }[]; onChange: (id: T) => void; className?: string }) {
   return (
     <select className={`select ${className}`} aria-label={name} value={value} onChange={(e) => onChange(e.target.value as T)}>
-      {options.map((o) => (
-        <option key={o.id} value={o.id}>
-          {o.label}
-        </option>
-      ))}
+      {[...Map.groupBy(options, (o) => o.group)].map(([group, all]) => {
+        const items = all.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ));
+        return group ? (
+          <optgroup key={group} label={group}>
+            {items}
+          </optgroup>
+        ) : (
+          items
+        );
+      })}
     </select>
   );
 }

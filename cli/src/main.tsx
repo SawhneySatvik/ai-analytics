@@ -19,6 +19,7 @@ const OPTIONS: Options = {
 // Loaded only when asked for, so each starts as fast as it can.
 const COMMANDS: Record<string, { help: string; load: () => Promise<(argv: string[]) => Promise<number>> }> = {
   year: { help: "your Token Year: the year as cards to post", load: async () => (await import("./commands/year.js")).year },
+  month: { help: "the same for a month", load: async () => (await import("./commands/year.js")).month },
   web: { help: "the dashboard in your browser", load: async () => (await import("./commands/web.js")).web },
   doctor: { help: "what the numbers cover, and what they leave out", load: async () => (await import("./commands/doctor.js")).doctor },
   ledger: { help: "the record that outlives your logs: on, off, delete", load: async () => (await import("./commands/ledger.js")).ledger },

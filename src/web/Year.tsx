@@ -8,8 +8,8 @@ import { countedLine } from "../lib/cards/parts";
 import { HANDLE, isTemplate, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type CardWords, type Size } from "../lib/cards";
 import { LINK_PRIVACY, linkContents, NOT_IN_LINK } from "../lib/share/contents";
 import { readLink, yearLink, yearPath } from "../lib/share/link";
-import { buildTokenYear, yearsIn, yearToShow } from "../lib/tokenYear/build";
-import { parsePeriod } from "../lib/tokenYear/period";
+import { buildTokenYear, periodsIn, yearToShow } from "../lib/tokenYear/build";
+import { called, isMonth, parsePeriod } from "../lib/tokenYear/period";
 import { PASTE_PROMPT } from "../lib/tokenYear/prompt";
 import { caveats, highlights } from "../lib/tokenYear/report";
 import type { Snapshot } from "../lib/types";
@@ -63,13 +63,13 @@ function canShareFiles(): boolean {
 }
 
 /** What a link would hold, before it is copied. `words` go with the link to a match, which holds both years. */
-function LinkPage({ url, words }: { url: string | null; words: string | null }) {
+function LinkPage({ url, words, span }: { url: string | null; words: string | null; span: string }) {
   const [said, run] = useSaid();
   return (
-    <Dialog title={words ? "The link to send back" : "A link to your year"} onClose={() => leave({ over: null })}>
+    <Dialog title={words ? "The link to send back" : `A link to your ${span}`} onClose={() => leave({ over: null })}>
       {url ? (
         <>
-          <p>{words ? "It opens to the match, so it holds both years. This is everything in yours:" : "Whoever opens it sees your year and can put theirs next to it. This is everything it holds:"}</p>
+          <p>{words ? "It opens to the match, so it holds both of you. This is everything on your side:" : `Whoever opens it sees your ${span} and can put theirs next to it. This is everything it holds:`}</p>
           <dl className="facts">
             {linkContents(url).map((r) => (
               <div key={r.label}>
@@ -103,7 +103,7 @@ function LinkPage({ url, words }: { url: string | null; words: string | null }) 
 }
 
 /** Versus needs somebody to face. */
-function Friend({ vs }: { vs: string | null }) {
+function Friend({ vs, about }: { vs: string | null; about?: string }) {
   const [text, setText] = useState("");
   const id = useId();
   const bad = text.trim() !== "" && !readLink(text);
@@ -125,6 +125,7 @@ function Friend({ vs }: { vs: string | null }) {
           if (shared) go({ vs: yearPath(shared.mine) }, !!vs);
         }}
       />
+      {about && <p>Their link is about {about}, so this card is too.</p>}
       <p id={`${id}-note`} className={bad ? "bad" : "quiet"}>
         {bad ? "That is not a complete Token Year link. Copy it again from the page it opens." : "It is read here, and nothing is fetched. No link yet? Send yours first."}
       </p>
@@ -144,7 +145,10 @@ export default function Year() {
   const snap = read!;
   const address = useAddress();
   const year = usePeriod(snap, address.year);
-  const years = useMemo(() => [...new Set([year.period.id, ...yearsIn(snap)])].sort().reverse(), [snap, year]);
+  const periods = useMemo(() => {
+    const all = [...new Set([...periodsIn(snap), year.period.id])];
+    return all.map((id) => ({ id, label: parsePeriod(id)?.label ?? id, group: isMonth(id) ? "Months" : "Years" }));
+  }, [snap, year]);
 
   // Words that this person's own agent wrote for these cards, if it did.
   const [words, setWords] = useState<{ period: string; words: CardWords | null }>();
@@ -164,22 +168,29 @@ export default function Year() {
 
   const size: Size = SIZE_IDS.find((s) => s === address.size) ?? "wide";
   const rival = useMemo(() => (address.vs ? readLink(address.vs)?.mine : undefined), [address.vs]);
-  const thumbs = useMemo(() => TEMPLATES.map((t) => ({ ...t, svg: renderCard(t.id, year, { size: "wide", handle, words: mine, rival })?.svg })), [year, handle, mine, rival]);
+  // A match is over one stretch of time: the one that the friend's link is about.
+  const duel = useMemo(() => (rival && rival.period !== year.period.id ? buildTokenYear(snap, parsePeriod(rival.period)!) : year), [snap, year, rival]);
+  const thumbs = useMemo(() => TEMPLATES.map((t) => ({ ...t, svg: renderCard(t.id, t.id === "versus" ? duel : year, { size: "wide", handle, words: mine, rival })?.svg })), [year, duel, handle, mine, rival]);
   // Some years cannot fill every card: a Receipt needs a price.
   const offered = thumbs.filter((t) => t.svg || t.id === "versus");
   const picked = address.card && isTemplate(address.card) && offered.some((t) => t.id === address.card) ? address.card : "poster";
   const shared = toShared(year, handle);
   const url = useMemo(() => (shared ? yearLink(shared) : null), [shared]);
-  const match = picked === "versus" && shared && rival ? yearLink(shared, rival) : null;
-  const card = useMemo(() => renderCard(picked, year, { size, handle, words: mine, rival }), [picked, year, size, handle, mine, rival]);
+  const match = useMemo(() => {
+    const side = picked === "versus" && rival ? toShared(duel, handle) : null;
+    return side && yearLink(side, rival);
+  }, [picked, duel, handle, rival]);
+  const shown = picked === "versus" ? duel : year;
+  const card = useMemo(() => renderCard(picked, shown, { size, handle, words: mine, rival }), [picked, shown, size, handle, mine, rival]);
+  const { span, title } = called(period);
   const [said, run] = useSaid();
   const h = highlights(year);
 
   const choose =
-    years.length > 1 ? (
+    periods.length > 1 ? (
       <label className="period">
-        <span className="off">Year</span>
-        <Select name="Year" value={period} options={years.map((y) => ({ id: y, label: parsePeriod(y)?.label ?? y }))} onChange={(y) => go({ year: y })} />
+        <span className="off">Year or month</span>
+        <Select name="Year or month" value={period} options={periods} onChange={(y) => go({ year: y })} />
       </label>
     ) : null;
   if (!snap.messages.length) return <Nothing />;
@@ -188,13 +199,13 @@ export default function Year() {
       <div className="empty tall">
         <Mascot />
         <h1>No activity in {year.period.label}</h1>
-        <p>Choose another year.</p>
+        <p>Choose another year or month.</p>
         {choose}
       </div>
     );
 
   const { w, h: tall } = SIZES[size];
-  const file = `token-year-${period}-${picked}${size === "wide" ? "" : `-${size}`}.png`;
+  const file = `token-year-${shown.period.id}-${picked}${size === "wide" ? "" : `-${size}`}.png`;
   const png = () => cardPng(card!.svg, w, tall);
   const save = () =>
     run(`Saved ${file}`, async () => {
@@ -210,7 +221,7 @@ export default function Year() {
   return (
     <>
       <div className="year-top">
-        <h1>Your Token Year</h1>
+        <h1>Your {isMonth(period) ? span : title}</h1>
         {choose}
       </div>
       <div className="studio">
@@ -220,8 +231,8 @@ export default function Year() {
           ) : (
             <div className="unmade">
               <Mascot />
-              <h2>You and a friend, side by side</h2>
-              <p>Seven rounds and one verdict, from your two years.</p>
+              <h2>{rival ? `Nothing of yours in ${duel.period.label}` : "You and a friend, side by side"}</h2>
+              <p>{rival ? "That is what their link is about, so there is nothing to put next to it." : "Seven rounds and one verdict, from your days and theirs."}</p>
               <Friend vs={address.vs} />
             </div>
           )}
@@ -296,7 +307,7 @@ export default function Year() {
               </Do>
             </section>
           )}
-          {picked === "versus" && card && <Friend vs={address.vs} />}
+          {picked === "versus" && card && <Friend vs={address.vs} about={duel === year ? undefined : duel.period.label} />}
           {picked === "roast" && !mine?.roast && (
             <section className="post">
               <h2>Let your agent write this one</h2>
@@ -310,7 +321,7 @@ export default function Year() {
       </div>
       <div className="pair">
         <section className="block">
-          <h2>The year in words</h2>
+          <h2>In words</h2>
           <p>
             {h.title}, {countedLine(shared!)}.
           </p>
@@ -336,7 +347,7 @@ export default function Year() {
           </section>
         )}
       </div>
-      {address.over === "link" && <LinkPage url={match ?? url} words={match && renderCard("versus", year, { size, handle, words: mine, rival, link: match })!.post} />}
+      {address.over === "link" && <LinkPage url={match ?? url} span={called(shown.period.id).span} words={match && renderCard("versus", duel, { size, handle, words: mine, rival, link: match })!.post} />}
     </>
   );
 }
