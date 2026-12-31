@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { isTemplate, TEMPLATES, toShared, type TemplateId } from "@core/cards";
-import { columns as aligned, LINK_PRIVACY, linkContents, matchText, NOT_IN_LINK } from "@core/share/contents";
+import { columns as aligned, LINK_PRIVACY, linkBack, linkContents, matchText, NOT_IN_LINK } from "@core/share/contents";
 import { buildTokenYear } from "@core/tokenYear/build";
 import { caveats, highlights, reportText, storyGuide, type Highlight } from "@core/tokenYear/report";
 import { placeholders, projectNames, readStory } from "@core/tokenYear/story";
@@ -176,7 +176,7 @@ export async function year(argv: string[]): Promise<number> {
     if (picture) out.push(picture, "");
     out.push(paint("1", h.title), paint("2", h.facts), "");
     if (story?.summary) out.push(...wrapText(story.summary, columns), "");
-    if (match) out.push(paint("1", match.line));
+    if (match) out.push(paint("1", match.line), paint("2", match.dates));
     const rows: Highlight[] = match ? match.rows : h.rows;
     const width = Math.max(...rows.map((r) => r.label.length)) + 2;
     for (const r of rows) {
@@ -194,20 +194,20 @@ export async function year(argv: string[]): Promise<number> {
     out.push("", `${images} images are in ${paint("1", tilde(folder))}`, opened ? "The page showing them is open in your browser." : `Open ${tilde(page)} to see them all.`);
     if (story && !written) out.push(paint("2", `The words are the ones from last time. Delete ${tilde(join(folder, "story.json"))} to drop them.`));
     if (!handle) out.push(paint("2", "Add --handle yourname to put your name on them."));
-    if (rival && link) out.push("", paint("1", "Send this back. It opens to the match:"), link, "", ...wrapText(`It holds both years, inside the link. ${LINK_PRIVACY}`, columns).map((l) => paint("2", l)));
+    if (rival && link) out.push("", paint("1", "Send this back. It opens to the match:"), link, "", ...wrapText(`It holds both years: how busy each day was, the totals, your agent type, tools and habits, and ${handle ? "your name" : "no name for you, unless you add --handle yourname"}. ${NOT_IN_LINK} ${LINK_PRIVACY}`, columns).map((l) => paint("2", l)));
     else if (link) out.push(paint("2", "Add --share for a link a friend can put their year next to."));
   } else {
     out.push(reportText(y), "");
     if (story?.summary) out.push(`Summary: ${story.summary}`, "");
-    if (match) out.push(match.line, ...aligned(match.rows).map((l) => `  ${l}`), "");
+    if (match) out.push(match.line, match.dates, ...aligned(match.rows).map((l) => `  ${l}`), "");
     out.push(`Made ${images} images in ${folder}`, `Page showing them all: ${page}${opened ? " (opened)" : ""}`, "");
     for (const c of cards) out.push(`${c.name}: ${c.files.wide}`, `  Post: ${c.post.replace(link ?? "\0", "<the link below>").replace(/\s+/g, " ")}`);
     out.push("Each card is also there as -tall (LinkedIn, Instagram) and -story.");
-    if (rival && link) out.push("", "The link to send back, which opens to the match:", link, `It holds both years, inside the link. ${LINK_PRIVACY}`);
+    if (rival && link) out.push("", ...linkBack(link, "To add one, run this again with --handle and a name."));
     else if (link) out.push("", `A link friends can answer: run npx -y agentmon@latest year --share${handle ? ` --handle ${handle}` : ""} to see what it would hold.`);
     const said = saidOnCards(story);
     if (said.length) out.push("", written ? "Your words, as they are on the cards:" : "The words on the cards are the ones from last time:", ...said.map((l) => `  ${l}`));
-    if (!written) {
+    if (!written && !rival) {
       out.push(
         "",
         `To put ${story ? "new" : "your own"} words on the cards, write a story and run this again. For example:`,

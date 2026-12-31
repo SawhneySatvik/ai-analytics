@@ -108,7 +108,7 @@ export const TOOLS: readonly Tool[] = [
         "Each card is also there as -tall (LinkedIn, Instagram) and -story.",
         `Page showing them all: ${page}`,
         ...(said.length ? ["", read ? "Your words, as they are on the cards:" : "The words on the cards are the ones from last time:", ...said.map((l) => `  ${l}`), ""] : []),
-        ...(rival && link ? ["", "The link to send back, which opens to the match:", link, `It holds both years, inside the link. ${core.LINK_PRIVACY}`, ""] : []),
+        ...(rival && link ? ["", ...core.linkBack(link, "To add one, call this again with handle."), ""] : []),
         "Show the person the picture or give them the page. They decide what to post.",
       ].join("\n");
     },

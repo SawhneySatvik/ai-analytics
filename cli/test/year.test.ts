@@ -163,6 +163,10 @@ describe("sharing", () => {
     const back = linkIn(r.out);
     const { mine, theirs } = readLink(back)!;
     expect([mine.handle, theirs!.handle]).toEqual(["leo", "mia_builds"]);
+    // It says what is in the link, and leaves out how to write a story.
+    expect(r.out).toContain("This is everything in yours:\n  Name        @leo");
+    expect(r.out).toMatch(/Counted: @mia_builds \d+ \w+ to .+, @leo \d+ \w+ to /);
+    expect(r.out).not.toContain("A story is JSON");
     // And the first person can answer the link that came back.
     expect(year(["--vs", back, "--template", "versus", "--handle", "mia_builds", "--out", out]).out).toMatch(/@mia_builds beats @leo/);
     // The page opens with the match and can copy the link.

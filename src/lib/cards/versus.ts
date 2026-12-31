@@ -129,7 +129,7 @@ const LAYOUT: Record<Size, { m: number; from: number; to: number; sky: number; f
 const TEASER = { ...LAYOUT.wide, from: 236, to: 440, score: 150, name: 50, small: 30, head: 84 };
 
 /** How each round is won, for anyone who asks. */
-export const ROUND_NOTES = "The higher figure wins each round. From cache is the share of what the agents read that was cached. Longest run is the most replies, subagents included, before the person typed or answered anything. Touched grass is days without any agent. Done by 8pm is prompts typed between 5am and 8pm.";
+export const ROUND_NOTES = "The higher figure wins each round. From cache is the share of what the agents read that was cached. Longest run is the most replies, subagents included, before the person typed or answered anything. Touched grass is days without any agent, between the first day counted and the last. Done by 8pm is prompts typed between 5am and 8pm.";
 export const scaleNote = (v: Verdict) => {
   const tied = v.rounds.filter((r) => !r.winner).length;
   return `${tied ? `${plural(tied, "round")} tied. ` : ""}Each year to its own scale`;
