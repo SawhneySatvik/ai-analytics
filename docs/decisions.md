@@ -142,5 +142,13 @@ would be talking to that person's followers.
 **The receipt says "not my bill", not "not what I paid".** The first is true for
 everyone. The second might not be for someone who pays per token.
 
+**No receipt when nothing has a price.** It would print $0.00, which is false. Where
+only some models have a price, the receipt lists the rest as "no price" and the post
+says "at least".
+
+**Decided here rather than asked.** The design guides used for this work ask for
+sign-off on direction, palette and type before building. The brief says to decide and
+write down why, so those choices are recorded here and in `DESIGN.md`.
+
 **The nine old templates, the emoji personas and the badges page are gone.** They
 said different things about the same person than the new agent type does.

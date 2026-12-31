@@ -158,7 +158,8 @@ export const busiestLine = (d: YearDay) => `Busiest day: ${weekdayOf(d.date)} ${
 /**
  * Three lines for when no agent has written any. Each needs its figure to be
  * remarkable, so nobody is teased for something that is not true of them. Habits
- * are fair game; skill, money and sleep are not.
+ * are fair game; skill, money and sleep are not. Only counts are known here, so no
+ * line may suggest that prompts were read.
  */
 export function roastLines(y: TokenYear): string[] {
   const { totals: t, models } = y;
@@ -173,11 +174,11 @@ export function roastLines(y: TokenYear): string[] {
     [!!leash && !leash.high && leash.value >= 2 && leash.value < 10, `You check in every ${Math.round(leash?.value ?? 2)} replies. Toddlers with scissors get more space.`],
     [!!leash && leash.high, `${fmtNum(Math.round(leash?.value ?? 0))} replies per prompt. You say one thing and leave the room.`],
     [!!clock && clock.high, `${pct(clock?.value ?? 0)} of your prompts came after 8pm. Morning you must have questions.`],
-    [models.length >= 8, `${models.length} models tried. At some point it was the prompt.`],
+    [models.length >= 8, `${models.length} models tried. At least you commit to git.`],
     [y.streak.days >= 21, `${y.streak.days} days in a row. Houseplants have been shown less commitment.`],
     [!!rhythm && rhythm.high, `${pct(rhythm?.value ?? 0)} of the tokens went on a tenth of your days. The rest was planning, presumably.`],
-    [t.prompts > 0, `${plural(t.prompts, "prompt")}. I would bet a third of them said "continue".`],
-    [true, `${plural(t.activeDays, "day")} together and you still read the diff. Fair.`],
+    [t.prompts > 0, `${plural(t.prompts, "prompt")}. Your keyboard would like a word.`],
+    [true, `${plural(t.activeDays, "day")} together. We should get matching hoodies.`],
   ];
   return all.filter(([ok]) => ok).slice(0, 3).map(([, line]) => line);
 }
