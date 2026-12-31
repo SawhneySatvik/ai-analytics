@@ -1,6 +1,7 @@
 // agentmon doctor: what was read, what is missing and why.
 
-import { checkup, type Check } from "@core/doctor";
+import { checkup } from "@core/doctor";
+import type { Check } from "@core/gaps";
 import { fmtCompact, fmtNum } from "@core/format";
 import { describeOptions, parse, UsageError, type Options } from "../args.js";
 import { loadSnapshot } from "../data.js";

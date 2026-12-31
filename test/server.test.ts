@@ -1,13 +1,17 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { isLocalRequest, localOnly } from "@/lib/localOnly";
+import { SECTIONS } from "@/lib/explore";
+import { isLocalHost, isLocalRequest } from "@/lib/localOnly";
 import { SITE_URL } from "@/lib/site";
+import { MOVED } from "@/web/address";
+import { dashboardPage } from "@/web/page";
 
 const ask = (h: Record<string, string>) => isLocalRequest(new Headers(h));
 
-describe("the local API answers this machine only", () => {
+// The server itself is asked in cli/test/web.test.ts.
+describe("who may read the numbers of a local dashboard", () => {
   it.each([
     [{ host: "localhost:4477" }],
     [{ host: "127.0.0.1:4477", origin: "http://127.0.0.1:4477", "sec-fetch-site": "same-origin" }],
@@ -23,25 +27,48 @@ describe("the local API answers this machine only", () => {
     [{ host: "localhost:4477", origin: "http://localhost:3000" }],
     [{ host: "localhost:4477", origin: "null" }],
     [{ host: "localhost:4477", "sec-fetch-site": "cross-site" }],
+    [{ host: "localhost:4477", "sec-fetch-site": "same-site" }],
   ])("refuses %j", (h) => expect(ask(h as Record<string, string>)).toBe(false));
 
-  it("does not run the handler for a refused request", async () => {
-    let ran = false;
-    const res = await localOnly(async () => ((ran = true), new Response()))(new Request("http://x/", { headers: { host: "evil.example" } }));
-    expect([res.status, ran]).toEqual([403, false]);
+  it("lets a link on another page open the empty page, and only at this machine's address", () => {
+    expect(isLocalHost(new Headers({ host: "localhost:4477", "sec-fetch-site": "cross-site" }))).toBe(true);
+    expect(isLocalHost(new Headers({ host: "evil.example" }))).toBe(false);
   });
+});
 
-  it("listens on this machine only", () => {
-    const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
-    expect(scripts.dev).toContain("-H 127.0.0.1");
-    expect(scripts.start).toContain("-H 127.0.0.1");
-  });
+describe("the page", () => {
+  const { html, headers } = dashboardPage();
+  const policy = headers["content-security-policy"];
 
-  it("guards every route", () => {
-    for (const route of readdirSync("app/api")) {
-      expect(readFileSync(join("app/api", route, "route.ts"), "utf8"), route).toMatch(/= localOnly\(/);
+  it("runs nothing but its own files and the one script it carries", () => {
+    const inline = [...html.matchAll(/<(script|style)>([^]*?)<\/\1>/g)];
+    expect(inline.map((m) => m[1]).sort()).toEqual(["script", "style"]);
+    for (const [, tag, body] of inline) {
+      expect(policy.split("; ").find((d) => d.startsWith(`${tag}-src`)), tag).toContain(createHash("sha256").update(body).digest("base64"));
     }
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("connect-src 'self'");
+    expect(policy).not.toMatch(/unsafe|https?:|\*/);
+    expect(html).not.toMatch(/https?:\/\//);
   });
+
+  it("holds no numbers, so it can be the same for everyone", () => {
+    expect(html).toBe(dashboardPage().html);
+    expect(html).toContain("Reading your logs");
+  });
+});
+
+it("still answers every address the old dashboard had", () => {
+  expect(Object.keys(MOVED).sort()).toEqual(["activity", "cache", "models", "overview", "share", "sources", "tools"]);
+  const now = SECTIONS.map((s) => s.id as string);
+  expect(Object.values(MOVED).every((to) => now.includes(to))).toBe(true);
+  expect(Object.keys(MOVED).some((from) => now.includes(from))).toBe(false);
+});
+
+it("previews the site on this machine only", () => {
+  const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+  expect(scripts.dev).toContain("-H 127.0.0.1");
+  expect(scripts.start).toContain("-H 127.0.0.1");
 });
 
 it("points links and images at the real site", () => {

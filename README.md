@@ -23,6 +23,8 @@ hold totals, dates and model names, never prompts, code or project names. If you
 it, the totals it prints become part of that conversation, so they go to the company behind
 your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
+For a month in place of the year, run `npx agentmon@latest month`.
+
 <img src="docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
 
 ### Put yours next to a friend's
@@ -53,112 +55,46 @@ settings.
 
 ## agentmon, for the rest of the year
 
-The same logs as a dashboard: tokens, cost at API prices, models, projects, sessions, tools,
-cache and habits, filtered by date, project, model, branch and tool. The package is called
-`agentmon`; Token Year is one thing it makes.
-
-### Three ways to use it
-
-| | What | Reads your data |
-| --- | --- | --- |
-| **Local dashboard** | The full Next.js web app, run on your machine | The **server** reads `~/.claude` etc. at request time |
-| **Hosted web** | A site you can share as a URL (e.g. Vercel) | The **browser** reads the visitor's own files on-device (zero upload) |
-| **Terminal TUI** | `npx agentmon` — a keyboard-driven dashboard in your terminal | Reads your data on-device |
-
-The numbers are the same in all three.
-
----
-
-## 1. Local dashboard
+The same logs as a dashboard, in five sections. The package is called `agentmon`; Token Year is
+the first thing it shows.
 
 ```bash
-cd analytics
-npm install
-npm run dev      # http://localhost:4477 (this computer only)
+npx agentmon@latest web   # in your browser
+npx agentmon@latest       # in your terminal
 ```
 
-`npm run build && npm start` runs the production build on the same port.
+| Section | What it answers |
+| --- | --- |
+| **Year** | Your Token Year, or one of its months: choose a card, save it, copy the words to post or a link |
+| **Spend** | Where the tokens went, by model, agent, kind of token, subagent, skill, MCP server and effort |
+| **Sessions** | What happened in each session: its models, its tools and how each reply grew |
+| **Projects** | Which work cost what, and when |
+| **Habits** | Streaks, busiest day, hours of the week and tool calls |
 
-The local app is **SSR**: the Node server reads your `~/.claude` / `~/.codex` /
-OpenCode data directly, so it works with zero setup and always reflects the latest
-transcripts (hit **Refresh** to re-ingest).
+Both read the same files with the same code and show the same rows.
 
-### Pages
+### In your browser
 
-Overview · Tools (per-source) · Models · Projects · Sessions · Tool Calls ·
-Activity · Cache · **Token Year**. A global filter bar scopes everything by date range,
-project, model, branch, source, and main-vs-subagent.
+`agentmon web` serves the dashboard at `http://127.0.0.1:4477` until you press Ctrl-C, or on
+the next free port. `--port` picks one and `--no-open` leaves the browser alone. Only this
+computer can reach it, it answers no other website, and it only reads.
 
-### Themes
+Every filter, search, sort and opened row is in the address, so Back, reload and bookmarks
+work. All of that comes after the `#`, which a browser never sends anywhere, and a project
+appears there as a code and never by its folder. There are six looks, or it follows your
+computer. `?` lists the keys.
 
-Six curated themes via the header theme menu (+ an **Auto / system** option),
-persisted with no flash on reload: **Midnight** (default dark), **Nord**, **Mono**,
-**Paper**, **Rosé**, and **Solar**. Charts recolor per theme.
+### On the site, without installing anything
 
-### Token Year cards
+The [same pages](https://agentmon-ai-analytics.vercel.app/spend) can count a folder you choose.
+The files are read by your browser and are not uploaded. In Chrome and Edge you can choose
+your home folder, and it finds `~/.claude` and `~/.codex` inside; elsewhere, choose or drop
+either folder. The counts are kept in that browser, so a reload shows them again, until you
+choose "Forget what was read here". A browser cannot read OpenCode's database; the command can.
 
-`/share` draws the same cards from the dashboard. How they are drawn, and why, is in
-[DESIGN.md](./DESIGN.md).
+### In your terminal
 
-### Fast revisits
-
-Navigations are instant after the first load: a stale-while-revalidate client cache
-dedupes and shares `/api/*` requests across pages, and the server memoizes each
-aggregation per snapshot signature.
-
----
-
-## 2. Hosted web (client-side, zero upload)
-
-A second build target produces the public site. Its pages are static, and the *browser*
-reads the visitor's own files and does all ingestion and aggregation on-device, so you
-can host one URL and anyone gets their own dashboard without installing anything.
-
-```bash
-npm run build:hosted                       # no /api routes; demo dataset bundled
-npx next start -H 127.0.0.1 -p 4477        # preview locally
-```
-
-Two routes run on the server, and only for shared links: `/y/<year>` returns the page and
-`/card/<year>` its preview picture, both drawn from the address alone. `vercel.json` is
-set up for this; point Vercel at the repo. To host it somewhere else, set
-`NEXT_PUBLIC_SITE_URL` when building, and `AGENTMON_SITE_URL` for the command.
-
-`/` is a plain HTML page with no framework: the invented years in `src/lib/landing/`, and the
-line to paste. The dashboard starts at `/overview`.
-
-**Connecting data in the browser:**
-
-- **Connect your home folder** (Chromium — Chrome/Edge): the File System Access
-  picker opens at your home folder; select it and the app finds the *hidden*
-  `~/.claude` and `~/.codex` inside automatically (nothing else on disk is read).
-- **Upload / drag-and-drop** (every browser): pick or drop a folder / `.jsonl`
-  files. A built-in "Can't find your folder?" helper shows how to reveal hidden
-  folders for your OS.
-- **Try the demo**: a bundled synthetic dataset so anyone can explore instantly.
-
-Granted folders are remembered (IndexedDB) so you don't re-pick on return. Currently
-covers **Claude + Codex**; OpenCode (SQLite) on the web is a follow-up.
-
-> Generate/refresh the bundled demo with `npm run gen:demo`
-> (→ `public/demo-snapshot.json`).
-
----
-
-## 3. Terminal TUI — `agentmon`
-
-A fast, fullscreen, keyboard-first dashboard for the same data, distributable via
-`npx`:
-
-```bash
-npx agentmon
-```
-
-It reuses this repo's data layer (bundled in) and ships only `ink` + `react`. See
-[`cli/README.md`](cli/README.md) for screens, keys, flags (`--json`, `--from`,
-`--source`, …), and packaging.
-
----
+It needs a window of at least 60 by 16. Keys and options are in [`cli/README.md`](cli/README.md).
 
 ## How it works
 
@@ -180,10 +116,10 @@ It reuses this repo's data layer (bundled in) and ships only `ink` + `react`. Se
   If it cannot be used, the logs are read in full. `agentmon ledger off` turns it off.
 - **Checking** (`src/lib/doctor.ts`): `agentmon doctor` says what was read, what is missing
   and why, and whether next year's history is safe.
-- **Aggregation** (`src/lib/aggregate.ts`) computes all summaries/breakdowns from the
-  in-memory records, scoped by the global filters. The same pure response builders
-  (`src/lib/responses.ts`) back both the API routes and the in-browser static client,
-  so the numbers are identical everywhere.
+- **Aggregation** (`src/lib/aggregate.ts`, `explore.ts`, `view.ts`) works out every total and row
+  in memory. `agentmon web` sends the counts to the page once (`wire.ts`), and the page works
+  out each view itself with these same functions, so a filter needs no request and the browser
+  and the terminal cannot disagree.
 - **Cost** (`src/lib/pricing.ts`) is an estimate at **API list prices**, not what you
   paid. Rates are bundled with each release in `src/lib/prices.json`, generated by
   `npm run gen:prices` from models.dev plus the sourced corrections in
@@ -195,7 +131,7 @@ Why each of these works the way it does is in [docs/decisions.md](docs/decisions
 
 ## Config
 
-Environment variables (apply to the local app and the TUI):
+Environment variables, for every command:
 
 - `CLAUDE_HOME` — alternate Claude data dir (defaults to `~/.claude`).
 - `CODEX_HOME` — alternate Codex data dir (defaults to `~/.codex`).
@@ -206,19 +142,27 @@ Environment variables (apply to the local app and the TUI):
   for the Claude-only view.
 - `AGENTMON_HOME`: where the ledger lives (defaults to `~/.agentmon`).
 - `AGENTMON_LEDGER=off`: neither read nor write the ledger.
+- `AGENTMON_THEME`: `dark`, `light` or `none`, for the terminal.
 
 ## Scripts
 
 ```bash
-npm run dev           # local dashboard (SSR) on :4477
-npm run build         # local production build
-npm start             # serve the local production build
-npm run build:hosted  # production build of the public site
-npm run gen:demo      # regenerate public/demo-snapshot.json from invented logs
+npm ci && npm --prefix cli ci   # both have a lockfile
+npm run web           # build the command and open its dashboard on your own logs
+npm run dev           # the site on http://127.0.0.1:4477
+npm run build         # the site, as it is deployed
+npm start             # serve that build
 npm run gen:examples  # recount the invented years on the front page and redraw the cards above
 npm run gen:prices    # refresh src/lib/prices.json
 npm run lint && npm run typecheck && npm test
 ```
+
+The site is a small Next.js app: a front page, the dashboard and the pages behind shared
+links. `/y/<year>` and `/card/<year>` are the only routes that run on a server, and they draw
+from the address alone. `vercel.json` is set up for this; point Vercel at the repo. To host it
+somewhere else, set `NEXT_PUBLIC_SITE_URL` when building, and `AGENTMON_SITE_URL` for the
+command. The dashboard is `src/web/`, one React app bundled by `scripts/build-web.mjs` for the
+site and for the command.
 
 ## Notes
 

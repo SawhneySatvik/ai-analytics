@@ -106,7 +106,7 @@ describe("the tools", () => {
 });
 
 describe("a history full of private text", () => {
-  it("stays private, except project names when they are asked for", async () => {
+  it("stays private, except the names that are asked for", async () => {
     const hostile = newHome();
     writeHostileHome(hostile);
     const h = connect(hostile);
@@ -124,7 +124,7 @@ describe("a history full of private text", () => {
     expect(leaks(answers)).toEqual([]);
     expect(leaks(contents(join(hostile, "token-year-2026")))).toEqual([]);
     expect(readdirSync(hostile).sort()).toEqual([".agentmon", ".claude", ".codex", "token-year-2026"]);
-    expect(leaks(await h.call("what_drove_spend", { period, project_names: true }))).toEqual(["acme-merger"]);
+    expect(leaks(await h.call("what_drove_spend", { period, names: true })).sort()).toEqual(["acme-merger", "zebra-agent", "zebra-server", "zebra-skill"]);
     expect(await h.close()).toEqual({ code: 0, err: "" });
     remove(hostile);
   });

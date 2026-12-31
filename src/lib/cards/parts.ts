@@ -51,12 +51,15 @@ export const dayKeys = (p: Palette): Key[] => [[p.day, "mostly before 8pm"], [p.
 export const hourKeys = (p: Palette): Key[] => [[p.day, "before 8pm"], [p.night, "after 8pm"]];
 
 const SWATCH = 1.05;
-const keysWidth = (keys: Key[], size: number) => keys.reduce((n, [, name], i) => n + capHeight("text", size) * SWATCH + measure(name, "text", size) + (i ? size * 0.9 : 0), 0);
+/** Said before a key whose colours are of days, so that a bar is explained too. */
+export const EACH_DAY = "Every bar is a day,";
+const leadWidth = (lead: string, size: number) => (lead ? measure(lead, "text", size) + size * 0.5 : 0);
+export const keysWidth = (keys: Key[], size: number, lead = "") => leadWidth(lead, size) + keys.reduce((n, [, name], i) => n + capHeight("text", size) * SWATCH + measure(name, "text", size) + (i ? size * 0.9 : 0), 0);
 
-function drawKeys(keys: Key[], x: number, y: number, size: number, ink: string): string {
+export function drawKeys(keys: Key[], x: number, y: number, size: number, ink: string, lead = ""): string {
   const c = capHeight("text", size);
-  let at = x;
-  let out = "";
+  let at = x + leadWidth(lead, size);
+  let out = lead ? drawText(lead, x, y, { face: "text", size, fill: ink }) : "";
   for (const [fill, name] of keys) {
     out += `<rect x="${at.toFixed(1)}" y="${(y - c * 1.15).toFixed(1)}" width="${(c * 0.62).toFixed(1)}" height="${(c * 1.3).toFixed(1)}" fill="${fill}"/>`;
     out += drawText(name, at + c * SWATCH, y, { face: "text", size, fill: ink });
@@ -103,8 +106,9 @@ export interface Strip {
   facts: string;
   /** How to make your own. Anything but a command is set as words. */
   command: string;
-  /** What the bar colours mean. */
+  /** What the bar colours mean, and words to go before that. */
   keys?: Key[];
+  lead?: string;
 }
 
 export function strip(size: Size, p: Palette, o: Strip): string {
@@ -116,19 +120,20 @@ export function strip(size: Size, p: Palette, o: Strip): string {
   let out = "";
   if (size === "wide") {
     const lineY = lineAt(size);
-    const smallY = lineY + G.small * 1.65;
-    const call = face === "mono" ? 27 : 30;
+    const smallY = lineY + 40;
+    // Large enough to read, and to type from, when a phone shows the card at a third of its size.
+    const call = 36;
     out += drawText(o.command, right, lineY, { face, size: call, fill: p.ink, anchor: "end" });
     out += drawText(o.line, G.m, lineY, { face: "bold", size: fitSize(o.line, "bold", room - measure(o.command, face, call) - G.line, G.line, -0.01), fill: p.ink, tracking: -0.01 });
     const side = keys.length ? keysWidth(keys, G.small) : 0;
-    out += drawText(o.facts, G.m, smallY, { face: "text", size: fitSize(o.facts, "text", room - side - (side ? G.small * 1.4 : 0), G.small), fill: p.ink });
+    out += drawText(o.facts, G.m, smallY, { face: "text", size: fitSize(o.facts, "text", room - side - (side ? G.small * 1.4 : 0), 29), fill: p.ink });
     return out + drawKeys(keys, right - side, smallY, G.small, p.ink);
   }
   let y = lineAt(size) + (keys.length ? 0 : G.small * 0.8);
   out += drawText(o.line, G.m, y, { face: "bold", size: fitSize(o.line, "bold", room, G.line, -0.01), fill: p.ink, tracking: -0.01 });
   y += G.small * 1.6;
   out += drawText(o.facts, G.m, y, { face: "text", size: fitSize(o.facts, "text", room, G.small), fill: p.ink });
-  if (keys.length) out += drawKeys(keys, G.m, (y += G.small * 1.45), G.small, p.ink);
+  if (keys.length) out += drawKeys(keys, G.m, (y += G.small * 1.45), G.small, p.ink, o.lead);
   const call = G.small * 1.3;
   return out + drawText(o.command, G.m, y + G.small * 2, { face, size: fitSize(o.command, face, room, call), fill: p.ink });
 }

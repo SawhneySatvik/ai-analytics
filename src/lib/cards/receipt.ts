@@ -2,6 +2,7 @@
 // Its figures are monospaced because a receipt is a column of sums to check.
 
 import { fmtNum } from "../format";
+import { called } from "../tokenYear/period";
 import type { TokenYear } from "../tokenYear/types";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { drawSwell } from "./lettering";
@@ -10,8 +11,8 @@ import { block, datesLine, dollars, factsLine, GRID, spanLine, strip } from "./p
 import { busiestIndex, type SharedYear } from "./shared";
 import { drawText, fitSize, measure } from "./type";
 
-const SLIP = "#FFFDF4";
-const TONER = "#1C1B22";
+export const SLIP = "#FFFDF4";
+export const TONER = "#1C1B22";
 
 export interface Item {
   label: string;
@@ -77,7 +78,7 @@ export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string
   const uncached = Math.round(y.totals.listPriceUncached * 100);
   const mono = fitSize("0".repeat(30), "mono", inner, L.mono);
   const lines: ([string, string?] | "rule" | "bars")[] = [
-    [`TOKEN YEAR ${s.period}`],
+    [called(s.period).heading.toUpperCase()],
     [datesLine(s)],
     "rule",
     ...items.map((i): [string, string] => [i.label, i.cents == null ? "no price" : fmtCents(i.cents)]),
@@ -108,7 +109,7 @@ export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string
     }
     at += step;
     const [left, right] = l as [string, string?];
-    const strong = left.startsWith("API") || left.startsWith("NOT") || left.startsWith("TOKEN");
+    const strong = left.startsWith("API") || left.startsWith("NOT") || l === lines[0];
     const base = at - step * 0.24;
     const style = { face: strong ? ("bold" as const) : ("mono" as const), size: strong ? mono * 1.12 : mono, fill: TONER };
     if (right) {

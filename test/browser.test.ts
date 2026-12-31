@@ -21,11 +21,12 @@ it("reads a dropped home folder the way the server does", async () => {
     file(".claude/projects/-work-shop/s1/subagents/agent-a.jsonl", lines(reply("m2", claudeUsage({ out: 1 })))),
     file(".claude/projects/-work-shop/s1/subagents/agent-a.meta.json", '{"agentType":"Explore"}'),
     file(`.codex/${ROLLOUT}`, codexText),
-    file(".claude/history.jsonl", '{"display":"/help","timestamp":1,"project":"/work/shop","sessionId":"s1"}\n'),
+    file(".claude/history.jsonl", '{"display":"/help","timestamp":1,"project":"/work/shop","sessionId":"gone"}\n{"display":"fix it","timestamp":2,"project":"/work/shop","sessionId":"gone"}\n{"display":"hi","timestamp":3,"project":"/work/shop","sessionId":"s1"}\n'),
   ]);
   expect(sum(snap.messages)).toBe(117);
   expect(snap.messages.find((m) => m.isSidechain)).toMatchObject({ sessionId: "s1", agentType: "Explore" });
-  expect(snap.history).toHaveLength(1);
+  // A prompt whose session is gone, and neither a command nor one that is still there.
+  expect(snap.lostPrompts).toEqual([2]);
 });
 
 it("recognizes loose files by their contents", async () => {

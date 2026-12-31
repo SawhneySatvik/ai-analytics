@@ -23,12 +23,6 @@ export function supportsDirectoryPicker(): boolean {
   return typeof window !== "undefined" && typeof (window as { showDirectoryPicker?: unknown }).showDirectoryPicker === "function";
 }
 
-/** Build a Snapshot from a granted directory handle. */
-export async function ingestFromHandle(handle: FileSystemDirectoryHandle, onProgress?: ProgressFn): Promise<Snapshot> {
-  const files = await walkDirectory(handle, onProgress);
-  return ingestSourceFiles(files, onProgress);
-}
-
 /**
  * Build a Snapshot from several granted directory handles, merged into one.
  * The picker only grants one folder per call, so "connect multiple folders" is
@@ -63,12 +57,4 @@ export async function pickDirectory(): Promise<FileSystemDirectoryHandle> {
     }) => Promise<FileSystemDirectoryHandle>;
   }).showDirectoryPicker;
   return picker({ mode: "read", id: "agentmon-data" });
-}
-
-/** Load the bundled synthetic demo snapshot (public/demo-snapshot.json). */
-export async function loadDemoSnapshot(): Promise<Snapshot> {
-  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const res = await fetch(`${base}/demo-snapshot.json`, { cache: "force-cache" });
-  if (!res.ok) throw new Error(`Failed to load demo data (${res.status})`);
-  return (await res.json()) as Snapshot;
 }

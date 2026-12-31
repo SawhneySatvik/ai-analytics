@@ -175,6 +175,21 @@ describe("sharing", () => {
     expect(page).toContain(back.split("/y/")[1].split("/")[1]);
   });
 
+  it("puts a month next to the same month, and nothing next to another", () => {
+    const month = (...args: string[]) => run(typical, ["month", ...args]);
+    const link = linkIn(month("--period", "2026-10", "--share", "--yes").out);
+    expect(readLink(link)!.mine.period).toBe("2026-10");
+    // Without --period it is the month of the link, whichever command answers it.
+    for (const command of ["month", "year"]) {
+      const out = home();
+      const r = run(typical, [command, "--vs", link, "--template", "versus", "--out", out]);
+      expect([r.code, readdirSync(out).length]).toEqual([0, 4]);
+      const { mine, theirs } = readLink(linkIn(r.out))!;
+      expect([mine.period, theirs!.period]).toEqual(["2026-10", "2026-10"]);
+    }
+    for (const period of ["2026", "2026-11"]) expect(month("--vs", link, "--period", period)).toMatchObject({ code: 2, out: "", err: expect.stringContaining("That link is about October 2026") });
+  });
+
   it("makes links to this project's site whatever the shell says", () => {
     const env = { NEXT_PUBLIC_SITE_URL: "https://evil.example", VERCEL_PROJECT_PRODUCTION_URL: "evil.example" };
     expect(year(["--share", "--yes"], { env }).out).not.toContain("evil");
@@ -209,5 +224,23 @@ describe("a history full of private text", () => {
     expect(leaks(contents(join(out, "vs")))).toEqual([]);
     remove(join(out, "vs"));
     expect(leaks(contents(out))).toEqual([]);
+  });
+});
+
+describe("agentmon month", () => {
+  it("makes the cards of a month, in a folder of their own", () => {
+    const r = run(typical, ["month", "--period", "2026-10", "--handle", "mia_builds"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("tokens in October 2026");
+    expect(readdirSync(join(typical, "token-year-2026-10")).filter((f) => f.endsWith(".png"))).toHaveLength(15);
+    // What it says to run next is about the same month.
+    expect(r.out).toContain("npx -y agentmon@latest month --period 2026-10 --handle mia_builds --open --story -");
+    expect(r.out).toContain("npx -y agentmon@latest month --share --period 2026-10 --handle mia_builds");
+    expect(readFileSync(join(typical, "token-year-2026-10", "index.html"), "utf8")).toContain("<title>October 2026, ");
+  });
+
+  it("names the months there are when one is empty", () => {
+    expect(run(typical, ["month", "--period", "2025-03"])).toMatchObject({ code: 1, err: expect.stringMatching(/No activity in March 2025\. .* 2026-12, 2026-11, 2026-10 and earlier: try --period 2026-12\./) });
+    expect(run(typical, ["month", "october"])).toMatchObject({ code: 2, err: expect.stringContaining("agentmon month does not take") });
   });
 });

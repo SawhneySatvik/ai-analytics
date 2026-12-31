@@ -112,6 +112,8 @@ export interface SessionRecord {
   models: ModelTag[];
   usage: TokenUsage;
   cost: number;
+  /** tokens no price is known for, so not in `cost` */
+  unpriced: number;
   subagentMessageCount: number;
   isResumed: boolean;
   title: string | null;
@@ -125,6 +127,8 @@ export interface ProjectRecord {
   toolCallCount: number;
   usage: TokenUsage;
   cost: number;
+  /** tokens no price is known for, so not in `cost` */
+  unpriced: number;
   firstTs: number;
   lastTs: number;
 }
@@ -141,19 +145,7 @@ export interface ModelRecord {
   priced: boolean;
 }
 
-export interface DailyRecord {
-  date: string; // YYYY-MM-DD in the configured timezone
-  usage: TokenUsage;
-  cost: number;
-  messageCount: number;
-  toolCallCount: number;
-  sessionCount: number;
-  /** tokens (input+output+cacheCreate+cacheRead) per model key (see ModelRecord.key) */
-  tokensByModel: Record<string, number>;
-  /** tokens per source (claude/codex/opencode) */
-  tokensBySource: Record<string, number>;
-}
-
+/** A line of a tool's own list of typed prompts. `display` is what was typed, so it stays in the loaders. */
 export interface HistoryEntry {
   source: Source;
   display: string;
@@ -188,7 +180,8 @@ export interface Snapshot {
   prompts: PromptRecord[];
   health: DataHealth;
   sessionMeta: Record<string, SessionMeta>;
-  history: HistoryEntry[];
+  /** when each prompt was typed whose session log no longer exists */
+  lostPrompts: number[];
   // Ingestion diagnostics
   fileCount: number;
   lineCount: number;
@@ -206,6 +199,5 @@ export interface Filters {
   project?: string; // projectPath
   source?: Source;
   model?: string; // model key
-  branch?: string;
   scope?: "all" | "main" | "subagent";
 }
