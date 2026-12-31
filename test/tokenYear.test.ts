@@ -6,7 +6,7 @@ import { mergeFiles } from "@/lib/sources/merge";
 import { agentType, peakShare } from "@/lib/tokenYear/agentType";
 import { buildTokenYear } from "@/lib/tokenYear/build";
 import { defaultPeriod, parsePeriod } from "@/lib/tokenYear/period";
-import { findTwists, type TwistFacts } from "@/lib/tokenYear/twists";
+import { findTwists, tightest, type TwistFacts } from "@/lib/tokenYear/twists";
 import { coverageDates, coverageNotes, pct, spanLabel, TYPE_WORDS, twistWords } from "@/lib/tokenYear/words";
 import type { HistoryEntry } from "@/lib/types";
 import { claudeFile, claudeUsage, codexFile, codexUsage, event, lines, prompt, reply } from "./support/logs";
@@ -88,7 +88,7 @@ describe("honest coverage", () => {
   it("says since when, and never a whole year, when logs start late", () => {
     const y = year([work({ day: "2026-11-18" }), work({ day: "2026-12-30" })]);
     expect(y.coverage).toMatchObject({ first: "2026-11-18", last: "2026-12-30", complete: false });
-    expect(spanLabel(y)).toBe("since 18 Nov");
+    expect(spanLabel(y)).toBe("since 18 Nov 2026");
     expect(coverageDates(y)).toBe("18 Nov to 30 Dec 2026");
   });
   it("names the year when logs reach its first week", () => {
@@ -116,8 +116,17 @@ describe("honest coverage", () => {
       work({ day: "2026-02-01" }),
       codexFile("rollout-a.jsonl", { ...event("session_meta", { id: "a", cwd: "/w" }), timestamp: local("2026-05-01").toISOString() }, { ...event("turn_context", { model: "codex-auto-review" }), timestamp: local("2026-05-01").toISOString() }, { ...event("token_usage_record", { response_id: "r", usage: codexUsage(2_000_000, 0, 0) }), timestamp: local("2026-05-01").toISOString() }),
     ]);
-    expect(coverageNotes(y).join(" ")).toMatch(/1 May for Codex.*1 Feb for Claude Code.*2\.00M tokens have no public price \(Codex Auto Review\)/s);
+    expect(coverageNotes(y).join(" ")).toMatch(/The first activity is 1 May for Codex.*1 Feb for Claude Code.*2\.00M tokens have no public price \(Codex Auto Review\)/s);
     expect(y.models[0].listPrice).toBeNull();
+  });
+
+  it("does not mention tools that all start within a week of the period", () => {
+    const codex = (day: string) => {
+      const timestamp = local(day).toISOString();
+      return codexFile("rollout-a.jsonl", { ...event("session_meta", { id: "a", cwd: "/w" }), timestamp }, { ...event("turn_context", { model: "gpt-6-sol" }), timestamp }, { ...event("token_usage_record", { response_id: "r", usage: codexUsage(2_000, 0, 0) }), timestamp });
+    };
+    expect(coverageNotes(year([work({ day: "2026-01-01" }), codex("2026-01-06")]))).toEqual([]);
+    expect(coverageNotes(year([work({ day: "2026-01-01" }), codex("2026-01-09")]))).toHaveLength(1);
   });
 });
 
@@ -136,12 +145,22 @@ describe("agent type", () => {
 
 describe("plot twist", () => {
   const quiet: TwistFacts = {
-    days: Array.from({ length: 60 }, (_, i) => ({ date: new Date(Date.UTC(2026, 0, 1 + i, 12)).toISOString().slice(0, 10), tokens: 100, late: 0, replies: 1, prompts: 1 })),
+    days: Array.from({ length: 60 }, (_, i) => ({ date: new Date(Date.UTC(2026, 0, 1 + i, 12)).toISOString().slice(0, 10), tokens: 100, late: 0, replies: 1, prompts: 1, tools: 1 })),
     lostDays: new Set(), gaps: false, hours: new Array(24).fill(10), weekdays: new Array(7).fill(10), tokens: 6000, prompts: 240, cacheRead: 5000, output: 100,
     helperTokens: 0, longestRun: null, streak: { days: 3, from: null, to: null }, modelShares: [], modelSwitches: 0, bothToolsDays: 0, fullestDay: null,
   };
   it("falls back to something true of anyone when nothing stands out", () => {
     expect(findTwists({ ...quiet, hours: quiet.hours.map((_, h) => (h > 6 ? 10 : 0)) })[0]).toMatchObject({ id: "rereading", values: { ratio: 50 } });
+  });
+  it("finds the fewest hours that hold nearly every prompt, across midnight too", () => {
+    const at = (list: number[]) => Array.from({ length: 24 }, (_, h) => (list.includes(h) ? 10 : 0));
+    expect(tightest(at([19, 20, 21, 22, 23, 0]), 0.95)).toEqual({ hours: 6, from: 19, to: 1, share: 1 });
+    const evenings = findTwists({ ...quiet, hours: at([19, 20, 21, 22, 23, 0]) })[0];
+    expect(evenings.id).toBe("window");
+    expect(twistWords(evenings, "me").headline).toBe("Every prompt it counted came between 7pm and 1am.");
+    // Nine to six is a job, not a twist.
+    expect(findTwists({ ...quiet, hours: at([9, 10, 11, 12, 13, 14, 15, 16, 17]) }).find((t) => t.id === "window")!.score).toBeLessThan(0.2);
+    expect(tightest(new Array(24).fill(10), 0.95).hours).toBe(23);
   });
   it("makes no claim about shares of the whole when logs are patchy", () => {
     const spiky = { ...quiet, days: quiet.days.map((d, i) => (i === 50 ? { ...d, tokens: 9000 } : d)), tokens: 14_900 };
@@ -155,7 +174,7 @@ describe("plot twist", () => {
       longestRun: { replies: 900, minutes: 200, date: "2026-02-10" }, streak: { days: 70, from: "2026-01-01", to: "2026-03-11" }, bothToolsDays: 30,
       modelShares: [{ key: "opus-5-6", share: 0.96 }, { key: "a", share: 0.02 }, { key: "b", share: 0.01 }, { key: "c", share: 0.01 }], modelSwitches: 9, fullestDay: { hours: 24, date: "2026-02-10" },
     });
-    expect(loud.length).toBe(15);
+    expect(loud.length).toBe(16);
     for (const t of [...loud, ...findTwists({ ...quiet, days: quiet.days.slice(0, 1) })]) {
       const { headline, detail } = twistWords(t);
       expect(`${headline} ${detail}`, t.id).not.toMatch(/undefined|NaN|Infinity|null/);

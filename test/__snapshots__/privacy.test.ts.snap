@@ -8,6 +8,7 @@ exports[`a Token Year > has exactly these fields, so adding one is a decision 1`
     "prompts": "number",
     "replies": "number",
     "tokens": "number",
+    "tools": "number",
   },
   "coverage": {
     "complete": "boolean",
@@ -30,6 +31,7 @@ exports[`a Token Year > has exactly these fields, so adding one is a decision 1`
       "prompts": "number",
       "replies": "number",
       "tokens": "number",
+      "tools": "number",
     },
   ],
   "hours": [

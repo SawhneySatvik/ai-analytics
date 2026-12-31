@@ -25,6 +25,8 @@ export const CODEX_HOME = envDir("CODEX_HOME", path.join(os.homedir(), ".codex")
 export const CODEX_SESSIONS_DIR = path.join(CODEX_HOME, "sessions");
 export const CODEX_ARCHIVE_DIR = path.join(CODEX_HOME, "archived_sessions");
 export const CODEX_HISTORY_FILE = path.join(CODEX_HOME, "history.jsonl");
+/** Names Codex gives to threads. */
+export const CODEX_NAMES_FILE = path.join(CODEX_HOME, "session_index.jsonl");
 
 /**
  * OpenCode data dir (override with OPENCODE_HOME). Sessions/messages live in a
@@ -35,6 +37,9 @@ export const OPENCODE_DATA_DIR = envDir(
   path.join(os.homedir(), ".local", "share", "opencode"),
 );
 export const OPENCODE_DB_FILE = path.join(OPENCODE_DATA_DIR, "opencode.db");
+
+/** agentmon's own folder: the ledger and its setting. Override with AGENTMON_HOME. */
+export const AGENTMON_HOME = envDir("AGENTMON_HOME", path.join(os.homedir(), ".agentmon"));
 
 /**
  * Which sources to ingest. ANALYTICS_SOURCES is a comma-separated list

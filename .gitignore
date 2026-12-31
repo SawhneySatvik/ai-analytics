@@ -6,4 +6,4 @@ next-env.d.ts
 .DS_Store
 .env*.local
 out/
-.api-stash/
+/public/app

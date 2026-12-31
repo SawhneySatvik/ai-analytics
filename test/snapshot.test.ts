@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { applyFilters, applyPromptFilters, dailySeries, filterOptions, summarize } from "@/lib/aggregate";
-import { parseFilters } from "@/lib/request";
+import { applyFilters, summarize } from "@/lib/aggregate";
+import { daysOf, groupBy } from "@/lib/explore";
 import { finalizeSnapshot } from "@/lib/snapshot";
 import { emptyDiagnostics, type LoaderResult } from "@/lib/sources/types";
+import { filtersOf, parseAddress } from "@/web/address";
 import { claude, claudeUsage, codexFile, codexUsage, event, reply, snapshotOf } from "./support/logs";
 
-const query = (q: string) => parseFilters(new URLSearchParams(q));
+/** What the dashboard counts at this address. */
+const query = (q: string) => filtersOf(parseAddress("/spend", `#${q}`), () => undefined, Date.now()).filters;
 
 describe("missing prices and unread files", () => {
   it("counts tokens of an unpriced model and says the dollars leave them out", () => {
@@ -55,7 +57,7 @@ describe("filters", () => {
   const tokens = (q: string) => summarize(applyFilters(snap.messages, query(q))).totalTokens;
 
   it("filters by every model in the list, from any tool and however new", () => {
-    expect(filterOptions(snap.messages).models.map((m) => m.key).sort()).toEqual(["gpt-6-sol", "opus-5-6", "opus-7"]);
+    expect(groupBy(snap.messages, "model").map((m) => m.key).sort()).toEqual(["gpt-6-sol", "opus-5-6", "opus-7"]);
     expect(tokens("model=gpt-6-sol")).toBe(4);
     expect(tokens("model=opus-7")).toBe(2);
   });
@@ -65,26 +67,25 @@ describe("filters", () => {
   });
 
   it("reads dates in local time, end day included", () => {
-    const f = query("from=2026-11-18&to=2026-11-18");
+    const f = query("days=2026-11-18");
     expect(new Date(f.from!).toString()).toContain("Nov 18 2026 00:00:00");
     expect(f.to! - f.from!).toBe(86_400_000 - 1);
     // Clocks went back on 1 November 2026 in this time zone: that day has 25 hours.
-    const long = query("from=2026-11-01&to=2026-11-01");
+    const long = query("days=2026-11-01..2026-11-01");
     expect(long.to! - long.from!).toBe(25 * 3_600_000 - 1);
   });
 
-  it("ignores a date that does not exist", () => {
-    expect(query("from=2026-02-30&to=2026-13-01")).toEqual({});
+  it.each(["2026-02-30", "2026-13-01", "2026-02-01..2026-02-30", "2026-03-02..2026-03-01"])("ignores %s, which is not a day or not a period", (days) => {
+    expect(query(`days=${days}`)).toMatchObject({ from: undefined, to: undefined });
   });
 
-  it("applies date, project and tool to prompts", () => {
-    const p = [{ ts: 5, sessionId: "a", source: "codex" as const, projectPath: "/p" }];
-    expect(applyPromptFilters(p, { source: "claude" })).toEqual([]);
-    expect(applyPromptFilters(p, { from: 1, project: "/p" })).toEqual(p);
+  it("applies project, agent and kind of work", () => {
+    const count = (f: Parameters<typeof applyFilters>[1]) => summarize(applyFilters(snap.messages, f)).totalTokens;
+    expect([count({ project: "/work/api" }), count({ source: "claude" }), count({ scope: "main" }), count({ scope: "subagent" })]).toEqual([4, 3, 7, 0]);
   });
 });
 
 it("puts each reply on its local day", () => {
   const late = reply("m1", claudeUsage({ in: 1 }), { line: { timestamp: "2026-11-19T07:30:00.000Z" } });
-  expect(dailySeries(snapshotOf(claude(late)).messages).map((d) => d.date)).toEqual(["2026-11-18"]);
+  expect([...daysOf(snapshotOf(claude(late)).messages).keys()]).toEqual(["2026-11-18"]);
 });

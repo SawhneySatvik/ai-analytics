@@ -12,3 +12,6 @@ function configured(): string {
 }
 
 export const SITE_URL = configured().replace(/\/+$/, "");
+
+/** Hosts whose links are ours. A link made before a change of domain still counts. */
+export const SITE_HOSTS: readonly string[] = [SITE_URL, DEFAULT_SITE].map((u) => new URL(u).host);
