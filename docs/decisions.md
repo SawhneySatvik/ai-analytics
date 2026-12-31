@@ -3,7 +3,7 @@
 Why agentmon works the way it does, newest milestone last. Each entry says what
 was decided, why, and what would change it.
 
-## Correct numbers (0.2.0)
+## Correct numbers
 
 **A response is counted once, by its id.** Claude Code writes one line per
 content block and repeats the usage on each; resuming a session copies earlier
@@ -564,3 +564,10 @@ asks for names, and never on a card or in a link.
 
 **"Now", a view of sessions as they run, was left out.** It was the last and optional part of the plan,
 and other tools already do it well. Codex writes its limits into its logs, so it can still be built.
+
+## The release
+
+**Everything goes out once, as 0.3.0.** The plan was 0.2.0 with Token Year and 0.3.0 with the rest.
+Both were finished before either was published. A bar on a card also means something slightly
+different in the two: links made by the first would have been drawn with ordinary days too tall by
+the second. With one release there are no such links. The number 0.2.0 is skipped, not reused.
