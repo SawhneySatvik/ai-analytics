@@ -11,8 +11,13 @@ const year = buildTokenYear(snap, parsePeriod("2026", Date.UTC(2026, 11, 31, 20)
 describe("the hostile history", () => {
   it("really does carry the secrets into the snapshot", () => {
     // Without this, a parser that drops a field would make the next test prove nothing.
-    expect(leaks(snap)).toEqual(expect.arrayContaining(["acme-merger", "zebra-title", "zebra-branch", "zebra-agent", "zebra-tool", "zebra-skill", "zebra-server", "zebra-model", "zebra-session", "zebra-history", "jane.doe"]));
+    expect(leaks(snap)).toEqual(expect.arrayContaining(["acme-merger", "zebra-title", "zebra-branch", "zebra-agent", "zebra-tool", "zebra-skill", "zebra-server", "zebra-model", "zebra-session", "jane.doe"]));
     expect(SECRETS.length).toBeGreaterThan(10);
+  });
+
+  it("stops at the snapshot with anything that was typed or answered", () => {
+    expect(leaks(snap).filter((s) => ["zebra-prompt", "zebra-reply", "zebra-history"].includes(s))).toEqual([]);
+    expect(snap.lostPrompts).toHaveLength(1); // so the list of prompts was read
   });
 });
 

@@ -7,7 +7,7 @@ import { GROUPINGS, RANGES, rangeFrom, SECTIONS, type Grouping, type RangeId, ty
 import { SOURCE_ORDER } from "@core/models";
 import type { Filters, Source } from "@core/types";
 import { SCOPES } from "../args.js";
-import type { Measure } from "./charts.js";
+import type { Measure } from "@core/phrases";
 
 export type ListId = "spend" | "sessions" | "projects";
 export type Overlay = "help" | "health" | "find" | "link";

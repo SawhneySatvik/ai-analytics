@@ -20,13 +20,29 @@ agentmon reads local logs and uploads nothing.
 - It fits every window from 60 by 16, follows a light or a dark terminal, and works without any
   color. `--theme` or `AGENTMON_THEME` chooses.
 
+- **`agentmon web`**: the dashboard in a browser, from the published package, with no clone and no
+  build. The same five sections and the same numbers as the terminal. Every filter, search, sort and
+  opened row is in the address, so Back, reload and bookmarks work. Lists can be searched and sorted,
+  everything works from the keyboard, and it fits a phone.
+- The site keeps what it counted, so a reload no longer asks for your folder again, and it no longer
+  offers OpenCode, whose database a browser cannot read.
+
 ### Changed
 
+- The web dashboard's ten pages are now the five sections, and the old addresses lead to them.
+  The warnings no longer ask you to edit a source file.
+- Days without any use are drawn in the web charts too, so a quiet month looks quiet.
 - A Codex session is named by the name Codex gives it, no longer by the first words you typed.
 - "Today" and "Last 7 days" in the dashboard start at midnight. `--from 7d` is still exactly
   seven days back from now.
 - The dashboard's old screens are now part of the five: Models, Sources and Cache are in Spend,
   Activity and Tools in Habits, and warnings behind `i`.
+
+### Removed
+
+- The local server that needed a clone (`npm run dev` on your own logs), with its API. Use
+  `npx agentmon@latest web`.
+- The table of slash commands. It needed every prompt you ever typed to be read into the page.
 
 ## [0.2.0] — unreleased — Token Year
 

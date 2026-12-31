@@ -23,7 +23,7 @@ function fit(quote: string, around: (q: string) => string): string {
 export function posterPost(s: SharedYear, command: string): string {
   const total = totalLine(s);
   if (s.activeDays === 1) return `${total} ${withTools(s.tools)}, all of it on one day. Everyone starts somewhere.\n\n${command}`;
-  return `${total} ${withTools(s.tools)}. Every bar is a day. ${monthOf(dayAt(s, busiestIndex(s)))} has some explaining to do.\n\nYours: ${command}`;
+  return `${total} ${withTools(s.tools)}. Every bar is a day. ${monthOf(dayAt(s, busiestIndex(s)))} has some explaining to do.\n\nMake yours: ${command}`;
 }
 
 export function typePost(y: TokenYear, s: SharedYear, command: string): string {

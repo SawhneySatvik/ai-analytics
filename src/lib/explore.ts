@@ -106,6 +106,9 @@ export function sumDays(days: Days | undefined, dates: string[]): Amount {
   return sum;
 }
 
+/** 0 for nothing, then 1 to 4. The square root keeps a light day apart from an empty one next to a huge one. */
+export const heatLevel = (v: number, top: number) => (v > 0 && top > 0 ? 1 + Math.min(3, Math.floor(Math.sqrt(v / top) * 3.999)) : 0);
+
 // ── rows of spending ─────────────────────────────────────────────────────────
 
 export const GROUPINGS = [

@@ -10,7 +10,7 @@ import { drawSwell, TOP_LEVEL, type Mark } from "../cards/lettering";
 import { PALETTES, type Palette } from "../cards/palette";
 import { datesLine, whoLine, withTools } from "../cards/parts";
 import type { SharedYear } from "../cards/shared";
-import { align, BOARD, boardColours, palettesFor, ranked, ROUND_NOTES, scaleNote, versusAlt, type Verdict } from "../cards/versus";
+import { align, BOARD, boardColours, palettesFor, ranked, ROUND_NOTES, tallest, tieNote, versusAlt, type Verdict } from "../cards/versus";
 import { SITE_URL } from "../site";
 import { PASTE_PROMPT, versusPrompt } from "../tokenYear/prompt";
 import { plural } from "../tokenYear/words";
@@ -124,7 +124,7 @@ function onePage({ mine: s }: Shared): Page {
 <div class="art">${yearArt(s, p)}</div>
 <script>${DRAW_SCRIPT}</script>
 <h1>${breakable(title)}</h1>
-<p class="facts">With${esc(withTools(s.tools).slice(4))} on ${plural(s.activeDays, "day")}, ${esc(datesLine(s))}. Tokens read again from cache are included. Every bar is a day, taller when busier, with quiet days raised so they show: <span class="keys"><span class="key key-day"><i></i>mostly before 8pm</span><span class="key key-night"><i></i>after</span></span></p>
+<p class="facts">With${esc(withTools(s.tools).slice(4))} on ${plural(s.activeDays, "day")}, ${esc(datesLine(s))}. Tokens read again from cache are included. Every bar is a day, taller when busier: <span class="keys"><span class="key key-day"><i></i>mostly before 8pm</span><span class="key key-night"><i></i>after</span></span></p>
 ${action("Put yours next to mine", versusPrompt(yearLink(s)!, whose(s)))}
 ${FOOT}
 </main>`,
@@ -161,7 +161,7 @@ function twoPage({ mine, theirs }: Shared): Page {
 <div class="in board">
 <div class="verdict">
 <h1>${breakable(v.line)}</h1>
-<p class="facts">${esc(scaleNote(v))}, so compare the shapes, not the heights.</p>
+<p class="facts">${esc(`${tieNote(v) && `${tieNote(v)}. `}Each year is drawn to its own scale, ${tallest(a)} for ${v.names[0]} and ${tallest(b)} for ${v.names[1]}.`)}</p>
 </div>
 <div class="rounds">
 ${table(v)}

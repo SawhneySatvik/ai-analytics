@@ -103,10 +103,17 @@ code{font:400 .84em/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wra
 `;
 
 /** The person's Poster, in both shapes, ready to play. */
-const opening = (who: Person) =>
-  SHOWN.map((size) =>
+function opening(who: Person): string {
+  const both = SHOWN.map((size) =>
     poster(toShared(yearOf(who.id), handleOf(who.id))!, size, "npx agentmon year", true).replace("<svg ", `<svg class="${size === "wide" ? "wide" : "narrow"}" data-draw `),
   ).join("");
+  // Both say the same lines, and a line is long once it is drawn, so each is sent once.
+  const lines = [...both.matchAll(/<path transform="[^>]* d="([^"]*)"\/>/g)].map((m) => m[1]);
+  const shared = [...new Set(lines.filter((d, i) => lines.indexOf(d) !== i))];
+  return both
+    .replace(/<path (transform="[^>]*) d="([^"]*)"\/>/g, (path, rest, d) => (shared.includes(d) ? `<use href="#line${shared.indexOf(d)}" ${rest}/>` : path))
+    .replace(">", `><defs>${shared.map((d, i) => `<path id="line${i}" d="${d}"/>`).join("")}</defs>`);
+}
 
 function person(who: Person): string {
   const figures = TEMPLATES.map((t) => {
@@ -134,7 +141,7 @@ export function landingPage(): Page {
     listed: true,
     style: `:root{${colours(paletteOf(FIRST))}}${paper}${STYLE}`,
     scripts: [DRAW_SCRIPT, STRIP_SCRIPT],
-    body: `<header class="in top"><a class="mark" href="/"><svg viewBox="0 0 ${MASCOT_W} ${MASCOT_H}" aria-hidden="true">${mascot(0, 0, 1, "currentColor")}</svg>agentmon</a><nav aria-label="Site"><a href="/overview">Dashboard</a><a href="${GITHUB_REPO}">Source</a></nav></header>
+    body: `<header class="in top"><a class="mark" href="/"><svg viewBox="0 0 ${MASCOT_W} ${MASCOT_H}" aria-hidden="true">${mascot(0, 0, 1, "currentColor")}</svg>agentmon</a><nav aria-label="Site"><a href="/spend">Dashboard</a><a href="${GITHUB_REPO}">Source</a></nav></header>
 <main class="in">
 <div class="open">
 <h1>Your year with coding agents, drawn from its days</h1>
@@ -160,7 +167,7 @@ ${action("Copy the line that makes yours", PASTE_PROMPT)}
 <section>
 <h2>Without an agent</h2>
 <p><code>npx agentmon@latest year</code> does the same in a terminal, with plainer jokes. It needs Node 22.15 or later.</p>
-<p>agentmon also has a dashboard for the rest of the year, <a href="/overview">in this browser</a> or in a terminal with <code>npx agentmon@latest</code>.</p>
+<p>agentmon also has a dashboard for the rest of the year. <code>npx agentmon@latest web</code> opens it in your browser and <code>npx agentmon@latest</code> in your terminal, or you can <a href="/spend">look around it here</a>.</p>
 </section>
 </div>
 <footer><p>Ana, Leo and Mia are invented, and so are their logs. agentmon is free and open source, and is not made by Anthropic, OpenAI or OpenCode.</p></footer>

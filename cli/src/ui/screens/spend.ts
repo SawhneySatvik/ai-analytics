@@ -1,33 +1,15 @@
 import { GROUP_SORTS, GROUPINGS, PROJECT_SORTS, type Group } from "@core/explore";
-import { fmtCompact, fmtNum, fmtPct, fmtUSD } from "@core/format";
-import { dateKey } from "@core/aggregate";
+import { fmtCompact, fmtNum, fmtUSD } from "@core/format";
+import { KIND_WORDS, NOUNS, price, spendWords } from "@core/phrases";
 import { pct, plural } from "@core/tokenYear/words";
+import { chartSpan } from "@core/view";
 import type { Cut } from "../../data.js";
 import { tok } from "../../data.js";
 import { bar, dayBars, ranking } from "../charts.js";
 import { BLANK, clean, line, span, wrap, type Line } from "../line.js";
 import type { Message } from "../state.js";
 import type { Column } from "../table.js";
-import { capped, facts, figureHeads, heading, listScreen, nameWidth, pair, price, priceLine, stack, unpricedNote, type Props, type Screen } from "./common.js";
-
-const NOUNS: Record<string, [string, string]> = { model: ["model", "models"], agent: ["agent", "agents"], kind: ["kind of token", "kinds of token"], who: ["row", "rows"] };
-
-const KIND_WORDS: Record<string, string> = {
-  output: "What the models wrote, thinking included. The dearest kind.",
-  cacheRead: "Text a model had already been sent, read again for about a tenth of the price of fresh input.",
-  cacheWrite: "Text kept so that it can be read again cheaply. Codex does not record these.",
-  input: "Text sent for the first time and not kept.",
-  search: "Searches are billed one by one, not by token.",
-  whole: "OpenCode recorded these costs itself, for models with no public price to split them by.",
-};
-
-/** First and last day of the chart: the period asked for, or the days there are. */
-export function chartSpan(p: Props): [string, string] | null {
-  const dates = [...p.view.days().keys()].sort();
-  if (!dates.length) return null;
-  const today = dateKey(Date.now());
-  return [p.view.from ? dateKey(p.view.from) : dates[0], today > dates.at(-1)! ? today : dates.at(-1)!];
-}
+import { capped, facts, figureHeads, heading, listScreen, nameWidth, pair, priceLine, stack, unpricedNote, type Props, type Screen } from "./common.js";
 
 /** What a set of replies was made of: shown for a model, a project and a session alike. */
 export function madeOf(p: Props, cut: Cut, width: number, by: "model" | "kind", most = 6): Line[] {
@@ -57,25 +39,17 @@ function detail(p: Props, g: Group, width: number): Line[] {
 export function spend(p: Props): Screen {
   const { theme, view, width, height, state } = p;
   const s = view.summary();
-  const dates = chartSpan(p);
+  const dates = chartSpan(p.view);
   if (!dates) return { lines: nothing(p), stage: {} };
   const groups = view.groups(state.grouping);
-  const before = view.before();
-  const change = before && before.cost > 0 ? s.cost / before.cost - 1 : null;
-  const unpriced = view.groups("agent").reduce((n, g) => n + g.unpriced, 0);
+  const said = spendWords(view, p.period);
 
   const head: Line[] = facts(
     theme,
-    [
-      span(`${unpriced ? "At least " : ""}${fmtUSD(s.cost)} at API list prices, not your bill`, theme.strong),
-      `${fmtCompact(s.totalTokens)} tokens`,
-      plural(s.activeDays, "active day"),
-      change !== null && Math.abs(change) >= 0.005 ? `${change > 0 ? "up" : "down"} ${fmtPct(Math.abs(change))} on the ${p.period === "Today" ? "same time yesterday" : `${p.period.replace("Last ", "")} before`}` : null,
-      s.cacheSavings >= 1 && span(`${fmtUSD(s.uncachedCost)} without prompt caching`, theme.muted),
-    ],
+    [span(`${said.cost} ${said.note}`, theme.strong), ...said.facts, said.uncached && span(said.uncached, theme.muted)],
     width,
   );
-  if (unpriced) head.push(...wrap(unpricedNote(theme, unpriced), width, 2));
+  if (said.unpriced) head.push(...wrap(unpricedNote(theme, said.unpriced), width, 2));
 
   // The list keeps at least five rows; the chart takes a share of what is left.
   const rowsLeft = height - head.length - 3 - 6;

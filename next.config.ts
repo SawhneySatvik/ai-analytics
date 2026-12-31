@@ -1,0 +1,17 @@
+import type { NextConfig } from "next";
+
+import { MOVED } from "./src/web/address";
+
+// The hosted site: a front page, the dashboard for logs read in a browser, and the pages
+// behind shared links. All of it is plain HTML from route handlers. The dashboard itself
+// is bundled by scripts/build-web.mjs, once for here and once for `agentmon web`.
+const config: NextConfig = {
+  // A lockfile in a parent folder must not be mistaken for ours.
+  outputFileTracingRoot: import.meta.dirname,
+  poweredByHeader: false,
+  rewrites: async () => ({ beforeFiles: [{ source: "/", destination: "/welcome" }], afterFiles: [], fallback: [] }),
+  // Addresses from before there were five sections.
+  redirects: async () => Object.entries(MOVED).map(([from, to]) => ({ source: `/${from}`, destination: `/${to}`, permanent: true })),
+};
+
+export default config;

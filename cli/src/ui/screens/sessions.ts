@@ -1,30 +1,28 @@
 import { SESSION_SORTS } from "@core/explore";
-import { fmtCompact, fmtDuration, fmtNum } from "@core/format";
+import { fmtCompact, fmtNum } from "@core/format";
 import { sourceLabel } from "@core/models";
+import { price, sessionLength, sessionName as nameOf, sessionTimes, shortDay } from "@core/phrases";
 import type { SessionRecord } from "@core/types";
 import { plural } from "@core/tokenYear/words";
 import { tok } from "../../data.js";
 import { ranking, spark } from "../charts.js";
 import { clean, line, span, wrap, type Line } from "../line.js";
 import type { Column } from "../table.js";
-import { clock, heading, listScreen, pair, price, priceLine, shortDay, stack, unpricedNote, type Props, type Screen } from "./common.js";
+import { heading, listScreen, pair, priceLine, stack, unpricedNote, type Props, type Screen } from "./common.js";
 import { madeOf, nothing } from "./spend.js";
 
-/** Some sessions have no title, so they go by where and when they happened. */
-export const sessionName = (s: SessionRecord) => clean(s.title || "") || `${clean(s.projectName)}, ${clock(s.firstTs)}`;
+const sessionName = (s: SessionRecord) => clean(nameOf(s));
 
 function detail(p: Props, s: SessionRecord, width: number): Line[] {
   const { theme, view } = p;
   const cut = view.session(s.sessionId);
   const tokens = tok(s.usage);
-  const same = shortDay(s.firstTs) === shortDay(s.lastTs);
-  const when = same ? `${shortDay(s.firstTs)}, ${clock(s.firstTs)} to ${clock(s.lastTs)}` : `${shortDay(s.firstTs)}, ${clock(s.firstTs)} to ${shortDay(s.lastTs)}, ${clock(s.lastTs)}`;
   const replies = cut.replies();
   const helpers = cut.subagents();
   return stack(
     [
       ...wrap(heading(theme, sessionName(s)), width),
-      ...wrap(line(span(`${clean(s.projectName)}, ${sourceLabel(s.source)}. ${when}${s.durationMs >= 60_000 ? ` (${fmtDuration(s.durationMs)})` : ""}`, theme.muted)), width),
+      ...wrap(line(span(`${clean(s.projectName)}, ${sourceLabel(s.source)}. ${sessionTimes(s)}${s.durationMs >= 60_000 ? ` (${sessionLength(s)})` : ""}`, theme.muted)), width),
     ],
     [
       ...wrap(priceLine(theme, s, tokens), width),
@@ -50,7 +48,7 @@ export function sessions(p: Props): Screen {
     { head: "Session", width: 26, grow: true, cell: sessionName, style: (s) => (s.title ? {} : theme.muted) },
     { head: "Project", width: 14, drop: 3, cell: (s) => s.projectName, style: () => theme.muted },
     { head: "Agent", width: 11, drop: 1, cell: (s) => sourceLabel(s.source), style: () => theme.muted },
-    { head: "Length", width: 8, right: true, drop: 2, cell: (s) => fmtDuration(s.durationMs), sorts: ["length"], style: () => theme.muted },
+    { head: "Length", width: 8, right: true, drop: 2, cell: sessionLength, sorts: ["length"], style: () => theme.muted },
     { head: "Tokens", width: 8, right: true, drop: 4, cell: (s) => fmtCompact(tok(s.usage)), sorts: ["tokens"] },
     { head: "List price", width: 12, right: true, cell: (s) => price(s, tok(s.usage)), sorts: ["cost"] },
   ];

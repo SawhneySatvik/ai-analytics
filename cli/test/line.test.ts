@@ -2,10 +2,10 @@
 
 import { describe, expect, it } from "vitest";
 
+import { score } from "@core/find";
 import { bar, dayBars } from "../src/ui/charts";
 import { clean, clickAt, clip, ends, fit, line, lineWidth, pad, span, wrap, type Line } from "../src/ui/line";
 import { themeOf } from "../src/ui/theme";
-import { score } from "../src/ui/screens/overlays";
 
 const text = (l: Line) => l.map((s) => s.text).join("");
 

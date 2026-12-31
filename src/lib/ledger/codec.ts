@@ -2,35 +2,13 @@
 // most columns hold one value or a few. A model's name and maker are left out and
 // worked out again from its id, so a better naming rule reaches old days as well.
 
+import { pack, unpack, type Column } from "../columns";
 import { identifyModel } from "../models";
 import type { ParsedFile, ParsedMessage } from "../sources/types";
 
 type Cell = unknown;
-/** One value for all rows, a list of values with an index per row (-1: absent), or plain rows. */
-type Column = { v: Cell } | { d: Cell[]; i: number[] } | { r: Cell[] };
 
 const DERIVED = new Set(["vendor", "model", "modelLabel", "usage"]);
-
-function pack(cells: Cell[]): Column {
-  const seen = new Map<Cell, number>();
-  const index: number[] = [];
-  for (const c of cells) {
-    if (c === undefined) index.push(-1);
-    else {
-      let at = seen.get(c);
-      if (at === undefined) seen.set(c, (at = seen.size));
-      index.push(at);
-    }
-  }
-  if (seen.size === 1 && !index.includes(-1)) return { v: cells[0] };
-  return seen.size > cells.length / 2 && !index.includes(-1) ? { r: cells } : { d: [...seen.keys()], i: index };
-}
-
-function unpack(c: Column, row: number): Cell {
-  if ("v" in c) return c.v;
-  if ("r" in c) return c.r[row];
-  return c.i[row] < 0 ? undefined : c.d[c.i[row]];
-}
 
 const lists = new Set(["toolCalls", "toolIds"]);
 

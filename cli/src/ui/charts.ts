@@ -1,15 +1,14 @@
 // Pictures made of characters. Every one starts at zero and shows quiet days, so
 // its shape can be trusted.
 
-import { barsOf, runName, sumDays, type Amount, type Days } from "@core/explore";
+import { barsOf, heatLevel, runName, sumDays, type Amount, type Days } from "@core/explore";
 import { dateRange } from "@core/aggregate";
-import { fmtCompact, fmtUSD } from "@core/format";
+import { fmtCompact } from "@core/format";
+import { amountText, type Measure } from "@core/phrases";
 import { fmtDay, fmtHour, MONTH_SHORT } from "@core/tokenYear/words";
 import { clip, fit, line, lineWidth, pad, span, widthOf, type Line, type Style } from "./line.js";
 import type { Theme } from "./theme.js";
 
-export type Measure = "cost" | "tokens";
-export const amountText = (m: Measure, a: Amount) => (m === "cost" ? fmtUSD(a.cost) : `${fmtCompact(a.tokens)} tokens`);
 
 const UP = " ▁▂▃▄▅▆▇█";
 
@@ -110,9 +109,6 @@ export function spark(values: number[], width: number): string {
   }).join("");
 }
 
-/** The square root keeps a light day apart from an empty one next to a huge one. */
-const heat = (v: number, top: number) => (v > 0 && top > 0 ? 1 + Math.min(3, Math.floor(Math.sqrt(v / top) * 3.999)) : 0);
-
 /** Every day as a square, a column to a week, Sunday first. */
 export function calendar(theme: Theme, days: Days, first: string, last: string, width: number, measure: Measure): Line[] {
   const weekday = (date: string) => new Date(`${date}T12:00:00`).getDay();
@@ -140,7 +136,7 @@ export function calendar(theme: Theme, days: Days, first: string, last: string, 
     const row: Line = [span(wd % 2 ? `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][wd]} ` : "    ", theme.muted)];
     for (let w = 0; w < cols; w++) {
       const date = shown[w * 7 + wd - lead];
-      const h = date ? theme.heat[heat(days.get(date)?.[measure] ?? 0, top)] : null;
+      const h = date ? theme.heat[heatLevel(days.get(date)?.[measure] ?? 0, top)] : null;
       row.push(h ? span(`${h.glyph} `, h.style) : { text: "  " });
     }
     rows.push(row);
@@ -159,7 +155,7 @@ export function hours(theme: Theme, grid: number[][], width: number): Line[] {
     ...grid.map((row, wd): Line => [
       span(`${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][wd]} `, theme.muted),
       ...row.map((v) => {
-        const h = theme.heat[heat(v, top)];
+        const h = theme.heat[heatLevel(v, top)];
         return span(h.glyph + (wide > 1 ? " " : ""), h.style);
       }),
     ]),

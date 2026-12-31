@@ -4,12 +4,11 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { renderCard } from "@core/cards";
 import { checkup, type Checkup } from "@core/doctor";
 import { rangeBefore } from "@core/explore";
+import { matching } from "@core/find";
 import { relativeTime } from "@core/format";
 import { setParseProgress, type ParseProgress } from "@core/sources/pool";
-import { buildTokenYear } from "@core/tokenYear/build";
-import { defaultPeriod, parsePeriod } from "@core/tokenYear/period";
+import { yearToShow } from "@core/tokenYear/build";
 import type { Story } from "@core/tokenYear/story";
-import type { TokenYear } from "@core/tokenYear/types";
 import type { Filters, Snapshot } from "@core/types";
 import { homedir } from "node:os";
 import { defaultFolder, makeCards, openPath } from "../cards.js";
@@ -22,7 +21,7 @@ import { contentHeight, contentWidth, frame, LEAST, loading, message, periodName
 import { clean, clickAt, line, span, wrap, type Line } from "./line.js";
 import { withStage, type Props, type Screen } from "./screens/common.js";
 import { habits } from "./screens/habits.js";
-import { find, health, help, link, matching, places } from "./screens/overlays.js";
+import { find, health, help, link, places } from "./screens/overlays.js";
 import { projects } from "./screens/projects.js";
 import { sessions } from "./screens/sessions.js";
 import { spend } from "./screens/spend.js";
@@ -45,15 +44,6 @@ export interface AppProps {
   motion: boolean;
   /** For text that has to outlive the dashboard. */
   printLater: (text: string) => void;
-}
-
-/** The current year, or the last one with anything in it. */
-export function yearToShow(snap: Snapshot): TokenYear {
-  const now = buildTokenYear(snap, defaultPeriod());
-  if (now.totals.activeDays) return now;
-  const last = snap.messages.reduce((t, m) => Math.max(t, m.ts), 0);
-  const period = last ? parsePeriod(String(new Date(last).getFullYear())) : null;
-  return period ? buildTokenYear(snap, period) : now;
 }
 
 const tilde = (path: string) => (path.startsWith(homedir()) ? `~${path.slice(homedir().length)}` : path);

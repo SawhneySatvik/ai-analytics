@@ -54,10 +54,11 @@ settings.
 ## The dashboard
 
 ```bash
-npx agentmon@latest
+npx agentmon@latest       # in your terminal
+npx agentmon@latest web   # in your browser
 ```
 
-The same logs in your terminal, in five sections. To keep it, `npm i -g agentmon`.
+The same logs in five sections. To keep it, `npm i -g agentmon`.
 
 <img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/terminal.png" alt="The Year and Spend sections in a terminal, showing an invented year." width="800">
 
@@ -80,14 +81,20 @@ d  period         s  agent              c  main agent, subagents   m  dollars or
 i  what the numbers cover               ?  all keys                q  quit
 ```
 
-It fits any window from 60 by 16, answers the mouse, and follows a dark or a light terminal.
+In a terminal it fits any window from 60 by 16, answers the mouse, and follows a dark or a light terminal.
 Choose for yourself with `--theme dark`, `light` or `none`, or with `AGENTMON_THEME`.
+
+In a browser, `agentmon web` serves the same sections at `http://127.0.0.1:4477`, or the next free
+port, until you press Ctrl-C. Only this computer can reach it, it answers no other website, and it
+only reads. While it runs, other accounts on the same computer can open it too. Filters, searches
+and opened rows are in the address, so Back, reload and bookmarks work.
 
 ## Options
 
 ```
 agentmon [options]          the dashboard
 agentmon year [options]     your Token Year; see agentmon year --help
+agentmon web [options]      the dashboard in your browser; --port, --no-open
 agentmon doctor             what the numbers cover, and what they leave out
 agentmon ledger             the record that outlives your logs: on, off, delete
 agentmon mcp                figures for your coding agent, over MCP
@@ -128,7 +135,7 @@ The ledger holds token counts, times, project folders, session titles, and the n
 
 ## Privacy
 
-Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in your cards or to the agent that asked. It writes the cards you ask for and its own record in `~/.agentmon`. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
+Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards or to the agent that asked. It writes the cards you ask for and its own record in `~/.agentmon`. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
 
 ## Author
 

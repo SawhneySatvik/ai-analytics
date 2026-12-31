@@ -2,10 +2,10 @@
 // every list in the dashboard looks and behaves.
 
 import { finder, type Sort } from "@core/explore";
-import { fmtCompact, fmtNum, fmtUSD } from "@core/format";
+import { fmtCompact, fmtNum } from "@core/format";
+import { capped as largest, ORDER, price, priceWords, unpricedWords } from "@core/phrases";
 import type { Snapshot } from "@core/types";
-import { fmtDay, pct, plural } from "@core/tokenYear/words";
-import { dateKey } from "@core/aggregate";
+import { plural } from "@core/tokenYear/words";
 import type { View } from "../../data.js";
 import type { Ranked } from "../charts.js";
 import { BLANK, beside, clean, ends, fit, line, lineWidth, span, widthOf, wrap, type Line, type Part } from "../line.js";
@@ -33,17 +33,12 @@ export interface Screen {
 /** Wide enough for a list and what it is about, side by side. */
 export const SPLIT_AT = 104;
 
-/** A price for the whole of something, honest about the tokens it leaves out. */
-export function price(o: { cost: number; unpriced: number }, tokens: number): string {
-  if (o.unpriced > 0 && o.unpriced >= tokens) return "no price";
-  return o.unpriced > 0 ? `${fmtUSD(o.cost)}+` : fmtUSD(o.cost);
-}
-/** The same in a sentence. */
+/** What something cost, as a sentence. */
 export function priceLine(theme: Theme, o: { cost: number; unpriced: number }, tokens: number, of?: number): Line {
-  if (o.unpriced > 0 && o.unpriced >= tokens) return line(span("No known price", theme.strong), " for any of its tokens");
-  return line(span(`${o.unpriced ? "At least " : ""}${fmtUSD(o.cost)}`, theme.strong), " at API list prices", !!of && span(`, ${pct(o.cost / of)} of the total`, theme.muted));
+  const [strong, rest, share] = priceWords(o, tokens, of);
+  return line(span(strong, theme.strong), rest, share && span(share, theme.muted));
 }
-export const unpricedNote = (theme: Theme, tokens: number): Line => line(span(`! ${fmtCompact(tokens)} tokens have no known price, so no dollar figure includes them.`, theme.warn));
+export const unpricedNote = (theme: Theme, tokens: number): Line => line(span(`! ${unpricedWords(tokens)}`, theme.warn));
 
 /** As wide as the longest name, within reason. */
 export const nameWidth = (names: string[], most: number) => Math.min(most, Math.max(12, ...names.map(widthOf)));
@@ -55,14 +50,6 @@ export function stack(...blocks: Line[][]): Line[] {
   return blocks.filter((b) => b.length).flatMap((b, i) => (i ? [BLANK, ...b] : b));
 }
 
-/** "2 Dec", with the year when it is not this one. */
-export function shortDay(ts: number, now = Date.now()): string {
-  if (!ts) return "";
-  const key = dateKey(ts);
-  return fmtDay(key) + (key.slice(0, 4) === dateKey(now).slice(0, 4) ? "" : ` ${key.slice(2, 4)}`);
-}
-export const clock = (ts: number) => new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-
 /** What the bars on this screen measure, and the other figure after it. */
 export const figures = (p: Props, o: { cost: number; unpriced: number }, tokens: number): [string, string] => {
   const [cost, count] = [price(o, tokens), fmtCompact(tokens)];
@@ -71,13 +58,8 @@ export const figures = (p: Props, o: { cost: number; unpriced: number }, tokens:
 export const figureHeads = (p: Props): [string, string] => (p.state.measure === "cost" ? ["List price", "Tokens"] : ["Tokens", "Price"]);
 
 /** The largest, and one row for all the others, so that a list always adds up. */
-export function capped(p: Props, rows: { name: string; cost: number; tokens: number; unpriced: number }[], most: number): Ranked[] {
-  const asRow = (r: (typeof rows)[number], rest = false): Ranked => ({ name: r.name, value: rest ? 0 : r[p.state.measure], figures: figures(p, r, r.tokens), rest });
-  if (rows.length <= most) return rows.map((r) => asRow(r));
-  const others = rows.slice(most - 1);
-  const sum = (of: "cost" | "tokens" | "unpriced") => others.reduce((n, r) => n + r[of], 0);
-  return [...rows.slice(0, most - 1).map((r) => asRow(r)), asRow({ name: `${others.length} more`, cost: sum("cost"), tokens: sum("tokens"), unpriced: sum("unpriced") }, true)];
-}
+export const capped = (p: Props, rows: { name: string; cost: number; tokens: number; unpriced: number }[], most: number): Ranked[] =>
+  largest(rows, most).map((r) => ({ name: r.name, value: r.rest ? 0 : r[p.state.measure], figures: figures(p, r, r.tokens), rest: r.rest }));
 
 /** Two blocks next to each other where there is room, so that a wide page is not half empty. */
 export function pair(width: number, a: (width: number) => Line[], b: (width: number) => Line[]): Line[][] {
@@ -86,9 +68,6 @@ export function pair(width: number, a: (width: number) => Line[], b: (width: num
   const [left, right] = [a(half), b(half)];
   return left.length && right.length ? [beside(left, right, half, 4, half)] : [left.length ? left : right];
 }
-
-/** The order of a list in words, by the id of its sort. */
-const ORDER: Record<string, string> = { cost: "highest list price first", tokens: "most tokens first", recent: "most recent first", length: "longest first", name: "by name" };
 
 interface ListOptions<T> {
   id: ListId;

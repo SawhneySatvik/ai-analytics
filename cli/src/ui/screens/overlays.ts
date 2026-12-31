@@ -2,8 +2,10 @@
 
 import type { Checkup } from "@core/doctor";
 import { GROUPINGS, RANGES, SECTIONS, SESSION_SORTS } from "@core/explore";
+import type { Place, Places } from "@core/find";
 import { fmtCompact, fmtNum } from "@core/format";
 import { SOURCE_ORDER, sourceLabel } from "@core/models";
+import { projectNames, sessionName, shortDay } from "@core/phrases";
 import { plural } from "@core/tokenYear/words";
 import { LINK_PRIVACY, linkContents, NOT_IN_LINK } from "@core/share/contents";
 import type { View } from "../../data.js";
@@ -12,9 +14,7 @@ import { BLANK, clean, ends, fit, line, pad, span, widthOf, wrap, type Line } fr
 import type { Message, Stage } from "../state.js";
 import { scrolled, windowStart } from "../table.js";
 import type { Theme } from "../theme.js";
-import { shortDay, type Screen } from "./common.js";
-import { projectNames } from "./projects.js";
-import { sessionName } from "./sessions.js";
+import type { Screen } from "./common.js";
 
 interface Page {
   theme: Theme;
@@ -79,19 +79,10 @@ export function link(p: Page, url: string | null): Screen {
 
 // ── jump to anything ─────────────────────────────────────────────────────────
 
-export interface Place {
-  kind: string;
-  name: string;
-  /** More to find it by, shown when there is room. */
-  note?: string;
-  day?: string;
-  go: Message;
-}
-
 /** Every place and setting there is. Before anything is typed only the first ones show. */
-export function places(all: View): { always: Place[]; rest: Place[] } {
-  const always: Place[] = [
-    ...SECTIONS.map((s): Place => ({ kind: "Section", name: s.name, note: s.about, go: { do: "section", id: s.id } })),
+export function places(all: View): Places<Message> {
+  const always: Place<Message>[] = [
+    ...SECTIONS.map((s): Place<Message> => ({ kind: "Section", name: s.name, note: s.about, go: { do: "section", id: s.id } })),
     { kind: "Page", name: "What the numbers cover", note: "health, prices, the ledger", go: { do: "overlay", id: "health" } },
     { kind: "Page", name: "Keys", note: "help", go: { do: "overlay", id: "help" } },
     { kind: "Action", name: "Copy a link to your year", note: "share", go: { do: "overlay", id: "link" } },
@@ -100,53 +91,19 @@ export function places(all: View): { always: Place[]; rest: Place[] } {
     { kind: "Action", name: "Quit", go: { do: "quit" } },
   ];
   const names = projectNames(all.projects());
-  const rest: Place[] = [
-    ...RANGES.map((r): Place => ({ kind: "Period", name: r.label, go: { do: "range", id: r.id } })),
-    ...SOURCE_ORDER.map((s): Place => ({ kind: "Agent", name: sourceLabel(s), go: { do: "source", id: s } })),
+  const rest: Place<Message>[] = [
+    ...RANGES.map((r): Place<Message> => ({ kind: "Period", name: r.label, go: { do: "range", id: r.id } })),
+    ...SOURCE_ORDER.map((s): Place<Message> => ({ kind: "Agent", name: sourceLabel(s), go: { do: "source", id: s } })),
     { kind: "Agent", name: "All agents", go: { do: "source", id: null } },
-    ...GROUPINGS.map((g): Place => ({ kind: "Spend", name: `By ${g.name.toLowerCase()}`, go: { do: "grouping", id: g.id } })),
-    ...all.groups("model").map((g): Place => ({ kind: "Model", name: g.label, go: { do: "only", what: "model", key: g.key, label: g.label } })),
-    ...all.projects().map((r): Place => ({ kind: "Project", name: names.get(r.projectPath)!, go: { do: "open", list: "projects", key: r.projectPath } })),
-    ...[...all.sessions()].sort(SESSION_SORTS[0].compare).map((s): Place => ({ kind: "Session", name: sessionName(s), note: s.title ? s.projectName : undefined, day: shortDay(s.lastTs), go: { do: "open", list: "sessions", key: s.sessionId } })),
+    ...GROUPINGS.map((g): Place<Message> => ({ kind: "Spend", name: `By ${g.name.toLowerCase()}`, go: { do: "grouping", id: g.id } })),
+    ...all.groups("model").map((g): Place<Message> => ({ kind: "Model", name: g.label, go: { do: "only", what: "model", key: g.key, label: g.label } })),
+    ...all.projects().map((r): Place<Message> => ({ kind: "Project", name: names.get(r.projectPath)!, go: { do: "open", list: "projects", key: r.projectPath } })),
+    ...[...all.sessions()].sort(SESSION_SORTS[0].compare).map((s): Place<Message> => ({ kind: "Session", name: sessionName(s), note: s.projectName, day: shortDay(s.lastTs), go: { do: "open", list: "sessions", key: s.sessionId } })),
   ];
   return { always, rest };
 }
 
-/** How well `query` fits: together beats scattered, and early beats late. Minus infinity when it does not. */
-export function score(query: string, text: string): number {
-  const t = text.toLowerCase();
-  const at = t.indexOf(query);
-  if (at >= 0) return 1000 - at * 3 - (t.length - query.length) + (at === 0 || t[at - 1] === " " ? 50 : 0);
-  let [from, run, sum] = [0, 0, 0];
-  for (const ch of query) {
-    const i = t.indexOf(ch, from);
-    if (i < 0) return -Infinity;
-    run = i === from ? run + 1 : 0;
-    sum += 1 + run;
-    from = i + 1;
-  }
-  return sum - from * 0.1;
-}
-
-/** Names first, then whatever has every word somewhere. Sessions stay in order of date, since many share a name. */
-export function matching(p: { always: Place[]; rest: Place[] }, query: string): Place[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return p.always;
-  const words = q.split(/\s+/);
-  const fits = (x: Place) => {
-    const name = x.name.toLowerCase();
-    const all = `${name} ${x.note?.toLowerCase() ?? ""} ${x.day?.toLowerCase() ?? ""}`;
-    const anywhere = words.every((w) => all.includes(w)) ? 500 : -Infinity;
-    return x.kind === "Session" ? (name.includes(q) ? 500 : anywhere) : Math.max(score(q, x.name), anywhere);
-  };
-  return [...p.always, ...p.rest]
-    .map((place, i) => ({ place, i, score: fits(place) }))
-    .filter((x) => x.score > -Infinity)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .map((x) => x.place);
-}
-
-export function find(p: Page, query: string, row: number, found: Place[]): Screen {
+export function find(p: Page, query: string, row: number, found: Place<Message>[]): Screen {
   const { theme, width, height } = p;
   const page = Math.max(1, height - 2);
   const at = Math.min(row, Math.max(0, found.length - 1));
@@ -155,7 +112,7 @@ export function find(p: Page, query: string, row: number, found: Place[]): Scree
   const lines: Line[] = [query && found.length ? ends(typed, line(span(plural(found.length, "match", "matches"), theme.muted)), width) : fit(typed, width), BLANK];
   if (!found.length) lines.push(line(`Nothing is called “${clean(query)}”.`));
   const shown = found.slice(start, start + page);
-  const most = (of: (x: Place) => string | undefined) => Math.max(0, ...shown.map((x) => widthOf(clean(of(x) ?? ""))));
+  const most = (of: (x: Place<Message>) => string | undefined) => Math.max(0, ...shown.map((x) => widthOf(clean(of(x) ?? ""))));
   // What tells two sessions with one title apart keeps its place.
   const kind = 9;
   const day = most((x) => x.day);

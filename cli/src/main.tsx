@@ -19,6 +19,7 @@ const OPTIONS: Options = {
 // Loaded only when asked for, so each starts as fast as it can.
 const COMMANDS: Record<string, { help: string; load: () => Promise<(argv: string[]) => Promise<number>> }> = {
   year: { help: "your Token Year: the year as cards to post", load: async () => (await import("./commands/year.js")).year },
+  web: { help: "the dashboard in your browser", load: async () => (await import("./commands/web.js")).web },
   doctor: { help: "what the numbers cover, and what they leave out", load: async () => (await import("./commands/doctor.js")).doctor },
   ledger: { help: "the record that outlives your logs: on, off, delete", load: async () => (await import("./commands/ledger.js")).ledger },
   mcp: { help: "lets your coding agent ask about your usage", load: async () => (await import("./commands/mcp.js")).mcp },
@@ -59,7 +60,8 @@ export async function main(argv: string[]): Promise<number> {
 async function run(argv: string[]): Promise<number> {
   if (Object.hasOwn(COMMANDS, argv[0] ?? "")) {
     const code = await (await COMMANDS[argv[0]].load())(argv.slice(1));
-    if (argv[0] !== "mcp" && !argv.includes("--json")) process.stderr.write(ledgerNotice());
+    // These two say it themselves, or have nobody to say it to.
+    if (argv[0] !== "mcp" && argv[0] !== "web" && !argv.includes("--json")) process.stderr.write(ledgerNotice());
     return code;
   }
   const args = parse(argv, OPTIONS);
