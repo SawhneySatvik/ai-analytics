@@ -3,7 +3,7 @@
 
 import { tokensIn } from "../handoff/brief";
 import { AGENT_NAMES, type Agent } from "../handoff/session";
-import { timeOf } from "../handoff/source";
+import { dateOf } from "../handoff/source";
 import { projectDisplayName } from "../projectPath";
 import { plural } from "../tokenYear/words";
 import type { Answer, Answers, Place, Searched } from "./index";
@@ -23,10 +23,7 @@ export function saidBy(who: Who, agent: Agent, reader: Reader): string {
 }
 
 const quoted = (text: string) => text.split("\n").map((l) => (l ? `> ${l}` : ">"));
-const dates = (from: number, to: number, now: number) => {
-  const day = (t: number) => timeOf(t, now).replace(/ \d\d:\d\d$/, "");
-  return day(from) === day(to) ? `on ${day(from)}` : `from ${day(from)} to ${day(to)}`;
-};
+const dates = (from: number, to: number, now: number) => (dateOf(from, now) === dateOf(to, now) ? `on ${dateOf(from, now)}` : `from ${dateOf(from, now)} to ${dateOf(to, now)}`);
 
 /** What was looked at and what was not, so that "nothing found" can be judged. */
 export function searchedText(s: Searched, now: number): string[] {
@@ -35,17 +32,18 @@ export function searchedText(s: Searched, now: number): string[] {
   const missing = [
     ...(unread.sessions ? [`${plural(unread.sessions, "session")} could not be read.`] : []),
     ...(unread.agents.length ? [`The logs of ${unread.agents.map((a) => AGENT_NAMES[a]).join(" and ")} could not be read.`] : []),
-    ...(unread.lost ? [`${plural(unread.lost, "Codex log")} could not be searched, because ${unread.lost === 1 ? "it does" : "they do"} not say which project ${unread.lost === 1 ? "it is" : "they are"} from.`] : []),
+    ...(unread.lost ? [`${plural(unread.lost, "log")} could not be searched, because ${unread.lost === 1 ? "it does" : "they do"} not say which project ${unread.lost === 1 ? "it is" : "they are"} from.`] : []),
     ...(unread.lines ? [`${plural(unread.lines, "line")} could not be read.`] : []),
   ];
   return [
-    s.sessions ? `Searched ${plural(s.sessions, "session")}${s.to ? ` ${dates(s.from, s.to, now)}` : ""}: ${by.join(", ")}.` : "There was no session to search.",
-    ...(unreached ? [`There was no time for ${plural(unreached.sessions, "older session")}, last used ${dates(unreached.from, unreached.to, now)}.`] : []),
+    s.sessions ? `Searched ${plural(s.sessions, "session")}${s.to ? ` ${dates(s.from, s.to, now)}` : ""}: ${by.join(", ")}.` : unreached ? "No session was searched." : "There was no session to search.",
+    ...(unreached ? [`There was no time for ${plural(unreached.sessions, s.sessions ? "older session" : "session")}, last used ${dates(unreached.from, unreached.to, now)}.`] : []),
+    ...(s.asking > 1 ? [`${s.asking} sessions in use just now were left out, because one of them is asking.`] : []),
     ...(missing.length ? [missing.join(" ")] : []),
   ];
 }
 
-const shorter = (text: string, room: number) => (text.length <= room ? text : `${text.slice(0, room).replace(/\s+\S*$/, "").replace(/ ?\[…\]$/, "")} […]`);
+const shorter = (text: string, room: number) => (text.length <= room ? text : `${text.slice(0, room).replace(/\s+\S{0,40}$|[\ud800-\udbff]$/, "").replace(/ ?\[…\]$/, "")} […]`);
 
 function answerLines(a: Answer, reader: Reader, room: number): string[] {
   const more = a.also.slice(0, 3).map((x) => x.source);
@@ -83,5 +81,7 @@ export function answersText(r: Answers, reader: Reader, now = Date.now()): strin
 export function placeText(p: Place, reader: Reader): string {
   const lines = p.said.flatMap((s) => [`${s.source} ${saidBy(s.who, s.agent, reader)}${s.here ? ", the place you asked for" : ""}:`, ...(s.question ? quoted(s.question) : []), ...quoted(s.text), ""]);
   const out = [p.before && `${p.before} before this`, p.after && `${p.after} after it`].filter(Boolean);
-  return `${[...(out.length ? [`${AGENT_NAMES[p.agent]}'s session has more: ${out.join(" and ")}.`] : ["That is the whole session."]), "", ...lines, ...(/^[\w-]+$/.test(p.session) ? [`A brief of all of it: npx agentmon handoff --session ${p.session}`] : [])].join("\n")}\n`;
+  const name = AGENT_NAMES[p.agent];
+  const left = p.left && `${plural(p.left, "other answer")} of ${name} ${p.left === 1 ? "is" : "are"} left out, because searching past sessions is off for this project.`;
+  return `${[...(p.said.some((s) => s.here) ? [] : ["This is how the session begins. Without a time there is no place in it to show."]), ...(out.length ? [`${name}'s session has more: ${out.join(" and ")}.`] : left ? [] : ["That is the whole session."]), ...(left ? [left] : []), "", ...lines, ...(/^[\w-]+$/.test(p.session) ? [`A brief of all of it: npx agentmon handoff --session ${p.session}`] : [])].join("\n")}\n`;
 }

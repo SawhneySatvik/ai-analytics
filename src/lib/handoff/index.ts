@@ -34,7 +34,7 @@ function whyOff(dir: string, what: Permission): string {
     handoff: `Handoffs are off for ${project}. They pass text from one coding agent's sessions to another, so only the person can turn them on`,
     ask: `Searching past sessions is off for ${project}. It reads everything that was said there and passes on what fits, so only the person can turn it on`,
   }[what];
-  return `${off}, for each project, by answering a question in their own terminal:\n\n  cd ${JSON.stringify(project)}\n  ${HOW_TO_ALLOW}\n\nAn agent cannot do this for them.`;
+  return `${off}, for each project, by answering a question in their own terminal:\n\n  cd ${JSON.stringify(project)}\n  ${HOW_TO_ALLOW}\n\nAn agent must leave this to them.`;
 }
 
 export function mustBeAllowed(dir: string, what: Permission = "handoff"): void {

@@ -9,8 +9,8 @@ import { WORK, writeClaude, writeCodex, type Talk } from "../../test/support/ses
 import { connect, contents, newHome, remove, run } from "./home";
 
 const NOON = Date.UTC(2026, 9, 14, 18, 0, 0);
-/** A date of another year has its year with it. */
-const YEAR = new Date().getFullYear() === 2026 ? "" : " 2026";
+/** A date that is not the last one of its name has its year with it. */
+const YEAR = Date.now() - NOON < 300 * 864e5 ? "" : " 2026";
 let home: string;
 let shop: string;
 beforeEach(() => {
@@ -96,7 +96,7 @@ describe("the command", () => {
       if (given) allow(given);
       const r = run(home, ["ask", "redis"], { cwd: shop, env, input: "shop\nyes\n" });
       expect(r).toMatchObject({ code: 1, out: "" });
-      expect(r.err).toMatch(/^Searching past sessions is off for [^\n]*work\/shop\. It reads everything that was said there and passes on what fits, so only the person can turn it on, for each project, by answering a question in their own terminal:\n\n {2}cd "[^"]+"\n {2}npx agentmon handoff on\n\nAn agent cannot do this for them\.\n$/);
+      expect(r.err).toMatch(/^Searching past sessions is off for [^\n]*work\/shop\. It reads everything that was said there and passes on what fits, so only the person can turn it on, for each project, by answering a question in their own terminal:\n\n {2}cd "[^"]+"\n {2}npx agentmon handoff on\n\nAn agent must leave this to them\.\n$/);
       for (const sneaky of ["--yes", "--allow", "--force", "--consent=true"]) expect(here("redis", sneaky).code).toBe(2);
     }
   });
@@ -119,7 +119,7 @@ describe("the MCP tool", () => {
     const c = connect(home, { cwd: shop });
     await c.ask("initialize", hello);
     const r = await c.call("ask_sessions", { question: "redis" });
-    expect(r).toMatchObject({ isError: true, text: expect.stringMatching(/^Searching past sessions is off.*An agent cannot do this for them\.$/s) });
+    expect(r).toMatchObject({ isError: true, text: expect.stringMatching(/^Searching past sessions is off.*An agent must leave this to them\.$/s) });
     for (const extra of [{ allow: true }, { consent: "yes" }]) expect(await c.call("ask_sessions", { question: "redis", ...extra })).toMatchObject({ isError: true, text: expect.stringMatching(/^arguments has no /) });
     expect((await c.call("ask_sessions")).isError).toBe(true);
     allow();

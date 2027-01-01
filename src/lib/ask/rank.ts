@@ -60,29 +60,29 @@ export class Ranking<T> {
   private seems: (text: string) => boolean;
   /** first word of a form → the forms that start with it */
   private starts = new Map<string, { term: number; form: string[] }[]>();
+  private exact: { term: number; phrase: RegExp }[] = [];
+  /** letters one by one cost time, so only when one is asked for */
+  private single: boolean;
   private found: number[];
   private looked = 0;
   private kept: { c: Candidate<T>; hits: Hit[] }[] = [];
 
-  constructor(
-    private terms: Term[],
-    /** takes secrets out; only text that may hold an answer is put through it */
-    private clean: (text: string) => string,
-  ) {
+  constructor(private terms: Term[]) {
     this.seems = quickLook(terms);
     this.found = terms.map(() => 0);
+    this.single = terms.some((t) => t.forms.some((f) => f.length === 1 && [...f[0]].length === 1));
     for (const [term, t] of terms.entries()) {
-      for (const form of t.forms) this.starts.set(form[0], [...(this.starts.get(form[0]) ?? []), { term, form }]);
+      if (t.exact) this.exact.push({ term, phrase: t.exact });
+      else for (const form of t.forms) this.starts.set(form[0], [...(this.starts.get(form[0]) ?? []), { term, form }]);
     }
   }
 
+  /** What is added has no secret in it any more: see `sessionsIn`. So one that is asked for was never there, as far as anybody can tell, also by the time it takes. */
   add(who: Who, at: number, said: string, of: T): void {
     this.looked += Math.max(1, Math.round(said.length / PIECE));
     if (!this.seems(said)) return;
-    // From here on only the cleaned text counts, also for how rare a word is. So a secret
-    // that is asked for is not there, as far as anybody can tell.
     let next = 0;
-    for (const text of pieces(this.clean(said))) {
+    for (const text of pieces(said)) {
       const start = next;
       next += text.length;
       const hits = this.hitsIn(text);
@@ -95,7 +95,7 @@ export class Ranking<T> {
 
   private hitsIn(text: string): Hit[] {
     const plain = text.replace(MARK, (m) => " ".repeat(m.length)); // our own words are not theirs
-    const all = words(plain);
+    const all = words(plain, this.single);
     const at = new Map<number, string[]>();
     for (const w of all) at.set(w.at, [...(at.get(w.at) ?? []), w.key]);
     const out: Hit[] = [];
@@ -107,7 +107,10 @@ export class Ranking<T> {
         if (!out.some((h) => h.term === term && h.from === w.from)) out.push({ term, from: w.from, to, at: w.at });
       }
     }
-    return out;
+    for (const { term, phrase } of this.exact) {
+      for (const m of plain.matchAll(phrase)) out.push({ term, from: m.index, to: m.index + m[0].length, at: all.findLast((w) => w.from <= m.index)?.at ?? 0 });
+    }
+    return this.exact.length ? out.sort((a, b) => a.from - b.from) : out;
   }
 
   /** Where in a text the words of the question are. */
@@ -165,22 +168,9 @@ export class Ranking<T> {
   }
 }
 
-/** What a quote says, to hold it against another: its words in pairs, and those that turn or change what it means. */
-export interface Gist {
-  pairs: Set<string>;
-  firm: string;
-}
-const TURNS = new Set("not no never dont don doesn didn won can cannot cant shouldn isn aren without instead except unless stop avoid nicht kein keine nie pas jamais sans non nunca sin не нет без".split(" "));
-
-export function gistOf(text: string): Gist {
-  const keys = words(text).filter((w) => w.parts === 1).map((w) => w.key);
-  return { pairs: new Set([...keys, ""].map((k, i) => `${keys[i - 1] ?? ""} ${k}`)), firm: keys.filter((k) => TURNS.has(k) || /\d/.test(k)).join(" ") };
-}
-
-/** Whether two quotes say the same in nearly the same words, in the same order. Better twice than one for two that differ. */
-export function alike(a: Gist, b: Gist): boolean {
-  if (a.firm !== b.firm) return false;
-  let both = 0;
-  for (const p of a.pairs) if (b.pairs.has(p)) both++;
-  return both / (a.pairs.size + b.pairs.size - both) >= 0.85;
-}
+/**
+ * What a quote says, to hold it against another: its words in their order, without capitals,
+ * signs, articles and "please". Two quotes are the same only when nothing else differs,
+ * since one word can be all that sets two decisions apart.
+ */
+export const gistOf = (text: string): string => words(text).filter((w) => w.parts === 1 && !/^(?:the|a|an|pleas)$/.test(w.key)).map((w) => w.key).join(" ");

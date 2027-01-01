@@ -752,10 +752,24 @@ still one question, because two in a row are answered without reading.
 
 **A search must not confirm a secret.** Secrets go before anything is compared, so a search for one finds
 the same as a search for one that never was: nothing. The counts of how rare a word is are made from the
-cleaned text too, since they decide the order of answers.
+cleaned text too, since they decide the order of answers. At first only messages that held a word of the
+question were cleaned, which is faster. But then a search took 40 ms longer when a secret was there, which
+is enough to guess it letter by letter. Now every message is cleaned first, whatever the question. That costs
+about 50 ms per megabyte of conversation, and the times above include it. An answer is cleaned together with
+the question before it, because "Database password:" is what says that the next word is one.
 
-**Opening a place needs only the permission for handoffs.** It shows less of that session than its brief
-does. Finding the place is what needs the other one.
+**Opening a place shows no more than its permission covers.** With handoffs allowed alone it shows what a
+brief can hold: what the person typed, answered and agreed to, and the agent's last answer. What the agent
+wrote along the way needs the permission for searching. A place could otherwise be opened minute by minute
+until the whole session was out.
+
+**"Said again" means the same words.** Nearly the same is not enough. In two decisions of forty words the
+one word that differs can be Redis or Postgres.
+
+**Quotation marks mean these very words.** Only capitals and the width of a space make no difference.
+
+**Chinese, Japanese, Korean and Thai are searched by pairs of letters,** since spaces do not say where a
+word begins. Node's own word breaker takes the question apart. Nothing is downloaded for it.
 
 **A source is short enough to read and type.** `[codex 7f3a21, 14 Oct 16:20]` and `--open 7f3a21@16:20`.
 The id is at least six characters and as long as it takes to be the only one in the project: Codex makes

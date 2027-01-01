@@ -30,6 +30,8 @@ what the agents wrote to you, in every session of this project whose log is left
 commands, files or reasoning. It is an ordinary search for words, so use ones that would
 have been said. Put words in "quotation marks" to find them exactly as they are.
 
+Sessions of a git worktree outside the project's folder are found while the worktree exists.
+
 It is off until you allow it for the project, with agentmon handoff on. The logs are read
 each time and no text or question is kept. agentmon itself sends nothing. If an agent runs
 this, what it prints goes to the company behind that agent's model.

@@ -497,7 +497,7 @@
       "get": {
         "operationId": "openPlace",
         "summary": "What was said around one place in a session",
-        "description": "Shows the place that a quote names, with a little of what was said before and after. Handoffs have to be allowed for the project.",
+        "description": "Shows the place that a quote names, with a little of what was said before and after. Handoffs have to be allowed for the project. Where searching is not, it shows only what a brief can hold: what the person typed, answered and agreed to, and the agent's last answer.",
         "parameters": [
           {
             "name": "place",
@@ -1303,7 +1303,7 @@
                   "items": {
                     "$ref": "#/components/schemas/Spot"
                   },
-                  "description": "Where nearly the same was said again."
+                  "description": "Where the same words were said again."
                 }
               }
             }
@@ -1397,7 +1397,7 @@
                     "description": "When the newest was."
                   }
                 },
-                "description": "Older sessions that there was no time for."
+                "description": "Sessions that there was no time for. The newest are read first."
               },
               "unread": {
                 "type": "object",
@@ -1446,6 +1446,7 @@
           "project",
           "before",
           "after",
+          "left",
           "said"
         ],
         "properties": {
@@ -1470,6 +1471,10 @@
           },
           "after": {
             "type": "integer"
+          },
+          "left": {
+            "type": "integer",
+            "description": "Answers of the agent that are not shown, because only handoffs are allowed for the project."
           },
           "said": {
             "type": "array",

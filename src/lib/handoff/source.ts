@@ -28,12 +28,15 @@ export const dayOf = (at: number) => `${new Date(at).getFullYear()}-${two(new Da
 
 export function timeOf(at: number, now: number): string {
   if (!isTime(at)) return "no time in the log";
-  const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-  return `${new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) })} ${hourOf(at)}`;
+  const lately = now - at < 300 * 86_400_000; // "14 Oct" can only be the last one
+  return `${new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(lately ? {} : { year: "numeric" }) })} ${hourOf(at)}`;
 }
 
-/** What stands in front of a quote. */
-export const sourceOf = (agent: Agent, short: string, at: number, now: number) => `[${agent} ${short}, ${timeOf(at, now)}]`;
+/** The day alone: 14 Oct. */
+export const dateOf = (at: number, now: number) => timeOf(at, now).replace(/ \d\d:\d\d$/, "");
+
+/** What stands in front of a quote. Without a time it is the whole session, for what has none, such as a to-do list. */
+export const sourceOf = (agent: Agent, short: string, at: number | null, now: number) => `[${agent} ${short}${at == null ? "" : `, ${timeOf(at, now)}`}]`;
 
 /** What to give to `--open`. The day is only there when the session spoke at that minute on more than one. */
 export const placeOf = (short: string, at: number, others: Iterable<number> = []): string =>
@@ -41,15 +44,22 @@ export const placeOf = (short: string, at: number, others: Iterable<number> = []
 
 export interface Reference {
   id: string;
+  /** 2026-10-14, or 10-14 when it does not say the year */
   day: string | null;
   hour: string | null;
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
 /** Reads `7f3a21@16:20`, `7f3a21@2026-10-14T16:20`, or a source as it is printed, brackets and all. */
 export function readReference(text: string): Reference | null {
   const t = text.trim();
-  const printed = /^\[?(?:[a-z]+ )?([\w-]{6,}), (\d{1,2}) ([A-Z][a-z]{2,3})(?: (\d{4}))? (\d{1,2}:\d{2})\]?$/.exec(t);
-  if (printed) return { id: printed[1], day: null, hour: printed[5].padStart(5, "0") };
+  const printed = /^\[?(?:(?:claude|codex|opencode|grok) )?([\w-]{6,})(?:, (?:(\d{1,2}) ([a-z]{3})[a-z]? (?:(\d{4}) )?(\d{1,2}:\d{2})|no time in the log))?\]?$/i.exec(t);
+  if (printed) {
+    const [, id, date, name, year, hour] = printed;
+    const month = MONTHS.indexOf((name ?? "").toLowerCase()) + 1;
+    return hour && !month ? null : { id, day: hour ? `${year ? `${year}-` : ""}${two(month)}-${two(Number(date))}` : null, hour: hour?.padStart(5, "0") ?? null };
+  }
   const m = /^([\w-]{6,})(?:@(?:(\d{4}-\d{2}-\d{2})[T ])?(\d{1,2}:\d{2}))?$/.exec(t);
   return m ? { id: m[1], day: m[2] ?? null, hour: m[3]?.padStart(5, "0") ?? null } : null;
 }

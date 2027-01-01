@@ -1,7 +1,7 @@
 // Asking past sessions: what was said, by whom and when, in every agent's log. And the
 // promises around it: a permission of its own, no secret confirmed, nothing kept.
 
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -101,6 +101,24 @@ describe("reading only what was said", () => {
     expect(all.asks.map((a) => a.text)).toEqual(["Use Postgres", "No cache at all"]);
   });
 
+  it("finds what begins with a tag, what was said twice, and letters that are joined", async () => {
+    const family = "👨‍👩‍👧";
+    const t = talk(1, OCT, { ask: "<button> is misaligned" }, { say: "Done." }, { ask: "می‌خواهم redis" }, { say: "Done." }, { ask: `क्‍ष ${family} ok` });
+    for (const write of [writeCodex, writeOldCodex]) {
+      const file = write(home, t);
+      // What Codex adds itself is not theirs.
+      appendFileSync(file, lines({ timestamp: new Date(OCT + 6e5).toISOString(), type: "event_msg", payload: { type: "user_message", message: "<environment_context>\n  <cwd>/x</cwd>\n</environment_context>" } }));
+      const { talk: said } = await both("codex");
+      expect(said.asks.map((a) => a.text)).toEqual(["<button> is misaligned", "می‌خواهم redis", `क्‍ष ${family} ok`]);
+      expect(said.replies.map((r) => r.text)).toEqual(["Done.", "Done."]);
+    }
+    await allow();
+    expect(quotes(await ask("redis"))).toEqual(["می‌خواهم redis"]);
+    const { plain } = await import("@/lib/handoff/brief");
+    expect(plain(family)).toBe(family);
+    expect(plain("pass\u200dword \u200c x\u200d")).toBe("password  x");
+  });
+
   it("finds plans that were agreed to, and leaves out those that were not", async () => {
     const t = talk(1, NOW - DAY, { ask: "Plan the checkout" }, { say: "Here it is." });
     const file = writeClaude(home, t);
@@ -137,6 +155,12 @@ describe("which words count as the same", () => {
     "Никогда не удаляй миграции базы данных",
     "The MAX_RETRIES setting is five, so the queue is not flooded",
     "Use HTTPServer from the standard library",
+    "Both APIs of the mobile apps need a version number",
+    "Write the docs in plain words",
+    "我们决定用Postgres代替Redis吧，缓存每次部署后都是空的",
+    "不要删除旧表，先备份",
+    "레디스를 빼고 메모리 캐시를 쓰자",
+    "बिल को रविवार को भेजो",
   ];
   it.each([
     ["checkoutTotal", 0],
@@ -155,6 +179,19 @@ describe("which words count as the same", () => {
     ["max retries", 7],
     ["MAX_RETRIES", 7],
     ["http server", 8],
+    ["setting", 7],
+    ["what are the APIs called", 9],
+    ["api", 9],
+    ["app", 9],
+    ["who is writing the docs", 10],
+    ["writes", 10],
+    ["为什么不用Redis了", 11],
+    ["Redis", 11],
+    ["删", 12],
+    ["删除旧表", 12],
+    ["なぜ金曜日にデプロイしないのですか", 5],
+    ["레디스", 13],
+    ["बिल", 14],
     ['"oldest first"', 4],
   ])("%s", async (question, n) => {
     said.forEach((s, i) => writeClaude(home, talk(i + 1, OCT + i * DAY, { ask: s }, { say: "Done." })));
@@ -170,6 +207,24 @@ describe("which words count as the same", () => {
     await allow();
     expect(quotes(await ask('"blue header"'))).toEqual(["Ship the blue header on Monday"]);
     expect(quotes(await ask('ship "green header"'))).toEqual([]);
+    // Any other form of a word is another word here, and signs count.
+    writeClaude(home, talk(3, OCT, { ask: "Drop redis and edit src a ts" }));
+    writeClaude(home, talk(4, OCT, { ask: "We dropped  Redis, see src/a.ts" }));
+    for (const q of ['"dropped redis"', '"src/a.ts"']) expect(quotes(await ask(q)), q).toEqual(["We dropped  Redis, see src/a.ts"]);
+    expect(quotes(await ask('"drop red"'))).toEqual([]);
+  });
+
+  it("keeps apart what only a vowel sign or a sound mark tells apart", async () => {
+    writeClaude(home, talk(1, OCT, { ask: "दिन में भेजो" }));
+    writeClaude(home, talk(2, OCT, { ask: "バスの時刻" }));
+    await allow();
+    for (const q of ["दान", "パス"]) expect(quotes(await ask(q)), q).toEqual([]);
+  });
+
+  it("does not take a question as long as a book", async () => {
+    writeClaude(home, REDIS);
+    await allow();
+    await expect(ask("redis ".repeat(300))).rejects.toThrow("That question is 1,800 characters long. Ask with 1,000 at most");
   });
 
   it("asks for a word that says something", async () => {
@@ -214,9 +269,11 @@ describe("what comes first", () => {
       ["For the whole shop we want to keep the old checkout and its tests until the new one is finished in spring", "For the whole shop we do not want to keep the old checkout and its tests until the new one is finished in spring"],
       ["When the payment provider does not answer, try the whole request again after a short pause, 3 times at most", "When the payment provider does not answer, try the whole request again after a short pause, 5 times at most"],
     ];
-    const { alike, gistOf } = await import("@/lib/ask/rank");
-    for (const [a, b] of pairs) expect(alike(gistOf(a), gistOf(b)), a).toBe(false);
-    expect(alike(gistOf("Use pnpm, please."), gistOf("use PNPM please"))).toBe(true);
+    const { gistOf } = await import("@/lib/ask/rank");
+    for (const [a, b] of pairs) expect(gistOf(a), a).not.toBe(gistOf(b));
+    expect(gistOf("Use pnpm, please.")).toBe(gistOf("use PNPM please"));
+    const long = (name: string) => `After a long look at the numbers of the last three months, with the whole team in the room, we settled on ${name} for the session store, and we will move the first shop over in the week after the holidays, when traffic is low and everybody is back`;
+    expect(gistOf(long("Redis"))).not.toBe(gistOf(long("Postgres")));
     pairs[0].forEach((ask, i) => writeClaude(home, talk(i + 1, OCT + i * DAY, { ask })));
     await allow();
     expect(new Set(quotes(await ask("pnpm or npm")))).toEqual(new Set(pairs[0]));
@@ -242,6 +299,23 @@ describe("what comes first", () => {
     }
     const { tokensIn } = await import("@/lib/handoff/brief");
     for (const reader of ["person", "agent"] as const) expect(tokensIn(await textOf(r, reader))).toBeLessThanOrEqual(1500);
+  });
+
+  it("the part of a long answer that has the words", async () => {
+    writeClaude(home, talk(1, OCT, { ask: "Go on" }, { question: "How should the export work?", answer: `${"First some words about the page. ".repeat(20)}Keep the semicolons in the invoice file. ${"Then more about the page. ".repeat(20)}` }));
+    await allow();
+    const [a] = (await ask("semicolons invoice")).answers;
+    expect(a.quote).toContain("Keep the semicolons in the invoice file.");
+    expect(a.marks.map(([x, y]) => a.quote.slice(x, y))).toEqual(["semicolons", "invoice"]);
+  });
+
+  it("words also where a language has no spaces to cut at", async () => {
+    for (let i = 1; i <= 8; i++) writeClaude(home, talk(i, OCT + i * DAY, { ask: `第${i}次讨论：缓存${"我们需要在每次部署之后重新加载所有的数据并且检查".repeat(12)}${i}` }));
+    await allow();
+    const text = await textOf(await ask("缓存"));
+    const said = text.split("\n").filter((l) => l.startsWith(">"));
+    expect(said.length).toBeGreaterThan(2);
+    for (const l of said) expect(l.length).toBeGreaterThan(60);
   });
 });
 
@@ -269,7 +343,32 @@ describe("what was searched", () => {
     const r = await ask("redis");
     expect(r.searched.sessions).toBe(2);
     expect(r.searched.unread).toEqual({ sessions: 0, lines: 1, agents: [], lost: 1 });
-    expect(await textOf(r)).toContain("1 Codex log could not be searched, because it does not say which project it is from. 1 line could not be read.");
+    expect(await textOf(r)).toContain("1 log could not be searched, because it does not say which project it is from. 1 line could not be read.");
+  });
+
+  it("names a session that breaks off while it is read", async () => {
+    writeClaude(home, REDIS);
+    const file = writeCodex(home, talk(3, OCT, { ask: "Redis" }, ...Array.from({ length: 400 }, (_, i) => ({ say: `${i} ${Math.sin(i)} ${"abcdefgh".repeat(100)} ${Math.cos(i)}` }))), true);
+    const packed = readFileSync(file);
+    writeFileSync(file, packed.fill(255, Math.floor(packed.length * 0.7)));
+    await allow();
+    const r = await ask("redis");
+    expect(r.searched).toMatchObject({ sessions: 1, unread: { sessions: 1, lost: 0 } });
+    expect(await textOf(r)).toContain("1 session could not be read.");
+  });
+
+  it("reads a session that begins with very large pictures", async () => {
+    const t = talk(2, OCT, { ask: "Redis, as in the picture" }, { say: "Seen." });
+    const [first, ...rest] = claudeRows(t);
+    const picture = { type: "image", source: { type: "base64", media_type: "image/png", data: "A".repeat(5 << 20) } };
+    const file = writeClaude(home, t);
+    writeFileSync(file, lines({ ...first, message: { role: "user", content: [picture, { type: "text", text: "Redis, as in the picture" }] } }, ...rest));
+    await allow();
+    expect(quotes(await ask("redis picture"))).toEqual(["Redis, as in the picture"]);
+    // Nothing after it says where it ran, so nobody can tell whose it is. That is said.
+    writeFileSync(file, lines({ type: "user", uuid: "x", timestamp: new Date(OCT).toISOString(), message: { role: "user", content: "Redis" } }));
+    const r = await ask("redis picture");
+    expect([r.searched.sessions, r.searched.unread.lost]).toEqual([0, 1]);
   });
 
   it("stops in time, newest first, and says which dates it did not reach", async () => {
@@ -279,7 +378,9 @@ describe("what was searched", () => {
     expect(r.searched.sessions + r.searched.unreached!.sessions).toBe(40);
     expect(r.searched.unreached!.sessions).toBeGreaterThan(0);
     expect(r.searched.unreached!.from).toBe(OCT + DAY);
-    expect(await textOf(r)).toMatch(/There was no time for \d+ older sessions, last used from 15 Oct to /);
+    expect(await textOf({ ...r, searched: { ...r.searched, sessions: 3, from: OCT, to: OCT } })).toMatch(/There was no time for \d+ older sessions, last used from 15 Oct to /);
+    // With none searched there is nothing that they are older than.
+    expect(await textOf({ ...r, searched: { ...r.searched, sessions: 0 } })).toMatch(/No session was searched\.\nThere was no time for \d+ sessions, last used /);
   });
 
   it("never the session that asks, one that an agent started, or another project", async () => {
@@ -294,13 +395,23 @@ describe("what was searched", () => {
     expect(quotes(await ask("redis", { caller: { agent: "claude", id: id(3) } }))).toEqual([]);
     expect(quotes(await ask("redis"))).toEqual(["What did we say about Redis?"]);
   });
+
+  it("says so when it cannot tell which session asks, and leaves out more than one", async () => {
+    for (const n of [1, 2]) utimesSync(writeCodex(home, talk(n, NOW - n * 60_000, { ask: `Redis, number ${n}` })), new Date(NOW), new Date(NOW));
+    writeClaude(home, REDIS);
+    await allow();
+    const r = await ask("redis", { caller: { agent: "codex", since: NOW - 3_600_000 } });
+    expect(r.searched).toMatchObject({ sessions: 1, byAgent: { claude: 1 }, asking: 2 });
+    expect(await textOf(r)).toContain("2 sessions in use just now were left out, because one of them is asking.");
+    expect(await textOf(await ask("redis"))).not.toContain("is asking");
+  });
 });
 
 describe("permission", () => {
   it("is one of its own: a yes to handoffs does not cover searching", async () => {
     writeClaude(home, REDIS);
     const { HandoffError } = await import("@/lib/handoff");
-    const off = expect.objectContaining({ why: "not-allowed", message: expect.stringMatching(/^Searching past sessions is off for .*npx agentmon handoff on.*An agent cannot do this for them\.$/s) });
+    const off = expect.objectContaining({ why: "not-allowed", message: expect.stringMatching(/^Searching past sessions is off for .*npx agentmon handoff on.*An agent must leave this to them\.$/s) });
     await expect(ask("redis")).rejects.toBeInstanceOf(HandoffError);
     await expect(ask("redis")).rejects.toEqual(off);
     await allow("handoff");
@@ -348,11 +459,14 @@ describe("secrets", () => {
 
   it("are gone from every answer, and asking for one does not say that it is there", async () => {
     writeFileSync(join(shop, ".env"), "ADMIN_PASSWORD=plainword7\n");
-    for (const agent of AGENTS) WRITERS[agent](home, talk(1, OCT, { ask: `The deploy key is ${key} and the admin password is plainword7` }, { question: `Use ${key}?`, answer: "Yes, plainword7" }, { say: `Saved ${key} for the deploy` }));
+    for (const [i, agent] of AGENTS.entries()) WRITERS[agent](home, talk(i + 1, OCT, { ask: `The deploy key is ${key} and the admin password is plainword7` }, { question: `Use ${key}?`, answer: "Yes, plainword7" }, { say: `Saved ${key} for the deploy` }));
     await allow();
     const r = await ask("deploy key admin password");
     expect(r.answers.length).toBeGreaterThan(0);
-    for (const text of [JSON.stringify(r), await textOf(r), JSON.stringify(await (await load()).openPlace(shop, `${id(1).slice(0, 6)}@16:20`).catch(() => null))]) {
+    const { openPlace } = await load();
+    const places = await Promise.all(AGENTS.map((agent, i) => openPlace(shop, `${id(i + 1).slice(0, 6)}@16:20`).then((p) => (expect(p.agent).toBe(agent), JSON.stringify(p)))));
+    for (const text of [JSON.stringify(r), await textOf(r), ...places]) {
+      expect(text).toContain("[removed: ");
       expect(text).not.toContain(key);
       expect(text).not.toContain("plainword7");
     }
@@ -364,6 +478,49 @@ describe("secrets", () => {
     };
     for (const [there, not] of [[key, other], [`"${key}"`, `"${other}"`], [key.slice(14, 40), other.slice(14, 40)], ["plainword7", "plainword8"], [`is the password plainword7`, `is the password plainword8`], [`deploy ${key}`, `deploy ${other}`]]) expect(await ask2(there), there.slice(0, 12)).toBe(await ask2(not));
     expect((await ask(key)).answers).toEqual([]);
+  });
+
+  it("are taken out before the question is looked at, so that time does not tell either", async () => {
+    const cleaned: string[] = [];
+    vi.doMock("@/lib/handoff/secrets", async (original) => {
+      const real = await original<typeof import("@/lib/handoff/secrets")>();
+      return { ...real, removeSecrets: (text: string, known?: Iterable<string>) => (cleaned.push(text), real.removeSecrets(text, known)) };
+    });
+    writeFileSync(join(shop, ".env"), "ADMIN_PASSWORD=plainword7\n");
+    writeClaude(home, talk(1, OCT, { ask: "The admin password is plainword7" }, { say: "Noted." }, { ask: "Make the header blue" }));
+    await allow();
+    const work = async (q: string) => (cleaned.splice(0), await ask(q), cleaned.splice(0).sort());
+    const none = await work("zebra");
+    expect(none).toHaveLength(3);
+    for (const q of ["plainword7", "plainw", "header"]) expect((await work(q)).slice(0, 3), q).toEqual(none);
+    expect(await work("plainword7")).toEqual(await work("plainword8"));
+    vi.doUnmock("@/lib/handoff/secrets");
+  });
+
+  it("are seen in an answer when only the question says what it is", async () => {
+    writeClaude(home, talk(1, OCT, { ask: "Set up the staging database" }, { question: "Database password:", answer: "hunter22x" }, { question: "STRIPE_SECRET=", answer: "bluewhale99" }));
+    await allow();
+    const r = await ask("database password");
+    const place = await (await load()).openPlace(shop, `${id(1).slice(0, 6)}@16:21`);
+    const { brief } = await (await import("@/lib/handoff")).handoff(shop);
+    for (const text of [JSON.stringify(r), JSON.stringify(place), brief.text]) {
+      expect(text).toContain("Database password:");
+      expect(text).not.toMatch(/hunter22x|bluewhale99/);
+    }
+  });
+
+  it("are known to one place from every folder that a search knows them from", async () => {
+    const tree = join(home, "work/shop/packages/api");
+    mkdirSync(tree, { recursive: true });
+    const deep = join(tree, "src/one/two");
+    mkdirSync(deep, { recursive: true });
+    writeFileSync(join(deep, ".env"), "ADMIN_PASSWORD=plainword7\n");
+    writeClaude(home, { ...talk(2, OCT, { ask: "Work in the api" }), cwd: deep });
+    writeClaude(home, talk(1, OCT, { ask: "The console opens with plainword7" }));
+    await allow();
+    const r = await ask("console opens");
+    expect(quotes(r)).toEqual(["The console opens with [removed: value from .env]"]);
+    expect(JSON.stringify(await (await load()).openPlace(shop, r.answers[0].open))).not.toContain("plainword7");
   });
 
   it("leave nothing of ours to find in their place", async () => {
@@ -405,10 +562,58 @@ describe("text that wants to be more than a quote", () => {
 });
 
 describe("one place", () => {
+  it("shows with the permission for handoffs what a brief could hold, and no more", async () => {
+    const t = talk(1, OCT, { ask: "One" }, { say: "Two" }, { ask: "Three" }, { say: "Four" }, { question: "Five?", answer: "Yes" }, { say: "Six" });
+    for (const agent of ["claude", "codex", "opencode"] as const) {
+      WRITERS[agent](home, t);
+      vi.resetModules();
+      await allow("handoff");
+      const { openPlace } = await load();
+      const at = (minute: number) => openPlace(shop, `${idIn(agent, t).replace("ses_", "")}@16:2${minute}`, { now: NOW });
+      const seen = (await Promise.all([0, 2, 4, 5].map(at))).flatMap((p) => p.said.map((s) => s.text));
+      expect(new Set(seen), agent).toEqual(new Set(["One", "Three", "Yes", "Six"]));
+      expect(await at(2)).toMatchObject({ left: 2 });
+      const { placeText } = await import("@/lib/ask/text");
+      expect(placeText(await at(2), "person")).toContain("2 other answers of");
+      for (const minute of [1, 3]) await expect(at(minute), agent).rejects.toMatchObject({ why: "not-allowed", message: expect.stringMatching(/^Searching past sessions is off for /) });
+      await allow("ask");
+      expect((await at(3)).said.map((s) => s.text)).toEqual(["Two", "Three", "Four", "Yes", "Six"]);
+      expect(await at(3)).toMatchObject({ left: 0 });
+      (await import("@/lib/handoff/consent")).withdraw(shop);
+      rmSync(join(home, { claude: ".claude", codex: ".codex", opencode: ".local" }[agent]), { recursive: true });
+    }
+  });
+
+  it("is on the day that the source says, also when the same minute came twice", async () => {
+    appendFileSync(writeClaude(home, talk(1, OCT, { ask: "Kafka, yes" })), lines(...claudeRows(talk(1, OCT + DAY, { ask: "Kafka, again" }), "c-0", "d")));
+    await allow();
+    const { openPlace } = await load();
+    for (const a of (await ask("kafka")).answers) expect((await openPlace(shop, a.source, { now: NOW })).said.find((s) => s.here)!.text).toBe(a.quote);
+  });
+
+  it("is the newer one of two logs with the same id, such as of a session that went on in another folder", async () => {
+    const sub = join(shop, "packages/api");
+    mkdirSync(sub, { recursive: true });
+    const old = writeClaude(home, REDIS);
+    utimesSync(old, new Date(OCT), new Date(OCT));
+    writeClaude(home, { ...REDIS, cwd: sub, steps: [...REDIS.steps, { ask: "Go on in the api" }] });
+    await allow();
+    const { openPlace } = await load();
+    expect((await openPlace(shop, `${id(1).slice(0, 6)}@16:20`)).said).toHaveLength(3);
+  });
+
+  it("names no message when there is no time to find one by", async () => {
+    writeClaude(home, REDIS);
+    await allow();
+    const p = await (await load()).openPlace(shop, id(1).slice(0, 6));
+    expect(p.said.some((s) => s.here)).toBe(false);
+    expect((await import("@/lib/ask/text")).placeText(p, "person")).toContain("This is how the session begins.");
+  });
+
   it("is found by the source as it is printed, by time, or by day and time", async () => {
     const t = talk(1, OCT, { ask: "One" }, { say: "Two" }, { ask: "Three" }, { say: "Four" }, { ask: "Five" }, { say: "Six" }, { ask: "Seven" });
     writeClaude(home, t);
-    await allow("handoff");
+    await allow();
     const { openPlace } = await load();
     const short = id(1).slice(0, 6);
     for (const ref of [`${short}@16:22`, `[claude ${short}, 14 Oct 16:22]`, `${id(1)}@2026-10-14T16:22`]) {

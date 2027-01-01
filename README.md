@@ -140,7 +140,7 @@ in its session:
 > Then let's drop Redis. The cache is cold after every deploy, and Postgres is fast enough.
 More of it: npx agentmon ask --open 7f3a21@16:20
 
-Searched 9 sessions from 10 Sep to 16 Dec: 7 of Claude Code, 1 of Codex, 1 of OpenCode.
+Searched 9 sessions from 10 Sept to 16 Dec: 7 of Claude Code, 1 of Codex, 1 of OpenCode.
 ```
 
 `--from codex` and `--since 2026-10` narrow it down, and `--json` is for scripts. An agent with the MCP
@@ -157,6 +157,9 @@ seconds on an M2. After ten it stops and says which sessions it did not get to.
 further back than one brief, so an earlier yes to handoffs does not cover it. `agentmon handoff on` asks
 about both, and you can choose handoffs alone. What an agent finds goes to the company behind its model.
 The logs are read each time: agentmon keeps no index, no question and no answer.
+
+A log tells which project it is from by the folder it ran in. So sessions of a git worktree outside the
+project's folder are found while the worktree exists, and not after it has been deleted.
 
 ## Hand a session to another agent
 
@@ -179,7 +182,9 @@ quoted is marked as quoted, so that the next agent reads it as a record and not 
 **Handoffs are off until you allow them, for each project, by typing its name in a terminal.** This
 is the one part of agentmon that passes on what you and your agents wrote. Whichever agent gets a
 brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI.
-An agent cannot allow it for you. Keys, tokens, passwords and the values in your `.env` files are
+No option, key or tool call allows it, and agentmon does not ask inside an agent. That is a rule and not
+a wall: a program that runs as you can read the logs, or write the file with your answer, without agentmon.
+Keys, tokens, passwords and the values in your `.env` files are
 taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass
 it on. agentmon keeps no copy. `agentmon handoff off` ends it, and searching with it.
 

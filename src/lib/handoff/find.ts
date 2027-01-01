@@ -111,20 +111,28 @@ async function glimpse(file: LogFile, reader: () => SessionReader): Promise<Sess
   }
 }
 
-/** The first line that `pick` finds something in. */
+/** The first line that `pick` finds something in. A line of many megabytes, such as one with pictures, is passed over. */
 async function fromHead<T>(file: string, pick: (line: Record<string, unknown>) => T | null): Promise<T | null> {
   let text = "";
+  let huge = false;
   const source = file.endsWith(".zst") ? unzip(file) : createReadStream(file, { highWaterMark: 1 << 16 });
   try {
     for await (const chunk of source) {
       text += (chunk as Buffer).toString("utf8");
       const lines = text.split("\n");
       text = lines.pop() ?? "";
+      if (huge && lines.length) {
+        lines.shift(); // the end of it
+        huge = false;
+      }
       for (const l of lines) {
         const hit = pick(parseJson(l) ?? {});
         if (hit != null) return hit;
       }
-      if (text.length > 16 * HEAD) return null;
+      if (huge || text.length > 16 * HEAD) {
+        huge = true;
+        text = "";
+      }
     }
     return text ? pick(parseJson(text) ?? {}) : null;
   } catch {
@@ -159,10 +167,10 @@ interface Want {
   id: string;
   most: number;
   /** called for a log that does not say where it ran */
-  lost?: () => void;
+  lost?: () => unknown;
 }
 
-async function claudeLogs(project: string, { id }: Want): Promise<SessionFile[]> {
+async function claudeLogs(project: string, { id, lost }: Want): Promise<SessionFile[]> {
   const isOurs = inProject(project);
   const named = encodeProjectDir(project);
   const dirs = await fsp.readdir(PROJECTS_DIR, { withFileTypes: true }).catch(() => []);
@@ -180,6 +188,7 @@ async function claudeLogs(project: string, { id }: Want): Promise<SessionFile[]>
       }
       // Every sign of a path is a dash in a folder's name, so web-shop and web/shop share one.
       const all = await Promise.all(logs.filter((l) => path.basename(l.path).startsWith(id)).map(async (log) => ({ log, cwd: await ranIn(log) })));
+      for (const { log, cwd } of all) if (!cwd && lost && (await fromHead(log.path, (o) => (o.type === "user" ? true : null)))) lost();
       return all.filter((l): l is { log: LogFile; cwd: string } => !!l.cwd && isOurs(l.cwd));
     }),
   );
@@ -269,13 +278,13 @@ async function grokLogs(project: string, { id }: Want): Promise<SessionFile[]> {
 
 const LOGS: Record<Agent, (project: string, want: Want) => Promise<SessionFile[]>> = { claude: claudeLogs, codex: codexLogs, opencode: openCodeLogs, grok: grokLogs };
 
-/** Every session of the project whose log is left, the one last written to first. */
-export async function allLogs(dir: string, from?: Agent, id = ""): Promise<{ logs: SessionFile[]; unread: Agent[]; lost: number }> {
+/** Every session of the project whose log is left, the one last written to first. `lost` has the agent of each log that does not say where it ran. */
+export async function allLogs(dir: string, from?: Agent, id = ""): Promise<{ logs: SessionFile[]; unread: Agent[]; lost: Agent[] }> {
   const project = projectOf(dir);
   const agents = from ? [from] : (Object.keys(LOGS) as Agent[]);
   const unread: Agent[] = [];
-  let lost = 0;
-  const all = await Promise.all(agents.map((a) => LOGS[a](project, { id, most: Infinity, lost: () => lost++ }).catch(() => (unread.push(a), []))));
+  const lost: Agent[] = [];
+  const all = await Promise.all(agents.map((a) => LOGS[a](project, { id, most: Infinity, lost: () => lost.push(a) }).catch(() => (unread.push(a), []))));
   return { logs: all.flat().sort((a, b) => b.active - a.active), unread, lost };
 }
 
@@ -319,4 +328,14 @@ export function withoutCaller(all: Found[], caller?: Caller | null): Found[] {
   let mine = own.filter((f) => (caller.id ? f.id === caller.id : OURS.test(f.waitingOn ?? "")));
   if (!caller.id && !mine.length) mine = own.filter((f) => caller.since != null && f.active >= caller.since);
   return all.filter((f) => !mine.includes(f));
+}
+
+/** Tells whether a session could be the one asking. */
+export async function askedBy(dir: string, caller?: Caller | null): Promise<(l: { agent: Agent; id: string }) => boolean> {
+  if (!caller) return () => false;
+  if (caller.id) return (l) => l.agent === caller.agent && l.id === caller.id;
+  const own = await findSessions(dir, caller.agent);
+  const others = withoutCaller(own, caller);
+  const mine = new Set(own.filter((f) => !others.includes(f)).map((f) => f.id));
+  return (l) => l.agent === caller.agent && mine.has(l.id);
 }

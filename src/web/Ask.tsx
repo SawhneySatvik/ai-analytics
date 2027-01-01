@@ -127,15 +127,15 @@ function Found({ a, project, counted }: { a: Answer; project: string; counted: b
 function Searched({ s }: { s: Answers["searched"] }) {
   const { unread, unreached } = s;
   const missing = [
-    unreached && `There was no time for ${plural(unreached.sessions, "older session")}, last used ${day(unreached.from)} to ${day(unreached.to)}.`,
+    unreached && `There was no time for ${plural(unreached.sessions, s.sessions ? "older session" : "session")}, last used ${day(unreached.from)} to ${day(unreached.to)}.`,
     unread.sessions > 0 && `${plural(unread.sessions, "session")} could not be read.`,
     unread.agents.length > 0 && `The logs of ${unread.agents.map(agentLabel).join(" and ")} could not be read.`,
-    unread.lost > 0 && `${plural(unread.lost, "Codex log")} could not be searched, because ${unread.lost === 1 ? "it does" : "they do"} not say which project ${unread.lost === 1 ? "it is" : "they are"} from.`,
+    unread.lost > 0 && `${plural(unread.lost, "log")} could not be searched, because ${unread.lost === 1 ? "it does" : "they do"} not say which project ${unread.lost === 1 ? "it is" : "they are"} from.`,
     unread.lines > 0 && `${plural(unread.lines, "line")} could not be read.`,
   ].filter(Boolean);
   return (
     <p className="quiet searched">
-      {s.sessions ? `Searched ${plural(s.sessions, "session")}${s.from ? ` from ${day(s.from)} to ${day(s.to)}` : ""}: ${s.agents.map((a) => `${a.sessions} of ${agentLabel(a.agent)}`).join(", ")}.` : "There was no session to search."}{" "}
+      {s.sessions ? `Searched ${plural(s.sessions, "session")}${s.from ? ` from ${day(s.from)} to ${day(s.to)}` : ""}: ${s.agents.map((a) => `${a.sessions} of ${agentLabel(a.agent)}`).join(", ")}.` : unreached ? "No session was searched." : "There was no session to search."}{" "}
       {missing.length > 0 && <b>{missing.join(" ")}</b>} Only what was said was searched, not commands, files or reasoning.
     </p>
   );

@@ -258,7 +258,7 @@ describe("the MCP tools", () => {
     await c.ask("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "1" } });
     for (const tool of ["list_sessions", "pick_up"]) {
       const r = await c.call(tool);
-      expect(r).toMatchObject({ isError: true, text: expect.stringContaining("An agent cannot do this for them.") });
+      expect(r).toMatchObject({ isError: true, text: expect.stringContaining("An agent must leave this to them.") });
       expect(r.text).not.toContain("discount");
       for (const extra of [{ allow: true }, { consent: "yes" }, { allowed: shop }]) expect(await c.call(tool, extra)).toMatchObject({ isError: true, text: expect.stringMatching(/^arguments has no /) });
     }

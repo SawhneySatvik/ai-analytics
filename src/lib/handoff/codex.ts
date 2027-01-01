@@ -121,11 +121,14 @@ export class CodexSession implements SessionReader {
     log.runs.length = mark.runs;
   }
 
+  /** how many questions there were when it last answered */
+  private repliedTo = 0;
+
   private ask(text: string | null, id: string | null, at: number, images = 0): void {
     const { log } = this;
     const t = text?.trim();
     // Older versions log what they add themselves (<environment_context>…) as the person's turn.
-    if (!t || /^<[a-z_]+[ >]/.test(t) || /^# AGENTS\.md instructions/.test(t) || (id && this.seen.has(id))) return;
+    if (!t || /^<([a-z_]+)[ >][\s\S]*<\/\1[^>]*>$/.test(t) || /^# AGENTS\.md instructions/.test(t) || (id && this.seen.has(id))) return;
     if (id) this.seen.add(id);
     // The same prompt as an event and as an item.
     if (log.asks.at(-1)?.text === t && Math.abs(log.asks.at(-1)!.at - at) < 5000) return;
@@ -139,8 +142,10 @@ export class CodexSession implements SessionReader {
   private say(text: string | null, id: string | null, at: number): void {
     const { log } = this;
     const t = text?.trim();
-    if (!t || (id && this.seen.has(id)) || log.replies.at(-1)?.text === t) return;
+    // The same answer comes as an item and again at the end of the turn. In another turn it was said again.
+    if (!t || (id && this.seen.has(id)) || (log.replies.at(-1)?.text === t && this.repliedTo === log.asks.length)) return;
     if (id) this.seen.add(id);
+    this.repliedTo = log.asks.length;
     log.replies.push({ at, text: t });
     log.ending = "answered";
     log.error = null;

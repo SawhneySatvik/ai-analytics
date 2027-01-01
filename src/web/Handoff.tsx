@@ -10,6 +10,7 @@ import { sessionName, shortDay } from "../lib/phrases";
 import { projectDisplayName } from "../lib/projectPath";
 import { plural } from "../lib/tokenYear/words";
 import type { SessionRecord } from "../lib/types";
+import { look as lookAt } from "../lib/view";
 import { briefLines, inFolder, quoted, reaches, TAKERS, type Taker } from "./brief";
 import { askLocal, passQuestion } from "./local";
 import { go, leave, useShown } from "./nav";
@@ -163,8 +164,9 @@ const OTHERWISE: Record<"no-key" | "gone", { said: string; next: string }> = {
 };
 
 export default function Handoff() {
-  const { address, view, names } = useShown();
-  const s = view.sessions().find((x) => x.sessionId === address.open);
+  const { address, snap, view, names } = useShown();
+  // A filter may hide the session that an answer was opened from. It can be handed over all the same.
+  const s = useMemo(() => [view, lookAt(snap, {}, null)].map((v) => v.sessions().find((x) => x.sessionId === address.open)).find(Boolean), [view, snap, address.open]);
   const [asked, setAsked] = useState<Asked | null>(null);
   const id = s?.sessionId;
   const waiting = asked?.state === "off";
