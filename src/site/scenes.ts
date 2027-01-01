@@ -27,7 +27,9 @@ export function start(sky: Shown): void {
   const [first, yours] = [$(".first .say"), $(".yours .say")];
   for (const say of passes.matches ? [$(".asked .say")] : [yours, $(".asked .say")])
     gsap.fromTo(say, { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: { trigger: say, start: "top 58%", end: "top 24%", scrub: true } });
-  ScrollTrigger.create({ trigger: yours, start: () => (passes.matches ? "bottom bottom" : "top 90%"), end: () => (passes.matches ? "bottom 55%" : "top top"), onUpdate: (t) => sky.set({ top: gsap.utils.interpolate(under(first), under(yours), t.progress) }) });
+  if (!passes.matches) ScrollTrigger.create({ trigger: yours, start: "top 90%", end: "top top", onUpdate: (t) => sky.set({ top: gsap.utils.interpolate(under(first), under(yours), t.progress) }) });
+  // On a phone the words pass in front of the city. It stands small behind them, and grows with the room they leave.
+  else ScrollTrigger.create({ trigger: yours, start: "bottom bottom", end: "bottom 46%", onUpdate: (t) => sky.set({ top: Math.min(0.8, gsap.utils.interpolate(1, 0.46, t.progress) + 0.02) * innerHeight }), onLeaveBack: () => sky.set({ top: under(first) }) });
   ScrollTrigger.create({ trigger: "#ask", start: "top 24%", end: "bottom top", onEnter: ask.enter, onLeaveBack: ask.leave });
 
   gsap.matchMedia().add(
@@ -51,35 +53,38 @@ function held(): void {
   };
   const closed = "inset(0% 0% 100% 0%)";
   const open = "inset(0% 0% 0% 0%)";
-  const t = gsap.timeline({ defaults: { ease: OUT, duration: 1 }, scrollTrigger: { trigger: ".pass", start: "top top", end: "bottom bottom", scrub: 0.5, invalidateOnRefresh: true } });
+  const t = gsap.timeline({ defaults: { ease: OUT, duration: 1 }, scrollTrigger: { trigger: ".pass", start: "top 50%", end: "bottom bottom", scrub: 0.5, invalidateOnRefresh: true } });
   const bottom = (e: HTMLElement) => $(".again").clientHeight - e.offsetTop - e.offsetHeight + 8;
-  // Three times the same words, and they fall into one line.
-  t.from(slips, { clipPath: "inset(0% 100% 0% 0%)", stagger: 0.55, duration: 0.7, ease: "power1.inOut" }, 0)
-    .to(slips, { y: (_: number, e: HTMLElement) => bottom(e), x: (i: number, e: HTMLElement) => (1 - i) * (e.offsetWidth * 1.08), rotation: (i: number) => [-7, 2, 6][i], stagger: 0.12, ease: "power2.in", duration: 0.9 }, 2.2)
-    .to(slips, { opacity: 0, duration: 0.12, ease: "none" }, 3.2)
-    .fromTo(kept, { clipPath: "inset(0% 34% 0% 34%)", opacity: 0 }, { opacity: 1, duration: 0.12, ease: "none" }, 3.18)
-    .to(kept, { clipPath: open, duration: 0.8 }, 3.25)
+  const unwritten = "inset(0% 100% 0% 0%)";
+  // Hidden before the timeline, which shows them again each time it is measured anew.
+  gsap.set([...slips, ...rows.slice(1).map((r) => r.querySelector("dd")), bar], { clipPath: unwritten });
+  // Three times the same words, and they fall into one line. The first is typed while the page still moves.
+  t.fromTo(slips, { clipPath: unwritten }, { clipPath: open, stagger: 0.6, duration: 0.7, ease: "power1.inOut" }, 0)
+    .to(slips, { y: (_: number, e: HTMLElement) => bottom(e), x: (i: number, e: HTMLElement) => (1 - i) * (e.offsetWidth * 1.08), rotation: (i: number) => [-7, 2, 6][i], stagger: 0.12, ease: "power2.in", duration: 0.9 }, 2.9)
+    .to(slips, { opacity: 0, duration: 0.12, ease: "none" }, 3.9)
+    .fromTo(kept, { clipPath: "inset(0% 34% 0% 34%)", opacity: 0 }, { opacity: 1, duration: 0.12, ease: "none" }, 3.88)
+    .to(kept, { clipPath: open, duration: 0.8 }, 3.95)
     // Then a session that stops, and what the next one has to know of it.
-    .fromTo(from, { clipPath: closed }, { clipPath: open, duration: 0.8 }, 4.3)
-    .fromTo(sheet, { clipPath: closed }, { clipPath: "inset(0% 0% 84% 0%)", duration: 0.6 }, 5.1);
+    .fromTo(from, { clipPath: closed }, { clipPath: open, duration: 0.8 }, 4.1)
+    .fromTo(sheet, { clipPath: closed }, { clipPath: "inset(0% 0% 84% 0%)", duration: 0.6 }, 4.7);
   rows.forEach((row, i) => {
     const down = () => ((row.offsetTop + row.offsetHeight + 20) / sheet.offsetHeight) * 100;
-    if (i) t.to(sheet, { clipPath: () => `inset(0% 0% ${Math.max(0, 100 - down())}% 0%)`, duration: 0.5 }, 5.2 + i * 0.5).from(row.querySelector("dd")!, { clipPath: "inset(0% 100% 0% 0%)", duration: 0.6, ease: "power2.out" }, 5.25 + i * 0.5);
+    if (i) t.to(sheet, { clipPath: () => `inset(0% 0% ${Math.max(0, 100 - down())}% 0%)`, duration: 0.5 }, 4.8 + i * 0.5).fromTo(row.querySelector("dd")!, { clipPath: unwritten }, { clipPath: open, duration: 0.6, ease: "power2.out" }, 4.85 + i * 0.5);
   });
   // A key is covered the moment it is written.
-  t.fromTo(bar, { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: open, duration: 0.3, ease: MOVE }, 6.75);
+  t.fromTo(bar, { clipPath: unwritten }, { clipPath: open, duration: 0.3, ease: MOVE }, 6.35);
   // The mascot takes a copy over.
   const way = () => {
     const [a, b] = [box(sheet), box(to)];
     const y = Math.min(a.h, $(".stage").clientHeight - 130) - 86;
     return { x0: a.x + a.w - 20, x1: b.x + b.w * 0.5 - 22, y };
   };
-  t.fromTo(carrier, { autoAlpha: 0, x: () => way().x0, y: () => way().y + 20 }, { autoAlpha: 1, y: () => way().y, duration: 0.3 }, 9.1)
-    .to(carrier, { x: () => way().x1, ease: "none", duration: 1.5 }, 9.5)
-    .to(carrier, { y: () => way().y - 12, ease: "sine.inOut", duration: 0.15, repeat: 9, yoyo: true }, 9.5)
-    .fromTo(to, { clipPath: closed }, { clipPath: "inset(0% 0% 62% 0%)", duration: 0.5 }, 9.7)
-    .to(to, { clipPath: open, duration: 0.8 }, 11.1)
-    .to(carrier, { autoAlpha: 0, duration: 0.25 }, 11)
+  t.fromTo(carrier, { autoAlpha: 0, x: () => way().x0, y: () => way().y + 20 }, { autoAlpha: 1, y: () => way().y, duration: 0.3 }, 8.7)
+    .to(carrier, { x: () => way().x1, ease: "none", duration: 1.5 }, 9.1)
+    .to(carrier, { y: () => way().y - 12, ease: "sine.inOut", duration: 0.15, repeat: 9, yoyo: true }, 9.1)
+    .fromTo(to, { clipPath: closed }, { clipPath: "inset(0% 0% 62% 0%)", duration: 0.5 }, 9.3)
+    .to(to, { clipPath: open, duration: 0.8 }, 10.7)
+    .to(carrier, { autoAlpha: 0, duration: 0.25 }, 10.6)
     .to({}, { duration: 0.9 });
 }
 

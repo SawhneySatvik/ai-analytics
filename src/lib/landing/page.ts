@@ -28,7 +28,8 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 const pick = (end: "from" | "to", chosen: string) =>
   `<span class="pick"><span data-${end} aria-hidden="true">${nameOf(chosen)}</span><select class="js-only" data-pick="${end}" aria-label="${end === "from" ? "The agent you start in" : "The agent you finish in"}">${AGENTS.map((a) => `<option value="${a.id}"${a.id === chosen ? " selected" : ""}>${a.name}</option>`).join("")}</select><span class="off no-js">${nameOf(chosen)}</span></span>`;
 
-const openFolder = (kind = "") => `<a class="button${kind}" href="/spend" data-open>Open my folder</a>`;
+/** No agent runs on a phone, so there is no folder to open there. The page goes to where they are. */
+const openFolder = (kind = "") => `<a class="button${kind}" href="/spend" data-open><span class="here">Open my folder</span><span class="away">Send to my computer</span></a>`;
 
 const HERO = `<section class="beat first" aria-labelledby="title">
 <div class="in say">
@@ -46,7 +47,7 @@ const YOURS = `<section class="beat yours" id="year" aria-labelledby="year-title
 <p class="lead"><span data-whose>This is Ana’s year, and Ana is invented:</span> <b data-sum>${sumOf(year)}</b>.</p>
 <p class="soft">${howToRead(year)}</p>
 </div>
-<div class="do">${openFolder(" main")}<p class="soft" data-promise>Your own days, read in this browser. Nothing is uploaded.</p><a class="button main" href="/spend" data-more-of hidden>See all of it</a><button class="button" type="button" data-forget hidden>Forget it</button></div>
+<div class="do">${openFolder(" main")}<p class="soft" data-promise><span class="here">Your own days, read in this browser. Nothing is uploaded.</span><span class="away">Your own days are where you code. Open this page there.</span></p><a class="button main" href="/spend" data-more-of hidden>See all of it</a><button class="button" type="button" data-forget hidden>Forget it</button></div>
 <div class="whose js-only">
 <fieldset class="set" data-people><legend class="off">Whose year</legend>${INVENTED.map((p, i) => `<label><input type="radio" name="who" value="${p.id}"${i ? "" : " checked"}><span>${p.name}<i>, ${p.about}</i></span></label>`).join("")}<label hidden data-own><input type="radio" name="who" value="own"><span>Yours</span></label></fieldset>
 </div>

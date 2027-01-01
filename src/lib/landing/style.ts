@@ -13,6 +13,8 @@ main h1{--h:clamp(24px,8.4vw,92px)}
 main h1>span,main h2>span{white-space:nowrap}
 .lead{font-size:clamp(18px,1.45vw,21px);line-height:1.5;max-width:36em}
 .do{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
+.away{display:none}
+@media (hover:none) and (pointer:coarse){.here{display:none}.away{display:inline}}
 .text{min-height:44px;padding:0;border:0;background:none;font-weight:600;text-decoration:underline;text-underline-offset:.18em;text-decoration-thickness:1.5px}
 q{quotes:"“" "”"}
 kbd{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;padding:0 8px;border:1.5px solid var(--fg);border-radius:min(var(--corner),8px);font:600 15px/1 var(--text)}

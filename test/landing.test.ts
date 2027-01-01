@@ -136,3 +136,11 @@ describe("the front page", () => {
     for (const file of ["opengraph-image.png", "twitter-image.png"]) expect(size(`app/${file}`)).toEqual([1200, 630]);
   });
 });
+
+it("offers no folder on a phone, where there is none, and needs no script to know it", () => {
+  const { html } = landingPage();
+  const buttons = [...html.matchAll(/<a class="button[^"]*" href="\/spend" data-open>(.*?)<\/a>/g)].map((m) => m[1]);
+  expect(buttons.length).toBeGreaterThan(1);
+  for (const b of buttons) expect(b).toBe('<span class="here">Open my folder</span><span class="away">Send to my computer</span>');
+  expect(html).toContain("@media (hover:none) and (pointer:coarse){.here{display:none}.away{display:inline}}");
+});

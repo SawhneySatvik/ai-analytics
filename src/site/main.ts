@@ -107,15 +107,27 @@ $("[data-people]").addEventListener("change", (e) => void showYear((e.target as 
 // ── a folder of their own ────────────────────────────────────────────────────
 
 const yours = () => import("./yours");
+/** The same question as in the page's style, where the words on the button are chosen. */
+const away = matchMedia("(hover: none) and (pointer: coarse)").matches;
+async function sendOn(a: HTMLElement): Promise<void> {
+  const url = `${location.origin}/`;
+  if (navigator.share) return navigator.share({ url }).catch(() => {});
+  const text = a.querySelector(".away")!;
+  text.textContent = (await navigator.clipboard?.writeText(url).then(() => "Link copied", () => null)) ?? location.host;
+}
 for (const a of $$("[data-open]")) {
   a.setAttribute("role", "button");
+  a.addEventListener("keydown", (e) => e.key === " " && (e.preventDefault(), a.click()));
+  if (away) {
+    a.addEventListener("click", (e) => (e.preventDefault(), void sendOn(a)));
+    continue;
+  }
   // Loaded before it is pressed: a browser opens its folder window only straight from a press.
   for (const hint of ["pointerenter", "focus", "touchstart"]) a.addEventListener(hint, yours, { once: true, passive: true });
   a.addEventListener("click", (e) => {
     e.preventDefault();
     void yours().then((y) => y.open());
   });
-  a.addEventListener("keydown", (e) => e.key === " " && (e.preventDefault(), a.click()));
 }
 const holdsFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files");
 addEventListener("dragover", (e) => {
