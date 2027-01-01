@@ -1939,7 +1939,10 @@ table {
 .handoff h3 {
   margin: 0;
 }
-.detail header > .button {
+.doors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 10px;
 }
 .pass,
@@ -1964,10 +1967,145 @@ table {
 .before {
   gap: 14px;
 }
-.handoff .button.code {
+:is(.handoff, .asking) .button.code {
   max-width: 100%;
   text-align: left;
   overflow-wrap: anywhere;
+}
+.earlier {
+  grid-column: 1 / -1;
+  max-width: 300px;
+}
+.handoff:not(.small) .earlier {
+  grid-area: 2 / 2;
+  justify-self: end;
+  width: 300px;
+  margin-top: -20px;
+}
+.handoff:not(.small) .about {
+  grid-column: 1;
+}
+.earlier label,
+.question label {
+  position: relative;
+  display: block;
+}
+.earlier .icon,
+.question label .icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+.earlier input,
+.question input {
+  padding-left: 36px;
+}
+
+/* What was said in past sessions */
+.asking {
+  width: min(860px, calc(100vw - 32px));
+  max-height: min(900px, calc(100dvh - 48px));
+  /* It grows downwards as answers come, and the question stays where it is. */
+  margin-top: max(24px, 9dvh);
+}
+.question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+}
+.question > * {
+  min-height: 46px;
+}
+.question input {
+  min-height: 46px;
+  font-size: 1.0625rem;
+}
+.question .select {
+  max-width: 200px;
+}
+.looking {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.looking svg {
+  width: 36px;
+  color: var(--accent);
+}
+.answers {
+  list-style: none;
+}
+.found-words {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+.found-words .when {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+}
+.found-words .words {
+  display: grid;
+  gap: 8px;
+}
+.by {
+  color: var(--muted);
+}
+.asking blockquote {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.asking blockquote + blockquote {
+  padding-left: 16px;
+  border-left: 2px solid var(--accent);
+}
+.asking blockquote b {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+.asking blockquote mark {
+  padding: 1px 4px;
+  border-radius: 1px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.8125em;
+}
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+.around {
+  display: grid;
+  gap: 14px;
+  margin: 6px 0;
+  padding: 16px 18px;
+  list-style: none;
+  border-radius: 3px;
+  background: var(--panel);
+}
+.around blockquote {
+  font-size: 0.9375rem;
+}
+.around li:not([data-here], .quiet) {
+  color: var(--muted);
+}
+.searched {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.none {
+  max-width: 60ch;
+  font-size: 1.0625rem;
 }
 .passing {
   position: relative;
@@ -2062,6 +2200,29 @@ table {
   }
   .handoff .paper {
     grid-area: auto;
+  }
+  .handoff:not(.small) :is(.about, .earlier) {
+    grid-area: auto;
+    justify-self: stretch;
+    width: auto;
+    margin-top: -8px;
+  }
+  .question {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .question label {
+    grid-column: 1 / -1;
+  }
+  .question .select {
+    max-width: none;
+  }
+  .found-words {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .found-words .when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
   }
   /* Short enough that the button after it is never a long way off. */
   .slip {

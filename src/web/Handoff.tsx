@@ -11,8 +11,8 @@ import { projectDisplayName } from "../lib/projectPath";
 import { plural } from "../lib/tokenYear/words";
 import type { SessionRecord } from "../lib/types";
 import { briefLines, inFolder, quoted, reaches, TAKERS, type Taker } from "./brief";
-import { pageKey } from "./key";
-import { leave, useShown } from "./nav";
+import { askLocal, passQuestion } from "./local";
+import { go, leave, useShown } from "./nav";
 import { CopyThis, Dialog, Icon, Mascot, Segmented } from "./parts";
 import { system } from "./places";
 
@@ -34,15 +34,13 @@ type Asked =
   | { state: "failed"; message: string };
 
 async function askForBrief(id: string): Promise<Asked> {
-  const res = await fetch(`/api/v1/handoff/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${await pageKey()}` }, cache: "no-store" }).catch(() => null);
-  if (!res) return { state: "failed", message: "agentmon is no longer running. Start it again with npx agentmon@latest web." };
-  const body = (await res.json().catch(() => null)) as (Brief & { error?: { code: string; message: string; project?: string } }) | null;
-  if (res.ok && body) return { state: "ready", brief: body };
-  const e = body?.error;
-  if (e?.code === "handoff_not_allowed") return { state: "off", project: e.project ?? "" };
-  if (e?.code === "unauthorized") return { state: "no-key" };
-  if (e?.code === "no_log" || e?.code === "not_found") return { state: "gone" };
-  return { state: "failed", message: e?.message ?? `agentmon answered with error ${res.status}.` };
+  const r = await askLocal<Brief>(`/handoff/${encodeURIComponent(id)}`);
+  if (!r) return { state: "gone" };
+  if (!("refused" in r)) return { state: "ready", brief: r };
+  if (r.refused === "handoff_not_allowed") return { state: "off", project: r.project ?? "" };
+  if (r.refused === "unauthorized") return { state: "no-key" };
+  if (r.refused === "no_log" || r.refused === "not_found") return { state: "gone" };
+  return { state: "failed", message: r.message };
 }
 
 /** Everything in it is text. What was taken out is a black bar with its name on it. Under it, how much of it is out of sight. */
@@ -150,7 +148,7 @@ function Off({ s, project }: { s: SessionRecord; project: string }) {
       <p>
         Turning handoffs on sends nothing by itself. It covers every session in {name}. An agent connected to agentmon’s MCP server can then take a brief without asking you again, until you run <code>npx agentmon handoff off</code> in its folder.
       </p>
-      <p>To turn them on, run this in a terminal. It asks you to type the project’s name.</p>
+      <p>To turn them on, run this in a terminal. It asks you to type the project’s name, and whether agentmon may search all past sessions there too.</p>
       <CopyThis text={inFolder(project, "npx agentmon@latest handoff on", WINDOWS)} />
       <p className="quiet" role="status">
         Once you have done that, the brief appears here.
@@ -189,6 +187,21 @@ export default function Handoff() {
       <p className="quiet about">
         {sessionName(s)}. {sourceLabel(s.source)}, {names.get(s.projectPath) ?? s.projectName}, {shortDay(s.lastTs)}
       </p>
+      <form
+        className="earlier"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          passQuestion(String(new FormData(e.currentTarget).get("question") ?? "").trim());
+          go({ over: "ask" });
+        }}
+      >
+        <label>
+          <span className="off">Ask this project’s past sessions</span>
+          <Icon name="find" />
+          <input className="field-input" name="question" placeholder="Ask past sessions" autoComplete="off" />
+        </label>
+      </form>
       {!asked && <p role="status">Reading its log…</p>}
       {asked?.state === "ready" && <Ready s={s} brief={asked.brief} />}
       {asked?.state === "off" && <Off s={s} project={asked.project} />}

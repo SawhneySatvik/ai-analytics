@@ -47,7 +47,8 @@ let shop: string;
 let port: number;
 let key: string;
 const talk = (agent: number) => ({ ...WORK(shop, NOON + agent * 1e6), id: `${agent}f9b2c1e-1111-4222-8333-444455556666` });
-const allow = () => writeFileSync(join(home, ".agentmon/handoff.json"), JSON.stringify({ version: 1, projects: { [shop]: { since: "2026-12-30T00:00:00.000Z" } } }));
+const allow = (what: "handoff" | "ask" = "handoff") =>
+  writeFileSync(join(home, ".agentmon/handoff.json"), JSON.stringify(what === "ask" ? { version: 2, projects: { [shop]: { handoff: "2026-12-30T00:00:00.000Z", ask: "2026-12-30T00:00:00.000Z" } } } : { version: 1, projects: { [shop]: { since: "2026-12-30T00:00:00.000Z" } } }));
 
 beforeAll(async () => {
   home = realpathSync(newHome());
@@ -75,7 +76,7 @@ async function get(path: string, status = 200): Promise<any> {
 }
 
 describe("who gets an answer", () => {
-  const ALL = ["/sessions", "/sessions/x", "/usage", "/handoff/x", "/events", "/nothing"];
+  const ALL = ["/sessions", "/sessions/x", "/usage", "/handoff/x", "/ask?q=x&project=/x", "/ask/x?project=/x", "/events", "/nothing"];
 
   it("nobody without the key", async () => {
     for (const path of ALL) {
@@ -128,7 +129,7 @@ describe("the answers", () => {
     const r = await ask(port, "/api/v1/openapi.json");
     expect(JSON.parse(r.body)).toEqual(openapi);
     expect(openapi.openapi).toBe("3.1.0");
-    expect(Object.keys(openapi.paths)).toEqual(["/sessions", "/sessions/{id}", "/usage", "/handoff/{id}", "/events", "/openapi.json"]);
+    expect(Object.keys(openapi.paths)).toEqual(["/sessions", "/sessions/{id}", "/usage", "/handoff/{id}", "/ask", "/ask/{place}", "/events", "/openapi.json"]);
     for (const [, name] of JSON.stringify(openapi).matchAll(/#\/components\/schemas\/(\w+)/g)) expect(schemas).toHaveProperty(name);
     const ids = Object.values(openapi.paths).map((p) => p.get.operationId);
     expect(new Set(ids).size).toBe(ids.length);
@@ -178,11 +179,11 @@ describe("the answers", () => {
   });
 
   it("turn away what they cannot use", async () => {
-    for (const path of ["/sessions?limit=0", "/sessions?limit=1000", "/sessions?limit=ten", "/sessions?offset=-1", "/sessions?agent=cursor", "/sessions?source=claude", "/usage?by=hour", "/usage?from=soon", "/usage?from=2026-02-30", "/sessions/x?by=day", "/handoff/x?tokens=5", "/handoff/x?allow=true"]) {
+    for (const path of ["/sessions?limit=0", "/sessions?limit=1000", "/sessions?limit=ten", "/sessions?offset=-1", "/sessions?agent=cursor", "/sessions?source=claude", "/usage?by=hour", "/usage?from=soon", "/usage?from=2026-02-30", "/sessions/x?by=day", "/handoff/x?tokens=5", "/handoff/x?allow=true", "/ask", "/ask?q=redis", "/ask?project=/x", "/ask?q=redis&project=shop", "/ask?q=redis&project=/x&allow=true", "/ask?q=redis&project=/x&agent=cursor", "/ask?q=redis&project=/x&from=soon", "/ask/x", "/ask/x?project=/x&q=redis"]) {
       const { error } = await get(path, 400);
       expect(error.code, path).toBe("bad_request");
     }
-    for (const path of ["/", "/session", "/sessions/a/b", "/usage/x", "/events/x", "/handoff", "/__proto__"]) expect((await ask(port, `/api/v1${path}`, { authorization: `Bearer ${key}` })).status, path).toBe(404);
+    for (const path of ["/", "/session", "/sessions/a/b", "/usage/x", "/events/x", "/handoff", "/ask/a/b", "/__proto__"]) expect((await ask(port, `/api/v1${path}`, { authorization: `Bearer ${key}` })).status, path).toBe(404);
     expect((await ask(port, "/api/v1/sessions/%E0%A4%A", { authorization: `Bearer ${key}` })).status).toBe(400);
   });
 });
@@ -222,6 +223,47 @@ describe("a handoff", () => {
     await get(`/handoff/${t.id}`);
     rmSync(claudeFile(home, t));
     expect((await get(`/handoff/${t.id}`, 404)).error).toMatchObject({ code: "no_log", message: expect.stringContaining("is gone") });
+  });
+});
+
+describe("asking past sessions", () => {
+  const at = (path: string, q: Record<string, string>) => `${path}?${new URLSearchParams({ project: shop, ...q })}`;
+
+  it("is refused until the person allows it in a terminal, also where handoffs are allowed", async () => {
+    allow();
+    const { error } = await get(at("/ask", { q: "discount code" }), 403);
+    expect(error).toMatchObject({ code: "ask_not_allowed", project: shop, howToAllow: [`cd ${JSON.stringify(shop)}`, "npx agentmon handoff on"] });
+    expect(JSON.stringify(error)).not.toContain("discount");
+    rmSync(join(home, ".agentmon/handoff.json"));
+    expect((await get(at("/ask/1f9b2c@10:00", {}), 403)).error.code).toBe("handoff_not_allowed");
+  });
+
+  it("gives what the command and the MCP tool give", async () => {
+    allow("ask");
+    const r = await get(at("/ask", { q: "round half up" }));
+    const { version, ...command } = JSON.parse(run(home, ["ask", "round half up", "--json"], { cwd: shop }).out);
+    expect(version).toBe(1);
+    expect(r.answers.map((a: any) => [a.source, a.who, a.quote])).toEqual(command.answers.map((a: any) => [a.source, a.who, a.quote]));
+    expect(r.answers[0]).toMatchObject({ who: "person", quote: "Round half up, not half to even." });
+    expect(r.answers[0].also).toHaveLength(2); // the same words to the other two agents
+    expect(r.searched.sessions).toBe(command.searched.sessions);
+    const c = connect(home, { cwd: shop });
+    const { text } = await c.call("ask_sessions", { question: "round half up" });
+    for (const a of r.answers) expect(text).toContain(`${a.source} `);
+    await c.close();
+    expect((await get(at("/ask", { q: "round half up", agent: "codex" }))).answers.map((a: any) => a.agent)).toEqual(["codex", "codex"]);
+    const none = await get(at("/ask", { q: "flamingo", from: "2026-12-30" }));
+    expect([none.answers, none.searched.sessions > 0]).toEqual([[], true]);
+    expect((await get(at("/ask", { q: "why did we?" }), 400)).error.message).toContain("Add one that would have been said at the time");
+  });
+
+  it("opens the place of an answer", async () => {
+    allow("ask");
+    const { answers } = await get(at("/ask", { q: "coupons table", agent: "claude" }));
+    const p = await get(at(`/ask/${encodeURIComponent(answers[0].place)}`, {}));
+    expect(p).toMatchObject({ agent: "claude", session: answers[0].session, project: shop });
+    expect(p.said.find((s: any) => s.here).text).toBe("Add a discount code field to the checkout page. Codes come from the coupons table.");
+    await get(at("/ask/ffffff@10:00", {}), 404);
   });
 });
 

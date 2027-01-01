@@ -98,8 +98,18 @@ Your own programs can read the same at `/api/v1`, with the key in `~/.agentmon/a
 curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4477/api/v1/usage?by=month"
 ```
 
-There are `/sessions`, `/sessions/:id`, `/usage`, `/handoff/:id` and `/events`, a stream of changes.
+There are `/sessions`, `/sessions/:id`, `/usage`, `/handoff/:id`, `/ask` and `/events`, a stream of changes.
 `/api/v1/openapi.json` describes them.
+
+## Ask your past sessions
+
+```bash
+npx agentmon@latest ask "why did we drop redis"
+```
+
+Gives the exact words, with who said them, to which agent, when, and a command that opens that place. It looks through what you typed, your answers to questions, plans you agreed to and what the agents wrote to you, in every session of this project whose log is left. It is a search for words: no model, no index and no network. `--from codex`, `--since 2026-10` and `--json` do what they say. An agent with the MCP server has it as `ask_sessions`, and `agentmon web` has it next to "Hand this to another agent".
+
+**It is off until you allow it, for each project, with `agentmon handoff on`.** An earlier yes to handoffs does not cover it, because it reaches further back than one session. What an agent finds goes to the company behind its model. Neither the question nor the answer is kept.
 
 ## Hand a session to another agent
 
@@ -133,6 +143,7 @@ agentmon month [options]    the same for a month
 agentmon web [options]      the dashboard in your browser; --port, --no-open
 agentmon doctor             what the numbers cover, and what they leave out
 agentmon ledger             the record that outlives your logs: read, daily, on, off, delete
+agentmon ask "..."          what was said in this project's past sessions; --from, --since, --open
 agentmon handoff            a brief of a session, for another agent to carry on; list, on, off
 agentmon mcp                figures for your coding agent, over MCP
 agentmon serve              answers your own apps with the agents you have; --claude, --port
@@ -179,7 +190,7 @@ The ledger holds token counts, times, project folders, session titles, and the n
 
 Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards, to the agent that asked or to a program you gave its key. It writes the cards you ask for, and in `~/.agentmon` its own record, its keys, what you allowed and what answers of `agentmon serve` used. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
 
-What an agent is told becomes part of its conversation and goes to the company behind its model. Answers about usage hold totals, dates and model names. A handoff holds text from your session, which is why it is off until you allow it for that project. While `agentmon serve` runs, what your app asks goes the same way, through the agent that answers; agentmon keeps neither the prompt nor the answer.
+What an agent is told becomes part of its conversation and goes to the company behind its model. Answers about usage hold totals, dates and model names. A handoff and an answer from your past sessions hold text from them, which is why both are off until you allow them for that project. While `agentmon serve` runs, what your app asks goes the same way, through the agent that answers; agentmon keeps neither the prompt nor the answer.
 
 ## Author
 

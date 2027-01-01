@@ -50,9 +50,10 @@ it. Figures are self-reported.
 | MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
 
 The MCP server has six tools about usage: `token_year`, `render_card`, `share_link`,
-`usage_summary`, `what_drove_spend` and `compare_periods`. Two more, `list_sessions` and
-`pick_up`, [hand a session over](#hand-a-session-to-another-agent). `npx agentmon mcp --help`
-has the OpenCode settings.
+`usage_summary`, `what_drove_spend` and `compare_periods`. `ask_sessions` [looks up what was
+said before](#ask-your-past-sessions), and `list_sessions` and `pick_up`
+[hand a session over](#hand-a-session-to-another-agent). `npx agentmon mcp --help` has the
+OpenCode settings.
 
 ## agentmon, for the rest of the year
 
@@ -102,6 +103,8 @@ curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4
 | `/api/v1/sessions/:id` | one session by model and tool |
 | `/api/v1/usage` | tokens and list prices; `by=day`, `month`, `model`, `agent` or `project` |
 | `/api/v1/handoff/:id` | a brief, for projects where you allowed handoffs |
+| `/api/v1/ask` | what was said in past sessions, for projects where you allowed searching; `q`, `project`, `agent`, `from` |
+| `/api/v1/ask/:place` | what was said around one place that an answer names; `project` |
 | `/api/v1/events` | a stream that says which sessions were written to |
 
 [`docs/openapi.json`](docs/openapi.json) describes it all, and the server hands it out at
@@ -120,6 +123,40 @@ here". A browser cannot read OpenCode's database; the command can.
 ### In your terminal
 
 It needs a window of at least 60 by 16. Keys and options are in [`cli/README.md`](cli/README.md).
+
+## Ask your past sessions
+
+"Why did we drop Redis?" You told one of your agents, some weeks ago. In the project's folder:
+
+```bash
+npx agentmon@latest ask "why did we drop redis"
+```
+
+You get the exact words, with who said them, to which agent, when, and a command that opens that place
+in its session:
+
+```
+[codex 7f3a21, 14 Oct 16:20] You wrote to Codex:
+> Then let's drop Redis. The cache is cold after every deploy, and Postgres is fast enough.
+More of it: npx agentmon ask --open 7f3a21@16:20
+
+Searched 9 sessions from 10 Sep to 16 Dec: 7 of Claude Code, 1 of Codex, 1 of OpenCode.
+```
+
+`--from codex` and `--since 2026-10` narrow it down, and `--json` is for scripts. An agent with the MCP
+server can look for itself before it asks you again, and `agentmon web` has the same search next to
+"Hand this to another agent".
+
+It looks through what you typed, your answers to an agent's questions, plans you agreed to and what
+the agents wrote to you, in every session of that project whose log is left. Not commands, files or
+reasoning. It is a search for words and no model takes part, so use words that would have been said.
+When nothing fits, it says so and says what it searched. 200 sessions or 500 MB of logs take one to two
+seconds on an M2. After ten it stops and says which sessions it did not get to.
+
+**Searching is off until you allow it, for each project, by typing its name in a terminal.** It reaches
+further back than one brief, so an earlier yes to handoffs does not cover it. `agentmon handoff on` asks
+about both, and you can choose handoffs alone. What an agent finds goes to the company behind its model.
+The logs are read each time: agentmon keeps no index, no question and no answer.
 
 ## Hand a session to another agent
 
@@ -144,7 +181,7 @@ is the one part of agentmon that passes on what you and your agents wrote. Which
 brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI.
 An agent cannot allow it for you. Keys, tokens, passwords and the values in your `.env` files are
 taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass
-it on. agentmon keeps no copy. `agentmon handoff off` ends it.
+it on. agentmon keeps no copy. `agentmon handoff off` ends it, and searching with it.
 
 | | Read | Start with `--to` |
 | --- | --- | --- |
@@ -231,7 +268,8 @@ works: change `baseURL`, the key and the model's name.
   dollar total; it is never counted as $0.
 
 - **Handoffs** (`src/lib/handoff/`) read one session again, from its own log, when a brief is asked
-  for. Nothing from it goes into the ledger.
+  for, and **asking** (`src/lib/ask/`) reads every session of the project. Nothing from either goes into
+  the ledger.
 - **Answers for apps** (`cli/src/serve/`) come from the agents' own programs. What they used is in
   `~/.agentmon/serve`, one line for each request, and shows up as "agentmon serve" and nowhere else:
   the agents are told to save no session.
