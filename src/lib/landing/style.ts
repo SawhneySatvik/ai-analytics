@@ -126,7 +126,7 @@ main h2{--h:clamp(24px,9.1vw,46px)}
 .first{min-height:0;padding-bottom:54vh;padding-bottom:54svh}
 .first .say{padding-bottom:18px;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
 }
-@media (min-width:821px) and (max-width:1180px){.asked .say>:not(h2){max-width:46vw}}
+@media (min-width:821px) and (max-width:1180px){.asked .say>:not(h2){max-width:46vw}.said{max-width:calc(54vw - 60px)}}
 @media (prefers-reduced-motion:reduce){
 .sky canvas{position:relative}
 html.js .own{display:block}.first .own{display:none}

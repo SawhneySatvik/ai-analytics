@@ -7,19 +7,24 @@ import { ingestSourceFiles } from "@/lib/browser/loaders";
 import { decodeYear, encodeYear } from "@/lib/cards/code";
 import { toShared } from "@/lib/cards/shared";
 import pictures from "@/lib/landing/pictures.json";
-import { drawPicture, planFor } from "@/lib/picture";
+import { drawPicture, planFor, type Scene } from "@/lib/picture";
 import { traitsOf } from "@/lib/picture/creature";
 import { lastYearOf, pictureOf, pictureOfShared } from "@/lib/picture/from";
 import { SvgPen } from "@/lib/picture/pen";
 import { drawRoll } from "@/lib/picture/roll";
 import { pack, unpack, type PackedYear, type PictureYear } from "@/lib/picture/year";
-import { LOOKS } from "@/lib/themes";
+import { readStats, recordOf, rowsOf, type Reading } from "@/lib/reported";
+import { finalizeSnapshot } from "@/lib/snapshot";
+import { mergeFiles } from "@/lib/sources/merge";
+import { LOOKS, lookOf, type LookId } from "@/lib/themes";
 import { buildTokenYear } from "@/lib/tokenYear/build";
 import { parsePeriod } from "@/lib/tokenYear/period";
 import type { Snapshot } from "@/lib/types";
 import { PROFILES, synthesize } from "../scripts/synth";
 import { hostileSnapshot } from "./support/hostile";
+import { claude, claudeUsage, reply } from "./support/logs";
 import { someone } from "./support/people";
+import { statsText } from "./support/stats";
 
 const invented = Object.fromEntries(Object.entries(pictures as unknown as Record<string, PackedYear>).map(([id, p]) => [id, unpack(p)])) as Record<"ana" | "mia" | "kai", PictureYear>;
 const linked = [1, 2, 3].map((n) => pictureOfShared(decodeYear(encodeYear(someone(n))!)!));
@@ -63,16 +68,38 @@ it("finds the last year of a very long history", () => {
 it("is the same animal on a card, in a link and on the site", async () => {
   // A link knows less: a day in 31 steps, whether most of it was late, and no model's part.
   const period = parsePeriod("2026", Date.parse("2027-01-15T12:00:00Z"))!;
-  const files = [...synthesize(PROFILES.typical)].map(([relPath, text]) => ({ relPath, open: async () => new Blob([text]) }));
-  const ana = await ingestSourceFiles(files);
+  const people = await Promise.all([PROFILES.typical, PROFILES.bursts, PROFILES.small].map((p) =>
+    ingestSourceFiles([...synthesize(p)].map(([relPath, text]) => ({ relPath, open: async () => new Blob([text]) })))));
   // The same year with two replies of five at another hour, so that days are partly late.
-  const at = (hour: number) => ({ ...ana, messages: ana.messages.map((m, i) => (i % 5 < 2 ? { ...m, ts: new Date(m.ts).setHours(hour) } : m)) });
-  for (const snap of [ana, at(13), at(22), hostileSnapshot(), hostileSnapshot(true)]) {
+  const at = (snap: Snapshot, hour: number) => ({ ...snap, messages: snap.messages.map((m, i) => (i % 5 < 2 ? { ...m, ts: new Date(m.ts).setHours(hour) } : m)) });
+  for (const snap of [...people.flatMap((p) => [p, at(p, 13), at(p, 22)]), hostileSnapshot(), hostileSnapshot(true)]) {
     // A card counts models with names that are not public as one, and the site tells them apart.
     const known = snap.messages.every((m) => !m.model.includes("zebra")) ? {} : { teeth: 0, stripes: [] };
     const link = pictureOfShared(decodeYear(encodeYear(toShared(buildTokenYear(snap, period), null)!)!)!);
     expect({ ...traitsOf(pictureOf(snap, period)), ...known }).toEqual({ ...traitsOf(link), ...known });
   }
+});
+
+it("calls a day late where a card does, also a day that only Claude Code knows all of", () => {
+  // What the logs hold at noon and at night, and what Claude Code counted: up to half more, half, over half.
+  const day = (d: number, noon: number, night: number, counted: number) => ({ d, noon, night, counted });
+  const days = [day(1, 0, 2000, 3000), day(2, 0, 2600, 5200), day(3, 0, 3100, 6300), day(4, 1700, 1700, 3400), day(5, 2301, 2299, 4600), day(6, 1899, 2301, 8300), day(7, 28_889, 0, 28_889)];
+  const when = (d: number, hour: number) => ({ timestamp: new Date(2026, 6, d, hour).toISOString() });
+  const rows = days.flatMap(({ d, noon, night }) => [
+    ...(noon ? [reply(`n${d}`, claudeUsage({ in: noon, out: 0 }), { line: when(d, 12), model: "claude-opus-5-5" })] : []),
+    ...(night ? [reply(`e${d}`, claudeUsage({ in: night, out: 0 }), { line: when(d, 22), model: "claude-opus-5-5" })] : []),
+  ]);
+  const stats = statsText({ days: Object.fromEntries(days.map((d) => [`2026-07-0${d.d}`, { "claude-opus-5-5": d.counted }])), since: "2026-07-01", upto: "2026-07-07" });
+  const snap = finalizeSnapshot([mergeFiles([claude(...rows)], { history: [], stats: recordOf(rowsOf(readStats(stats, 1) as Reading)) })]);
+  const period = parsePeriod("2026", Date.parse("2027-01-15T12:00:00Z"))!;
+  const late = (y: PictureYear) => y.days.filter(Boolean).map((d) => d!.late > 0.5);
+  const here = pictureOf(snap, period);
+  expect(here.days.filter(Boolean).map((d) => d!.t)).toEqual([3000, 5200, 6300, 3400, 4600, 8300, 28_889]);
+  expect(late(here)).toEqual([true, true, false, false, false, true, false]);
+  const shared = pictureOfShared(toShared(buildTokenYear(snap, period), null)!);
+  expect(late(shared)).toEqual(late(here));
+  // An ordinary day is 18% of the busiest here, and in steps the antennae come out one shorter.
+  expect(traitsOf(here)).toEqual(traitsOf(shared));
 });
 
 it("draws a year of one day as one day, not as a wall", () => {
@@ -85,6 +112,33 @@ it("draws a year of one day as one day, not as a wall", () => {
     return Math.max(...boxes);
   };
   for (const id of ["hatch", "tune"] as const) expect(widest(id, oneDay), id).toBeLessThan(120);
+});
+
+/** Everything that is filled, where and in which color. */
+function boxesOf(id: LookId, y: PictureYear, w: number, h: number, scene: Scene) {
+  const boxes: { x: number; top: number; w: number; fill: unknown }[] = [];
+  const pen = new SvgPen();
+  const fill = pen.fillRect.bind(pen);
+  pen.fillRect = (x, top, bw, bh) => (boxes.push({ x: x + bw / 2, top, w: bw, fill: pen.fillStyle }), fill(x, top, bw, bh));
+  return { boxes, drawn: drawPicture(pen, id, y, w, h, scene) };
+}
+
+it("draws the day that was asked for where it says that it is, also on the way there", () => {
+  for (const id of ["hatch", "tune"] as const) for (const from of [undefined, [200, 0], [200, 0.5], [200, 1]] as const) {
+    const focus = 120 + invented.ana.days.slice(120).findIndex(Boolean);
+    const { boxes, drawn } = boxesOf(id, invented.ana, 1280, 720, { stage: "hero", zoom: 1, focus, from, glow: [focus], anchor: [0.72, 0.96], walker: null });
+    const { colors } = lookOf(id);
+    const asked = boxes.filter((b) => b.fill === (id === "hatch" ? colors.spot : colors.fg) && b.w > 2.5 && b.w < 30);
+    expect(asked.some((b) => Math.abs(b.x - drawn.at(focus).x) < 3), `${id} from ${from}: drawn at ${asked.map((b) => Math.round(b.x))}, said ${Math.round(drawn.at(focus).x)}`).toBe(true);
+  }
+});
+
+it("puts a bar for every day under an animal that is on a page of its own", () => {
+  const { colors } = lookOf("hatch");
+  for (const y of [invented.ana, linked[0]]) {
+    const bars = (days: boolean) => boxesOf("hatch", y, 600, 300, { stage: "fill", days, months: false }).boxes.filter((b) => b.fill === colors.rest).length;
+    expect(bars(true) - bars(false)).toBe(y.days.filter(Boolean).length);
+  }
 });
 
 it("brings the day that was asked for to the same place in every look, and the next one after it", () => {

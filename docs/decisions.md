@@ -959,8 +959,9 @@ keyboard on the look that is worn, and it does not fold while it is in use.
 
 **An animal is made only from what a link says too.** The site knows each model's part, every hour and every
 token, and a link does not. For a while the site used all of that, so one person had two animals. Now its
-stripes are all as high as each other, and its eyes and antennae come from days in 31 steps. One
-difference stays: a card counts models whose names are not public as one.
+stripes are all as high as each other, and its eyes and antennae come from days in 31 steps. Two
+differences stay. A card counts models whose names are not public as one. And a browser cannot open OpenCode’s
+database, so somebody who uses it gets the whole animal from the command.
 
 **An answer never stands on the question.** In the looks without a city the camera had nothing to move, so
 the answer about a day in May covered the buttons. There the days now move as a city does: the one that was

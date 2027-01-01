@@ -8,6 +8,9 @@ export type Who = "ana" | "mia" | "kai" | "own";
 const ana = unpack(JSON.parse(document.getElementById("ana")!.textContent) as PackedYear);
 const known = new Map<Who, PictureYear>([["ana", ana]]);
 let now: Who = "ana";
+/** Whose was shown when a folder was opened, and whether it is still being read. */
+let before: Who = "ana";
+let reading = false;
 
 export const example = ana;
 export const who = () => now;
@@ -35,7 +38,15 @@ export function onOwn(f: () => void): void {
 export function dropOwn(): void {
   known.delete("own");
   offer();
-  if (now === "own") void showYear("ana");
+  reading = false;
+  if (now === "own") void showYear(before === "own" ? "ana" : before);
+}
+
+/** Reading another folder came to nothing: the visitor's year is what it was, and whoever was shown is shown again. */
+export function backTo(own: PictureYear): Promise<void> {
+  known.set("own", own);
+  reading = false;
+  return before === "own" ? showYear("own", own) : showYear(before);
 }
 
 export async function showYear(id: Who, own?: PictureYear, rising = false): Promise<void> {
@@ -48,6 +59,8 @@ export async function showYear(id: Who, own?: PictureYear, rising = false): Prom
     for (const k of ["mia", "kai"] as const) known.set(k, unpack(all[k]));
   }
   if (now === id && !own) return;
+  if (id === "own" && (now !== "own" || (rising && !reading))) before = now;
+  reading = rising;
   now = id;
   for (const draw of draws) draw(year(), now, rising);
 }

@@ -19,6 +19,7 @@ export function asking(behind: Shown) {
   const also = $("[data-also]");
   const next = $<HTMLButtonElement>("[data-next]");
   const say = $(".asked .say");
+  const box = $(".asked .typed");
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-question]")];
   const sky = calm.matches ? show($<HTMLCanvasElement>(".asked .own"), example, { stage: "hero", foot: 78 }) : behind;
   let here = false;
@@ -37,7 +38,9 @@ export function asking(behind: Shown) {
     const [w, h] = [card.offsetWidth, card.offsetHeight];
     const wide = innerWidth > 820;
     const highest = wide ? 20 : say.offsetTop + say.offsetHeight + 8;
-    const left = Math.max(16, Math.min(hold.clientWidth - w - 16, at.x - w * (wide ? 0.42 : 0.5)));
+    // Never over the question, and as near to its building as that allows.
+    const clear = wide ? box.getBoundingClientRect().right - hold.getBoundingClientRect().left + 12 : 16;
+    const left = Math.max(clear, Math.min(hold.clientWidth - w - 16, at.x - w * (wide ? 0.42 : 0.5)));
     const roof = at.y + ahead;
     const top = Math.max(highest, roof - h - (wide ? 40 : 18));
     card.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;

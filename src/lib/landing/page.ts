@@ -198,7 +198,7 @@ const QA: [q: string, a: string][] = [
   ["What does it read?", "The session logs that Claude Code, Codex and OpenCode already write on your computer, and the daily count that Claude Code keeps. For a handoff it also reads git, and for a handoff or a search your project’s <code>.env</code> files, only to take their values out of the text. To find rules you have written down already, it reads <code>CLAUDE.md</code> and <code>AGENTS.md</code>. It never reads a login. On this site, your browser reads only the folder you open."],
   [
     "What leaves my computer?",
-    `agentmon uploads nothing, and there is no account and no analytics. Text leaves only through an agent. In a project where you allowed it, an agent that has agentmon’s tools can take a brief or search your sessions without asking you again, and what it reads goes to the company behind its model. So does a prompt you send to the test address. A link to your year holds its totals, and whoever opens it passes them through this site’s host. <a href="${GITHUB_REPO}">The source is public.</a>`,
+    `agentmon uploads nothing, and there is no account and no analytics. Text leaves only through an agent, which sends what it reads to the company behind its model. Once you allow a project, any agent on this computer can take a brief of it or search it without asking you again. An agent with agentmon’s tools can also read your totals and model names, and, if it asks, the names of your projects, skills and servers. A prompt you send to the test address goes to the company behind that model. A link to your year holds its totals, and whoever opens it passes them through this site’s host. <a href="${GITHUB_REPO}">The source is public.</a>`,
   ],
   ["Which agents does it work with?", "Claude Code, Codex and OpenCode, in every direction. A browser cannot open OpenCode’s database, so for that you need the command."],
   ["What is in a handoff?", "About 2,000 tokens, made from the log: what you asked for in your words, what was decided, which files changed, how the tests ended, what failed and what is left. Each quote says where it is from, and you can open that place. What the log does not hold is listed as missing."],
@@ -213,7 +213,7 @@ const QUESTIONS = `<section class="quest" id="questions" aria-labelledby="questi
 
 const END = `<section class="end" aria-labelledby="end-title">
 <div class="in say"><h2 id="end-title">${lines("It stays on", "your computer.")}</h2>
-<p class="lead">agentmon reads your logs where they are, uploads nothing and needs no account. An agent sends what it reads to the company behind its model, so it gets a brief or an answer only in a project where you allowed it.</p>
+<p class="lead">agentmon reads your logs where they are, uploads nothing and needs no account. An agent sends what it reads to the company behind its model, so it gets briefs and answers only from projects you allowed.</p>
 <div class="do">${command("npx agentmon")}${openFolder()}</div></div>
 <canvas aria-hidden="true"></canvas>
 </section>`;

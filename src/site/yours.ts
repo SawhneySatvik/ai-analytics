@@ -13,7 +13,7 @@ import { chooseFolder, forget, readDropped, readFiles, start, stop, supportsPick
 import { FOLDER, HIDDEN, STEPS, THEN, where } from "../web/places";
 import { current, set, subscribe } from "../web/state";
 import { calm } from "./picture";
-import { dropOwn, hasOwn, showYear } from "./year";
+import { backTo, dropOwn, hasOwn, showYear } from "./year";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const opener = $<HTMLDialogElement>("#opener");
@@ -74,10 +74,11 @@ subscribe(() => {
   found(finding);
   // Stopped, or it came to nothing: then what had been built of it goes back to what was there before.
   if (snap === was && (reading || !partly)) return;
+  const kept = snap === was;
   was = snap;
   partly = false;
   shown = new Map();
-  if (snap) void showYear("own", yearIn(snap));
+  if (snap) void (kept ? backTo(yearIn(snap)) : showYear("own", yearIn(snap)));
   else if (hasOwn()) dropOwn();
 });
 
