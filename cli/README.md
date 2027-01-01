@@ -25,7 +25,7 @@ npx agentmon@latest handoff --to codex   # the same, and start Codex with it
 
 Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to another agent" next to a session in `agentmon web`. The brief holds what you asked for, what was decided, files changed, commands and tests with how they ended, what failed, what is unfinished and git as it is now, in about 2,000 tokens. No model writes it. In front of each quote is where it is from, such as `[claude 0f9b2c, 18 Dec 16:28]`, and `agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"` shows that place. A question that was asked again in the same words stands there with both answers. It reads sessions of Claude Code, Codex and OpenCode; the reader for Grok Build has not been tried on a real session.
 
-**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** The agent that gets a brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI. Keys, tokens, passwords and the values in your `.env` files are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.
+**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** The agent that gets a brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI. Keys, tokens, passwords and the values in your `.env` files are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on. `--to` gives the brief as an argument, which other accounts on the same computer can see while the agent runs, and on Windows it does not start an agent that is installed as a `.cmd`. `--out brief.md` writes a file that only you can read.
 
 ## Ask your past sessions
 
@@ -197,7 +197,8 @@ CLAUDE_HOME        alternate Claude dir   (default: ~/.claude)
 CODEX_HOME         alternate Codex dir    (default: ~/.codex)
 OPENCODE_HOME      alternate OpenCode dir (default: ~/.local/share/opencode)
 ANALYTICS_SOURCES  comma list, e.g. claude,codex   (default: all)
-AGENTMON_HOME      where the ledger lives (default: ~/.agentmon)
+GROK_HOME          alternate Grok dir     (default: ~/.grok), for handoffs
+AGENTMON_HOME      the ledger, keys and what you allowed (default: ~/.agentmon)
 AGENTMON_LEDGER    off: neither read nor write the ledger
 AGENTMON_THEME     dark, light or none, for the dashboard
 ```
@@ -206,7 +207,7 @@ AGENTMON_THEME     dark, light or none, for the dashboard
 
 Claude Code deletes session logs after 30 days unless you change that, and your totals would shrink with them. So agentmon keeps its own record in `~/.agentmon/ledger.db` of what each log added up to. Run agentmon at least every 4 weeks and next year's Token Year will have the whole year in it. It also makes every run after the first much faster.
 
-Days that were gone before that are filled in from Claude Code's own count in `~/.claude/stats-cache.json`: agentmon counts what the logs hold, adds only what Claude Code reports beyond it for each day and model, and says how much that is. It cannot check that part, and Claude Code's release notes say old days may be too high. Reported tokens have no price, project, session or hour, so cost, projects and habits are from logs alone. agentmon never writes to that file. The ledger keeps what it said, in case Claude Code drops a day later.
+Days that were gone before that are filled in from Claude Code's own count in `~/.claude/stats-cache.json`: agentmon counts what the logs hold, adds only what Claude Code reports beyond it for each day and model, and says how much that is. It cannot check that part, and Claude Code's release notes say old days may be too high. Reported tokens have no price, project, session or hour, so cost, projects and Habits are from logs alone. The active days, streak and busiest day of a Token Year include reported days. agentmon never writes to that file. The ledger keeps what it said, in case Claude Code drops a day later.
 
 To lose nothing even if you forget, `agentmon ledger daily` prints a line that makes your computer read new logs every day. It sets nothing up itself.
 
@@ -218,7 +219,7 @@ The ledger holds token counts, times, project folders, session titles, and the n
 
 Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards, to the agent that asked or to a program you gave its key. It writes the cards you ask for, and in `~/.agentmon` its own record, its keys, what you allowed and what answers of `agentmon serve` used. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
 
-What an agent is told becomes part of its conversation and goes to the company behind its model. Answers about usage hold totals, dates and model names. A handoff, an answer from your past sessions and the list of what you keep typing hold text from them, which is why they are off until you allow them for that project. The list is not given to an agent. While `agentmon serve` runs, what your app asks goes the same way, through the agent that answers; agentmon keeps neither the prompt nor the answer.
+What an agent is told becomes part of its conversation and goes to the company behind its model. Answers about usage hold totals, dates and model names, and the names of projects, skills, MCP servers and subagents only when it asks for them. A handoff, an answer from your past sessions and the list of what you keep typing hold text from them, which is why they are off until you allow them for that project. The list is not given to an agent. While `agentmon serve` runs, what your app asks goes the same way, through the agent that answers; agentmon keeps neither the prompt nor the answer.
 
 ## Author
 

@@ -39,14 +39,18 @@ with `npx agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"`, or with a click in
 a question was asked again in the same words, the brief has both answers and both dates. It also says
 when another session of the project has decided something since, and where.
 
-**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** This
-is the one part of agentmon that passes on what you and your agents wrote. Whichever agent gets a
+**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** With
+searching, below, this is the part of agentmon that passes on what you and your agents wrote. Whichever agent gets a
 brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI.
 No option, key or tool call allows it, and agentmon does not ask inside an agent. That is a rule and not
 a wall: a program that runs as you can read the logs, or write the file with your answer, without agentmon.
 Keys, tokens, passwords and the values in your `.env` files are
 taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass
 it on. agentmon keeps no copy. `agentmon handoff off` ends it, and searching with it.
+
+`--to` gives the brief to the agent as an argument, which other accounts on the same computer can see
+while it runs. On Windows it does not start an agent that is installed as a `.cmd`. `--out brief.md`
+writes a file that only you can read, and works everywhere.
 
 | | Read | Start with `--to` |
 | --- | --- | --- |
@@ -81,7 +85,7 @@ It looks through what you typed, your answers to an agent's questions, plans you
 the agents wrote to you, in every session of that project whose log is left. Not commands, files or
 reasoning. It is a search for words and no model takes part, so use words that would have been said.
 When nothing fits, it says so and says what it searched. 200 sessions or 500 MB of logs take one to two
-seconds on an M2. After ten it stops and says which sessions it did not get to.
+seconds on an M2. After ten it stops and says how many sessions it did not get to, and from when.
 
 **Searching is off until you allow it, for each project, by typing its name in a terminal.** It reaches
 further back than one brief, so an earlier yes to handoffs does not cover it. `agentmon handoff on` asks
@@ -214,7 +218,7 @@ curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4
 | `/api/v1/events` | a stream that says which sessions were written to |
 
 [`docs/openapi.json`](docs/openapi.json) describes it all, and the server hands it out at
-`/api/v1/openapi.json`. Sessions come with their titles, which are often the first thing you typed.
+`/api/v1/openapi.json`. Sessions come with their titles, which can repeat what you typed.
 To get a new key, delete the file and start `agentmon web` again. For an app
 that should have [answers from a model](#answers-for-an-app-you-are-building), this is the wrong key.
 
@@ -308,8 +312,8 @@ works: change `baseURL`, the key and the model's name.
   day and model. For each, agentmon counts the logs and adds only what that count has on top,
   so nothing is in twice. The total says how much of it is reported, everywhere it is shown.
   agentmon cannot check that part, and Claude Code's release notes say its old days may be too
-  high. It has no price, project, session or hour, so cost, projects and habits are from logs
-  alone. Tokens it has no date for join a year only when they must all be from that year.
+  high. It has no price, project, session or hour, so cost, projects and Habits are from logs
+  alone. The active days, streak and busiest day of a Token Year include reported days. Tokens it has no date for join a year only when they must all be from that year.
 - **Checking** (`src/lib/doctor.ts`): `agentmon doctor` says what was read, what is missing
   and why, and whether next year's history is safe.
 - **Aggregation** (`src/lib/aggregate.ts`, `explore.ts`, `view.ts`) works out every total and row
@@ -324,7 +328,7 @@ works: change `baseURL`, the key and the model's name.
   dollar total; it is never counted as $0.
 
 - **Handoffs** (`src/lib/handoff/`) read one session again, from its own log, when a brief is asked
-  for. **Asking** (`src/lib/ask/`) and **repeats** (`src/lib/repeats/`) read every session of the project.
+  for, and look through later ones of the project for a decision made since. **Asking** (`src/lib/ask/`) and **repeats** (`src/lib/repeats/`) read every session of the project.
   Nothing from any of them goes into the ledger.
 - **Answers for apps** (`cli/src/serve/`) come from the agents' own programs. What they used is in
   `~/.agentmon/serve`, one line for each request, and shows up as "agentmon serve" and nowhere else:
@@ -343,7 +347,9 @@ Environment variables, for every command:
 - `ANALYTICS_SOURCES` — comma-separated list of tools to ingest
   (e.g. `claude,codex,opencode,serve`; defaults to all). Set `ANALYTICS_SOURCES=claude`
   for the Claude-only view.
-- `AGENTMON_HOME`: where the ledger lives (defaults to `~/.agentmon`).
+- `GROK_HOME`: alternate Grok Build data dir (defaults to `~/.grok`), for handoffs.
+- `AGENTMON_HOME`: where agentmon keeps its files: the ledger, its keys and what you allowed
+  (defaults to `~/.agentmon`).
 - `AGENTMON_LEDGER=off`: neither read nor write the ledger.
 - `AGENTMON_THEME`: `dark`, `light` or `none`, for the terminal.
 
