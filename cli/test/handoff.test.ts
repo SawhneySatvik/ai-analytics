@@ -91,7 +91,7 @@ describe("permission", () => {
     const ASK = "type the project's name, shop: ";
     const no = inTerminal(["on"], [{ until: ASK }, { send: "y\r" }]);
     expect(no).toMatchObject({ code: 1, text: expect.stringContaining("Still off.") });
-    for (const said of ["can so reach OpenAI or Google", "text from a Codex session Anthropic", "It cannot catch them all", "Any agent that has agentmon's MCP server can ask", "agentmon handoff off"]) expect(no.text).toContain(said);
+    for (const said of ["can so reach OpenAI or Google", "text from a Codex session Anthropic", "It cannot catch them all", "Any agent that has agentmon's MCP server can then take a brief of this project without", "asking you again", "agentmon handoff off"]) expect(no.text).toContain(said);
     expect(existsSync(permission())).toBe(false);
     const yes = inTerminal([], [{ until: ASK }, { send: "shop\r" }]);
     expect(yes.code).toBe(0);

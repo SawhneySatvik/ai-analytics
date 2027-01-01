@@ -114,9 +114,9 @@ describe("what is said when there is nothing to count", () => {
 
   it("tells an empty, a wrong and a settings-only folder apart, whichever way each is handed over", async () => {
     const cases: [string, Tree, RegExp][] = [
-      ["holiday", { "beach.png": "", more: { "sea.png": "" } }, /no Claude Code or Codex logs in holiday/],
+      ["holiday", { "beach.png": "", more: { "sea.png": "" } }, /no Claude Code or Codex logs in “holiday”\./],
       [".claude", { "settings.json": "{}", agents: { "a.md": "" } }, /holds settings and no logs.*~\/\.claude/s],
-      ["shop", { ".claude": { "settings.json": "{}" }, "index.ts": "" }, /\.claude in shop holds settings and no logs/],
+      ["shop", { ".claude": { "settings.json": "{}" }, "index.ts": "" }, /\.claude in “shop” holds settings and no logs/],
       ["opencode", { "opencode.db": "" }, /OpenCode.*database/],
     ];
     for (const [name, tree, words] of cases)
@@ -126,13 +126,13 @@ describe("what is said when there is nothing to count", () => {
       }
     // An empty folder has no files to upload, so the page answers that one itself.
     for (const way of (await everyWay(".claude", {})).slice(0, 2)) expect(said(way).said).toBe(".claude is empty.");
-    for (const way of (await everyWay("new folder", {})).slice(0, 2)) expect(said(way).said).toBe("new folder is empty.");
+    for (const way of (await everyWay("new folder", {})).slice(0, 2)) expect(said(way).said).toBe("“new folder” is empty.");
   });
 
   it("says that something was not a folder, not a log, or could not be opened", async () => {
     expect(said(await collectEntries([])).said).toBe("That was not a folder or a file.");
-    expect(said(await collectEntries([dropped("cat.png", "")]))).toMatchObject({ said: "cat.png is not a log.", next: expect.stringContaining("end in .jsonl") });
-    expect(said(await collectEntries([dropped("mine.jsonl", "")]))).toMatchObject({ said: "mine.jsonl is not a Claude Code or Codex log.", next: expect.not.stringContaining("end in .jsonl") });
+    expect(said(await collectEntries([dropped("cat.png", "")]))).toMatchObject({ said: "“cat.png” is not a log.", next: expect.stringContaining("end in .jsonl") });
+    expect(said(await collectEntries([dropped("mine.jsonl", "")]))).toMatchObject({ said: "“mine.jsonl” is not a Claude Code or Codex log.", next: expect.not.stringContaining("end in .jsonl") });
     const locked = { name: ".claude", isFile: false, isDirectory: true, createReader: () => ({ readEntries: (_: unknown, no: (e: unknown) => void) => no(NO()) }) } as unknown as FileSystemEntry;
     expect(said(await collectEntries([locked]))).toMatchObject({ said: "The browser was not allowed to look inside .claude.", show: "command" });
   });

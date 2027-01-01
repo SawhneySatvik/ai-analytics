@@ -85,7 +85,11 @@ export const unpricedWords = (tokens: number) => `${fmtCompact(tokens)} tokens h
 
 /** Rows of models and of agents hold it too. Nothing else can: it comes with a model and a day, and no more. */
 export const holdsReported = (by: Grouping) => by === "model" || by === "agent";
-export const rowsNote = (view: View, by: Grouping) => (view.reported().tokens && !holdsReported(by) ? `These rows are of the ${fmtCompact(view.summary().totalTokens)} tokens in logs. The rest can only be told apart by model and by day.` : null);
+export const rowsNote = (view: View, by: Grouping) => {
+  if (!view.reported().tokens || !view.summary().totalTokens) return null;
+  if (!holdsReported(by)) return `These rows are of the ${fmtCompact(view.summary().totalTokens)} tokens in logs. The rest can only be told apart by model and by day.`;
+  return "Tokens include what Claude Code reports. Replies and prices are from logs alone, and a + means that some of the row’s tokens have no price.";
+};
 /** Over what can only be told from logs: sessions, projects and habits. */
 export const logsOnly = (view: View) => (view.reported().tokens ? `Only from logs, which hold ${fmtCompact(view.summary().totalTokens)} of the ${fmtCompact(view.tokens())} tokens` : null);
 /** What a chart of days cannot show. */
@@ -134,7 +138,8 @@ export function spendWords(view: View, period: string, measure: Measure = "cost"
       ...(measure === "cost" ? [tokens, active] : [`${cost} ${priced}`]),
       ...(change !== null && Math.abs(change) >= 0.005 ? [`${change > 0 ? "up" : "down"} ${fmtPct(Math.abs(change))} on the ${period === "Today" ? "same time yesterday" : `${period.replace("Last ", "")} before`}`] : []),
     ],
-    includes: includesLine({ reported: r.tokens }),
+    // Under a price, it has to say which figure it is about.
+    includes: measure === "cost" && r.tokens ? `The ${tokens} include ${fmtCompact(r.tokens)} reported by Claude Code for days whose logs are gone.` : includesLine({ reported: r.tokens }),
     uncached: s.cacheSavings >= 1 ? `would be ${fmtUSD(s.uncachedCost)} without prompt caching` : null,
     unpriced,
   };

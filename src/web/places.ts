@@ -39,9 +39,9 @@ export const HIDDEN = system !== "windows";
 export const THEN = system === "windows" ? "Then press Select Folder." : "";
 
 /** Getting a hidden folder to where it can be dragged from. */
-export const DRAG = {
-  mac: ["In Finder, press ⌘ ⇧ H and then ⌘ ⇧ . to see it."],
+export const DRAG: readonly (string | readonly string[])[] = {
+  mac: ["In Finder, go to your home folder with", ["⌘", "⇧", "H"], "and show hidden folders with", ["⌘", "⇧", "."]],
   windows: ["In File Explorer it is in your user folder, %USERPROFILE%."],
-  linux: ["In your file manager, press Ctrl H to see hidden folders."],
+  linux: ["In your file manager, show hidden folders with", ["Ctrl", "H"]],
   other: ["It is a hidden folder, so your file manager has to show those."],
-}[system][0];
+}[system];

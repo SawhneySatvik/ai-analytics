@@ -25,6 +25,7 @@ import type { Snapshot } from "@/lib/types";
 import { look } from "@/lib/view";
 import { fromWire, toWire } from "@/lib/wire";
 import { gapsIn } from "@/lib/gaps";
+import { rowsNote, spendWords } from "@/lib/phrases";
 import { newHome, readHome } from "./support/homes";
 import { claudeUsage, codexUsage, event, iso, lines, prompt, reply, T0 } from "./support/logs";
 import { statsText, type Stats } from "./support/stats";
@@ -328,6 +329,7 @@ describe("one total, wherever it is shown", () => {
     expect(look(snap, {}, null).tokens()).toBe(y.totals.tokens);
     expect(y.totals.tokens).toBe(y.totals.counted + y.totals.reported);
     expect(renderCard("poster", y)!.alt).toMatch(new RegExp(`${total} tokens since 2 Mar 2026.*${line}`));
+    expect(renderCard("poster", y)!.post).toContain("with Claude Code, 12.7B of it by Claude Code's own count. Every bar is a day.");
     expect(highlights(y)).toMatchObject({ title: expect.stringContaining(total), includes: expect.stringContaining(line) });
     for (const text of [reportText(y), usageText(y)]) {
       expect(text).toContain(total);
@@ -343,6 +345,16 @@ describe("one total, wherever it is shown", () => {
     expect(look(fromWire(JSON.parse(JSON.stringify(toWire(snap)))), {}, null).tokens()).toBe(y.totals.tokens);
     // It never says that anyone checked it.
     for (const text of [page, reportText(y), usageText(y)]) expect(text).not.toMatch(/\bverified|\bexact\b/i);
+  });
+
+  it("says which figure holds the reported part, beside a price that does not", async () => {
+    const view = look(await build(), {}, null);
+    // Under a large dollar figure "Includes 11.8B" reads as if the dollars did.
+    expect(spendWords(view, "All time", "cost").includes).toMatch(/^The 12\.8B tokens include 12\.7B reported by Claude Code/);
+    expect(spendWords(view, "All time", "tokens")).toMatchObject({ lead: "12.8B tokens", includes: expect.stringMatching(/^Includes 12\.7B reported/) });
+    // Rows of models hold both parts, so their replies and prices are of less than their tokens.
+    expect(rowsNote(view, "model")).toMatch(/Tokens include what Claude Code reports\. Replies and prices are from logs alone/);
+    expect(rowsNote(view, "kind")).toMatch(/^These rows are of the .* in logs/);
   });
 
   it("is marked on Versus, and the rounds that need every log are not played on it", async () => {

@@ -1,5 +1,6 @@
 // One agent's work on its way to another: the brief, exactly as the other one will read
-// it, and two ways to pass it on. The mascot carries it across when it is copied.
+// it, and two ways to pass it on. The mascot sets off with it when it is copied, and waits
+// halfway: it is in the person's hands then, and nobody has been sent anything.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -44,10 +45,20 @@ async function askForBrief(id: string): Promise<Asked> {
   return { state: "failed", message: e?.message ?? `agentmon answered with error ${res.status}.` };
 }
 
-/** Everything in it is text. What was taken out is a black bar with its name on it. */
+/** Everything in it is text. What was taken out is a black bar with its name on it. Under it, how much of it is out of sight. */
 function Slip({ text, at }: { text: string; at: number }) {
   const lines = useMemo(() => briefLines(text), [text]);
   const slip = useRef<HTMLDivElement>(null);
+  const [below, setBelow] = useState(0);
+  const look = () => {
+    const { scrollTop, clientHeight, children } = slip.current!;
+    setBelow([...children].filter((c) => (c as HTMLElement).offsetTop + c.clientHeight / 2 > scrollTop + clientHeight).length);
+  };
+  useEffect(() => {
+    const watch = new ResizeObserver(look);
+    watch.observe(slip.current!);
+    return () => watch.disconnect();
+  }, [lines]);
   useEffect(() => {
     if (at < 0) return;
     const bars = slip.current!.querySelectorAll("mark");
@@ -55,14 +66,19 @@ function Slip({ text, at }: { text: string; at: number }) {
     bars.forEach((b, i) => b.toggleAttribute("data-at", i === at % bars.length));
   }, [at]);
   return (
-    <div className="slip" ref={slip} tabIndex={0} role="region" aria-label="The brief">
-      {lines.map((l, i) => (
-        // Not <p>: selected by hand, those would come with empty lines between them.
-        <div key={i} data-kind={l.kind}>
-          {l.parts.map((part, n) => (n % 2 ? <mark key={n}>{part}</mark> : part))}
-          {"\n"}
-        </div>
-      ))}
+    <div className="paper">
+      <div className="slip" ref={slip} tabIndex={0} role="region" aria-label="The brief" onScroll={look}>
+        {lines.map((l, i) => (
+          // Not <p>: selected by hand, those would come with empty lines between them.
+          <div key={i} data-kind={l.kind}>
+            {l.parts.map((part, n) => (n % 2 ? <mark key={n}>{part}</mark> : part))}
+            {"\n"}
+          </div>
+        ))}
+      </div>
+      <p className="quiet below" aria-hidden="true">
+        {below > 0 ? `${plural(below, "more line")} below` : "That is all of it."}
+      </p>
     </div>
   );
 }
@@ -92,33 +108,34 @@ function Ready({ s, brief }: { s: SessionRecord; brief: Brief }) {
       <div className="pass">
         <Passing from={sourceLabel(s.source)} to={name} done={copied === "yes"} />
         <Segmented name="Hand it to" value={to} options={takers} onChange={(id) => (setTo(id), setCopied("no"))} />
+        <p>
+          The brief is the whole message {name} will get, about {fmtNum(brief.tokens)} tokens.{" "}
+          {brief.secretsRemoved > 0 ? (
+            <>
+              <button type="button" className="text-button" onClick={() => setSecret(secret + 1)}>
+                {plural(brief.secretsRemoved, "secret")} taken out
+              </button>
+              . There may be others, so read it first.
+            </>
+          ) : (
+            "No secret was recognized. There may still be one, so read it first."
+          )}
+        </p>
+      </div>
+      {/* Before the button, for eyes, keys and screen readers alike: it is there to be read first. */}
+      <Slip text={brief.text} at={secret} />
+      <div className="pass pass-on">
         <div className="by-hand">
           <button type="button" className="button main large" onClick={copy}>
             <Icon name={copied === "yes" ? "tick" : "copy"} /> {copied === "yes" ? "Copied" : "Copy the brief"}
           </button>
-          <p role="status">{copied === "yes" ? `Now paste it into ${name} as your first message.` : copied === "refused" ? "Your browser would not copy it. Select the text and copy it yourself." : `Then paste it into ${name} as your first message.`}</p>
+          <p role="status">{copied === "yes" ? `Nothing has been sent yet. Paste it into ${name} as your first message.` : copied === "refused" ? "Your browser would not copy it. Select the text and copy it yourself." : `Then paste it into ${name} as your first message. Nothing is sent until you do.`}</p>
         </div>
         <div className="by-command">
           <h3>Or start {name} with it</h3>
           <p>In a terminal. It shows the brief again and asks before it starts.</p>
           <CopyThis text={inFolder(s.projectPath, `npx agentmon@latest handoff --session ${quoted(s.sessionId, WINDOWS)} --to ${to}`, WINDOWS)} />
         </div>
-      </div>
-      <div className="paper">
-        <div className="paper-top">
-          <p>This is all {name} will get, about {fmtNum(brief.tokens)} tokens.</p>
-          {brief.secretsRemoved > 0 ? (
-            <p>
-              <button type="button" className="text-button" onClick={() => setSecret(secret + 1)}>
-                {plural(brief.secretsRemoved, "secret")} taken out
-              </button>
-              . There may be others, so read it first.
-            </p>
-          ) : (
-            <p>No secret was recognized. There may still be one, so read it first.</p>
-          )}
-        </div>
-        <Slip text={brief.text} at={secret} />
       </div>
     </>
   );
@@ -129,11 +146,14 @@ function Off({ s, project }: { s: SessionRecord; project: string }) {
   return (
     <div className="before">
       <h3>Handoffs are off for {name}</h3>
-      <p>A brief holds your messages, commands and the agent’s answers. Whichever agent gets it sends it to the company behind its model, so text from {sourceLabel(s.source)} can reach {reaches(s.source)}. That is for you to decide, once for each project.</p>
-      <p>Run this in a terminal. It asks you to type the project’s name.</p>
+      <p>A brief is a short account of one session, made on this computer for another agent to read. It holds your messages, commands and the agent’s answers. Whichever agent gets it sends it to the company behind its model, so text from {sourceLabel(s.source)} can reach {reaches(s.source)}.</p>
+      <p>
+        Turning handoffs on sends nothing by itself. It covers every session in {name}. An agent connected to agentmon’s MCP server can then take a brief without asking you again, until you run <code>npx agentmon handoff off</code> in its folder.
+      </p>
+      <p>To turn them on, run this in a terminal. It asks you to type the project’s name.</p>
       <CopyThis text={inFolder(project, "npx agentmon@latest handoff on", WINDOWS)} />
       <p className="quiet" role="status">
-        The brief appears here as soon as you have.
+        Once you have done that, the brief appears here.
       </p>
     </div>
   );

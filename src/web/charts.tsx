@@ -109,7 +109,7 @@ export function Bars({ name, days, pick, first, last, measure, height = 200, not
   const when = (b: (typeof bars)[number]) => (b.from === b.to ? `${weekdayOf(b.from)} ${fmtDay(b.from)}` : `${fmtDay(b.from)} to ${fmtDay(b.to)}`);
   const told = measure === "tokens" ? reportedPart(sums[at]) : "";
   const gone = sums.map((s) => measure === "tokens" && mostlyReported(s));
-  const said = `${when(bars[at])}: ${amount(all[at])}${told && `, ${told}`}${part && pick ? `, ${pick.name} ${amount(part[at])}` : ""}`;
+  const said = `${when(bars[at])}: ${amount(all[at])}${told && `, ${told}`}${part && pick && part[at] > 0 ? `, ${pick.name} ${amount(part[at])}` : ""}`;
   const some = part?.some((v, i) => v < all[i]);
   const x = at * slot + slot / 2;
   const left = Math.max(0, Math.min(x - MASCOT_SIZE / 2, bars.length * slot - MASCOT_SIZE));
@@ -152,7 +152,7 @@ export function Bars({ name, days, pick, first, last, measure, height = 200, not
           <Mascot />
           <p data-flip={flip || undefined}>
             <b>{amount(all[at])}</b> {when(bars[at])}
-            {part && some && pick ? <span>{`${pick.name}: ${amount(part[at])}`}</span> : told ? <span>{told}</span> : null}
+            {part && part[at] > 0 && some && pick ? <span>{`${pick.name}: ${amount(part[at])}`}</span> : told ? <span>{told}</span> : null}
           </p>
         </div>
         <div className="field" style={{ height, right: GUTTER }} aria-hidden="true">
