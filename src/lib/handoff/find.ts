@@ -10,6 +10,7 @@ import { pipeline, Readable } from "node:stream";
 import zlib from "node:zlib";
 
 import { CODEX_ARCHIVE_DIR, CODEX_SESSIONS_DIR, OPENCODE_DB_FILE, PROJECTS_DIR } from "../paths";
+import { encodeProjectDir } from "../projectPath";
 import { uniqueRollouts } from "../sources/codex";
 import { threadIdFromName } from "../sources/codexParse";
 import { statAll, walk } from "../sources/fsutil";
@@ -138,21 +139,29 @@ const found = (log: SessionLog, active: number, read: () => Promise<SessionLog>)
 };
 
 async function claudeSessions(project: string, { limit, id }: Want): Promise<Found[]> {
+  const named = encodeProjectDir(project);
   const dirs = await fsp.readdir(PROJECTS_DIR, { withFileTypes: true }).catch(() => []);
   const files = await Promise.all(
     dirs.filter((d) => d.isDirectory()).map(async (d) => {
       const dir = path.join(PROJECTS_DIR, d.name);
       const names = (await fsp.readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith(".jsonl") && !n.startsWith("agent-"));
       const logs = (await statAll(names.map((n) => path.join(dir, n)))).sort(newestFirst);
-      // Every session in a folder was started in the same place, so one of them tells.
-      for (const l of logs.slice(0, 3)) {
+      const isOurs = async (l: LogFile) => {
         const cwd = await fromHead(l.path, (o) => str(o.cwd));
-        if (cwd) return projectOf(cwd) === project ? logs : [];
+        return cwd == null ? null : projectOf(cwd) === project;
+      };
+      if (!d.name.startsWith(named)) {
+        // Elsewhere, such as a worktree. The first session that tells is enough to leave a folder out.
+        let ours: boolean | null = null;
+        for (const l of logs) if ((ours = await isOurs(l)) !== null) break;
+        if (!ours) return [];
       }
-      return [];
+      // Every sign of a path is a dash in a folder's name, so web-shop and web/shop share one.
+      const all = await Promise.all(logs.filter((l) => path.basename(l.path).startsWith(id)).map(async (log) => ({ log, ours: await isOurs(log) })));
+      return all.filter((l) => l.ours).map((l) => l.log);
     }),
   );
-  const mine = files.flat().filter((f) => path.basename(f.path).startsWith(id)).sort(newestFirst);
+  const mine = files.flat().sort(newestFirst);
   return collect(mine.map((file) => ({ file })), limit, async ({ file }) => {
     const reader = () => new ClaudeSession(path.basename(file.path, ".jsonl"), file.path);
     return found(await glimpse(file, reader), file.mtime, () => read(file, reader()));
