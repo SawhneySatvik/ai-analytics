@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { expect } from "vitest";
+import { afterAll, expect } from "vitest";
 
 export interface Ran {
   code: number | null;
@@ -16,8 +16,13 @@ export interface Ran {
 /** What the run that starts the ledger adds, and no other run does. */
 export const FIRST_RUN = expect.stringMatching(/^\nagentmon now keeps its own record in ~\/\.agentmon[^!]+ledger off\n$/) as string;
 
-export const newHome = () => mkdtempSync(join(tmpdir(), "agentmon-home-"));
-export const remove = (home: string) => rmSync(home, { recursive: true, force: true });
+const homes: string[] = [];
+export const newHome = () => {
+  homes.push(mkdtempSync(join(tmpdir(), "agentmon-home-")));
+  return homes.at(-1)!;
+};
+export const remove = (home: string) => rmSync(home, { recursive: true, force: true, maxRetries: 3 });
+afterAll(() => homes.forEach(remove)); // whatever a test file left
 const envOf = (home: string, env: Record<string, string>) => ({ PATH: process.env.PATH, TZ: "America/Los_Angeles", HOME: home, USERPROFILE: home, CI: "1", ...env });
 
 export function run(home: string, args: string[], o: { input?: string; env?: Record<string, string>; cwd?: string } = {}): Ran {

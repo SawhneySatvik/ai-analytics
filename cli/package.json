@@ -57,6 +57,7 @@
     "@types/node": "^22.10.0",
     "@types/react": "^19.3.4",
     "@xterm/headless": "^6.0.0",
+    "openai": "7.83.0",
     "string-width": "^8.3.0",
     "tsup": "^8.3.5",
     "typescript": "^5.7.3",

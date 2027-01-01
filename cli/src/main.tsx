@@ -7,7 +7,7 @@ import { THEMES } from "./ui/theme.js";
 
 const OPTIONS: Options = {
   from: { value: "<when>", help: "all, an age like 7d, 24h or 6w, or a date like 2026-11-18" },
-  source: { value: "<tool>", help: "all, claude, codex or opencode" },
+  source: { value: "<tool>", help: "all, claude, codex, opencode or serve" },
   scope: { value: "<scope>", help: "all, main or subagent" },
   json: { help: "print a JSON summary and exit" },
   theme: { value: "<look>", help: "dark, light or none; found from the terminal when left out" },
@@ -23,6 +23,7 @@ const COMMANDS: Record<string, { help: string; load: () => Promise<(argv: string
   web: { help: "the dashboard in your browser", load: async () => (await import("./commands/web.js")).web },
   doctor: { help: "what the numbers cover, and what they leave out", load: async () => (await import("./commands/doctor.js")).doctor },
   ledger: { help: "the record that outlives your logs: on, off, delete", load: async () => (await import("./commands/ledger.js")).ledger },
+  serve: { help: "answers your own apps with the agents you have, as OpenAI's API", load: async () => (await import("./commands/serve.js")).serve },
   handoff: { help: "lets another coding agent carry on where one stopped", load: async () => (await import("./commands/handoff.js")).handoff },
   mcp: { help: "lets your coding agent ask about your usage", load: async () => (await import("./commands/mcp.js")).mcp },
 };
@@ -43,7 +44,7 @@ Keys
   Ctrl-K     jump to any screen, project, session or model
   /  search   o  sort   f  only this   x  clear   ?  all keys   q  quit
 
-Reads ~/.claude, ~/.codex and OpenCode. agentmon sends nothing anywhere.
+Reads ~/.claude, ~/.codex and OpenCode. agentmon itself sends nothing anywhere.
 
 ${CREDIT_LINE}
 ${STAR_LINE}
@@ -62,8 +63,8 @@ export async function main(argv: string[]): Promise<number> {
 async function run(argv: string[]): Promise<number> {
   if (Object.hasOwn(COMMANDS, argv[0] ?? "")) {
     const code = await (await COMMANDS[argv[0]].load())(argv.slice(1));
-    // These two say it themselves, or have nobody to say it to.
-    if (argv[0] !== "mcp" && argv[0] !== "web" && !argv.includes("--json")) process.stderr.write(ledgerNotice());
+    // These say it themselves, or have nobody to say it to.
+    if (argv[0] !== "mcp" && argv[0] !== "web" && argv[0] !== "serve" && !argv.includes("--json")) process.stderr.write(ledgerNotice());
     return code;
   }
   const args = parse(argv, OPTIONS);

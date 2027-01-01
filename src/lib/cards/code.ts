@@ -32,6 +32,7 @@ const TOOLS: Source[][] = [
   ["claude"], ["codex"], ["opencode"],
   ["claude", "codex"], ["codex", "claude"], ["claude", "opencode"], ["opencode", "claude"], ["codex", "opencode"], ["opencode", "codex"],
   ["claude", "codex", "opencode"], ["claude", "opencode", "codex"], ["codex", "claude", "opencode"], ["codex", "opencode", "claude"], ["opencode", "claude", "codex"], ["opencode", "codex", "claude"],
+  ["serve"],
 ];
 
 /** A leap year. Links grow by a character a day. */

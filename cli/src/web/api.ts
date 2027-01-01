@@ -26,7 +26,7 @@ export class ApiError extends Error {
 }
 const bad = (message: string) => new ApiError(400, "bad_request", message);
 
-const AGENTS: Source[] = ["claude", "codex", "opencode"];
+const AGENTS: Source[] = ["claude", "codex", "opencode", "serve"];
 const GROUPS = ["day", "month", "model", "agent", "project"] as const;
 
 /** The options an address may have. One we do not know is refused, or a typo would quietly give other numbers. */
@@ -146,6 +146,7 @@ async function brief(snap: Snapshot, id: string, query: URLSearchParams) {
   const get = options(query, ["tokens"]);
   const tokens = number("tokens", get("tokens"), TOKENS.usual, TOKENS.least, TOKENS.most);
   const { s } = find(snap, id);
+  if (s.source === "serve") throw new ApiError(404, "no_log", "agentmon serve keeps no text, so there is nothing to make a brief of.");
   try {
     const { brief: b } = await handoff(s.projectPath, { id, from: s.source, tokens });
     return { session: id, agent: s.source, text: b.text, tokens: b.tokens, secretsRemoved: b.removed };

@@ -58,7 +58,8 @@
               "enum": [
                 "claude",
                 "codex",
-                "opencode"
+                "opencode",
+                "serve"
               ]
             },
             "description": "Only this agent."
@@ -241,7 +242,8 @@
               "enum": [
                 "claude",
                 "codex",
-                "opencode"
+                "opencode",
+                "serve"
               ]
             },
             "description": "Only this agent."
@@ -620,7 +622,8 @@
             "enum": [
               "claude",
               "codex",
-              "opencode"
+              "opencode",
+              "serve"
             ]
           },
           "title": {
@@ -733,7 +736,8 @@
             "enum": [
               "claude",
               "codex",
-              "opencode"
+              "opencode",
+              "serve"
             ]
           },
           "title": {

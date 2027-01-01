@@ -1,6 +1,7 @@
 // A brief as the page shows it: every character as it is, with what each line is.
 
 import type { Agent } from "../lib/handoff/session";
+import type { Source } from "../lib/types";
 
 export interface BriefLine {
   /** quote: from the log or from git. head: a heading. gap: something left out. own: worked out. */
@@ -27,7 +28,7 @@ export const TAKERS = [
 export type Taker = (typeof TAKERS)[number]["id"];
 
 /** The companies that a session's text can reach, besides the one that has it. */
-export const reaches = (from: Agent) => (from === "claude" ? "OpenAI or Google" : from === "codex" ? "Anthropic or Google" : "Anthropic, OpenAI or Google");
+export const reaches = (from: Agent | Source) => (from === "claude" ? "OpenAI or Google" : from === "codex" ? "Anthropic or Google" : "Anthropic, OpenAI or Google");
 
 /** A word of a command, as the shell takes it: PowerShell on Windows. */
 export const quoted = (word: string, windows: boolean) => (/^[\w./~:\\-]+$/.test(word) && (windows || !word.includes("\\")) ? word : `'${word.replaceAll("'", windows ? "''" : "'\\''")}'`);

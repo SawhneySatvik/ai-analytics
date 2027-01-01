@@ -745,3 +745,49 @@ missing and nothing that is not described.
 
 **The brief on the page is the brief.** The page marks lines and covers secrets with style alone. Its
 text is the same as what is copied, character for character, which was checked in Chrome.
+
+## Answers for apps
+
+**The official program answers each request.** `agentmon serve` starts `codex app-server`, `opencode acp`
+or `claude -p` and speaks the protocol it documents. Calling a company's servers with the login of such a
+program would be faster. It would also mean reading that login, and using an address that was never
+offered to anyone else.
+
+**No tools was not enough, so each program was tried with a file to steal.** The unmodified programs ran
+against an invented model on this computer that asked for the file, in a home full of traps: instructions,
+hooks, MCP servers and plugins that leave a mark when they run. This is what it took, in Codex 0.180,
+Claude Code 2.1.355 and OpenCode 1.17.4:
+
+- Codex in a read-only sandbox still has a shell to read with, and runs MCP servers and `notify`. Only a
+  thread with `isolatedDynamicTools` and no environment has none of it. agentmon reads back that it got
+  one, and asks nothing otherwise.
+- Claude Code with `--tools ""` opens a file that the message names as `@path` by itself, before the model
+  sees anything. Two settings each stop that, and both are set.
+- OpenCode also reads `~/.opencode`, whatever its settings say, so it gets an empty home. Its sign-ins are
+  kept elsewhere, and it reads those itself. Version 2 takes other settings and is left out until tried.
+
+What a program says it does is watched too. One that starts with a tool, or uses one, is stopped.
+
+**Claude Code has a switch, Antigravity has no route.** Anthropic forbids other developers to route
+requests through plan logins, and does not say what it thinks of a local tool that runs its owner's own
+`claude`. The owner decides, and the switch covers Claude models in OpenCode. Google's terms name this use
+and forbid it. Grok Build could not be tried.
+
+**A setting that would be ignored is refused.** An app that sets `temperature: 0` and gets no error
+believes it. Settings that ask for what happens anyway, such as `n: 1`, are let through.
+
+**An error keeps its status until there is text.** The headers of a stream go out with its first words, so
+"signed out" is a 403 and not an empty answer. After that an error is an event in the stream, never a
+normal end. Client libraries repeat what failed, which would spend a person's limit three times, so they
+are told not to, except when the queue was full.
+
+**Nothing is left running, even after `kill -9`.** A program runs in a process group next to a few lines of
+shell that wait on a pipe from agentmon. When agentmon is gone, for whatever reason, the pipe closes and
+the shell ends the group and removes the folder. Windows has nothing so simple, so it is left out there.
+
+**What answers used is its own source.** It is written down when a request ends, and the programs save no
+session, so nothing can be there twice. It counts in totals, by model and with a price. It has no part in
+which agent person someone is, since an app that asks 500 things a day says nothing about how its owner works.
+
+**Left out:** `/v1/messages`, which is a second format with its own streams and errors for the same three
+programs, and `/v1/responses`. Both answer 404 and say what there is.

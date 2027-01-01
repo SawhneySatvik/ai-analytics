@@ -174,18 +174,22 @@ export function modelLabel(key: string): string {
 
 // ── source (tool) identity ───────────────────────────────────────────────────
 
-export const SOURCE_ORDER: Source[] = ["claude", "codex", "opencode"];
+export const SOURCE_ORDER: Source[] = ["claude", "codex", "opencode", "serve"];
+/** The ones a person works with. What an app asked through `agentmon serve` says nothing about that person. */
+export const isAgent = (s: Source): boolean => s !== "serve";
 
 export const SOURCE_LABELS: Record<Source, string> = {
   claude: "Claude Code",
   codex: "Codex",
   opencode: "OpenCode",
+  serve: "agentmon serve",
 };
 
 export const SOURCE_COLORS: Record<Source, string> = {
   claude: "hsl(24 95% 58%)",
   codex: "hsl(158 64% 46%)",
   opencode: "hsl(217 91% 60%)",
+  serve: "hsl(283 55% 62%)",
 };
 
 export function sourceLabel(s: Source): string {
