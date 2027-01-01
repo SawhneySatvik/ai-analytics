@@ -138,6 +138,7 @@ export class ClaudeSession implements SessionReader {
     log.branch = str(o.gitBranch) ?? log.branch;
     if (o.type === "user" || o.type === "assistant" || prompt) clock(log, at);
     if (prompt) {
+      log.scripted ||= /^sdk\b/.test(str(o.entrypoint) ?? "");
       log.asks.push({ at, text: prompt.text });
       log.images += prompt.images;
       log.ending = "working";

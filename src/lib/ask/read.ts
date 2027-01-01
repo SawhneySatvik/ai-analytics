@@ -62,6 +62,8 @@ export function cleaned(u: Utterance, clean: (text: string) => string): Utteranc
 export interface Sessions {
   /** ids of all of them, to tell them apart in a source */
   ids: string[];
+  /** Takes out secrets, as from `talk`, for text that is from somewhere else. */
+  clean: (text: string) => string;
   /** Hands over each session once it is read, in no certain order. `look` says whether it counts as searched. */
   each: (look: (r: Read) => boolean) => Promise<Searched>;
 }
@@ -122,5 +124,5 @@ export async function sessionsIn(dir: string, w: Reading): Promise<Sessions> {
     searched.byAgent = Object.fromEntries(Object.entries(searched.byAgent).sort(([a, n], [b, m]) => m - n || a.localeCompare(b)));
     return searched;
   };
-  return { ids: logs.map((l) => l.id), each };
+  return { ids: logs.map((l) => l.id), clean, each };
 }

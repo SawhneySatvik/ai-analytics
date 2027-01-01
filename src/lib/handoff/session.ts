@@ -44,6 +44,8 @@ export interface SessionLog {
   model: string | null;
   /** started by another agent, so nobody spoke to it */
   helper: boolean;
+  /** started by a program or a script, which may have sent the same words many times */
+  scripted: boolean;
   start: number;
   end: number;
   /** what the person typed, oldest first */
@@ -83,6 +85,7 @@ export function newSession(agent: Agent, id: string, file: string): SessionLog {
     branch: null,
     model: null,
     helper: false,
+    scripted: false,
     start: Infinity,
     end: -Infinity,
     asks: [],

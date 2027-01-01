@@ -80,6 +80,7 @@ export class CodexSession implements SessionReader {
     log.cwd = str(p.cwd) ?? "";
     log.branch = str(obj(p.git).branch);
     log.helper = obj(p.source).subagent != null || p.thread_source === "subagent" || p.thread_source === "guardian_review";
+    log.scripted = p.source === "exec" || p.source === "mcp";
     clock(log, Date.parse(str(p.timestamp) ?? "") || at);
   }
 
