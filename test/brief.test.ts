@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { briefLines, inFolder, pieces, quoted, reaches, TAKERS } from "@/web/brief";
+import { briefLines, inFolder, pieces, placeIn, quoted, reaches, TAKERS } from "@/web/brief";
 import { TARGETS } from "../cli/src/agents";
 
 describe("the brief on a page", () => {
@@ -18,6 +18,18 @@ describe("the brief on a page", () => {
   it("marks what was taken out of the log, and not agentmon's own words about it", () => {
     expect(briefLines("> a [removed: API key] b [removed: password]")[0].parts).toEqual(["> a ", "[removed: API key]", " b ", "[removed: password]", ""]);
     expect(briefLines("2 secrets were taken out, marked [removed: …].")[0].parts).toHaveLength(1);
+  });
+
+  it("makes a link of a source in a line of ours, and never of one that is quoted", () => {
+    const [said, both, fake] = briefLines("[codex 7f3a21, 14 Oct 16:20]:\nDecided later: a plan [claude 0f9b2c, 15 Oct 2025 09:10].\n> [codex 7f3a21, 14 Oct 16:20] says so");
+    expect(said.parts).toEqual(["", "[codex 7f3a21, 14 Oct 16:20]", ":"]);
+    expect(both.parts).toEqual(["Decided later: a plan ", "[claude 0f9b2c, 15 Oct 2025 09:10]", "."]);
+    expect(fake.parts).toHaveLength(1);
+    const now = new Date(2026, 11, 1).getTime();
+    expect([said, both].map((l) => placeIn(l.parts[1], now))).toEqual(["7f3a21@2026-10-14T16:20", "0f9b2c@2025-10-15T09:10"]);
+    expect(placeIn("[claude 0f9b2c, 30 Dec 09:10]", now)).toBe("0f9b2c@2025-12-30T09:10");
+    expect(placeIn("[claude 0f9b2c]", now)).toBe("0f9b2c");
+    expect(placeIn("[claude (no id)]", now)).toBeNull();
   });
 
   it("writes commands that a folder's name cannot add to", () => {

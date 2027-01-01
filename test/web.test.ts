@@ -19,7 +19,7 @@ const at = (url: string) => parseAddress(...(url.split("#") as [string, string])
 describe("an address", () => {
   const full: Address = {
     section: "sessions", range: "30d", days: ["2026-10-01", "2026-10-07"], agent: "codex", who: "subagent", model: "opus-5-6", project: "abc123", measure: "tokens", demo: true,
-    by: "agent", sort: "-tokens", find: "tidy & form #2", open: "s/1", year: "2026", card: "roast", size: "tall", vs: "eyJ2IjoxfQ", over: "coverage",
+    by: "agent", sort: "-tokens", find: "tidy & form #2", open: "s/1", year: "2026", card: "roast", size: "tall", vs: "eyJ2IjoxfQ", over: "coverage", at: "0f9b2c@16:20",
   };
 
   it("holds everything the dashboard is showing", () => {
@@ -33,12 +33,18 @@ describe("an address", () => {
   });
 
   it("keeps what is counted and drops what was on show when the section changes", () => {
-    expect(moved(full, { section: "habits" })).toEqual({ ...full, section: "habits", by: "model", sort: null, find: "", open: null, year: null, card: null, size: null, vs: null, over: null });
+    expect(moved(full, { section: "habits" })).toEqual({ ...full, section: "habits", by: "model", sort: null, find: "", open: null, year: null, card: null, size: null, vs: null, over: null, at: null });
     expect(moved(full, { find: "x" })).toEqual({ ...full, find: "x" });
+    expect(moved(full, { over: "handoff" })).toEqual({ ...full, over: "handoff", at: null });
   });
 
   it("opens an old page's bookmark at what it became", () => {
     expect(["overview", "tools", "share", "nothing"].map((p) => at(`/${p}`).section)).toEqual(["spend", "habits", "year", "year"]);
+  });
+
+  it("holds a place in a session by id and time, and no words", () => {
+    for (const good of ["0f9b2c", "0f9b2c@16:20", "0f9b2c@2026-10-14T16:20"]) expect(at(`/sessions#over=ask&at=${good}`).at).toBe(good);
+    for (const bad of ["why did we", "0f9b2c@noon", "x"]) expect(at(`/sessions#over=ask&at=${encodeURIComponent(bad)}`).at).toBeNull();
   });
 
   it("ignores what it does not know", () => {

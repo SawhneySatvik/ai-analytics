@@ -1,22 +1,35 @@
 // A brief as the page shows it: every character as it is, with what each line is.
 
 import type { Agent } from "../lib/handoff/session";
+import { dayOf, readReference } from "../lib/handoff/source";
 import type { Source } from "../lib/types";
 
 export interface BriefLine {
   /** quote: from the log or from git. head: a heading. gap: something left out. own: worked out. */
   kind: "quote" | "head" | "gap" | "own";
-  /** Text, and at every second place a secret that was taken out. */
+  /** Text. At every second place stands a secret that was taken out of a quote, or a source in a line of ours. */
   parts: string[];
 }
 
 const MARK = /(\[removed: [^\]\n]{1,40}\])/;
+const SOURCE = /(\[(?:claude|codex|opencode|grok) [\w-]{6,80}(?:, [^\]\n]{5,24})?\])/;
 
 export const briefLines = (text: string): BriefLine[] =>
   text.replace(/\n$/, "").split("\n").map((line) => ({
     kind: line.startsWith(">") ? "quote" : line.startsWith("## ") || line.startsWith("Handoff from ") ? "head" : /^\(.*\)$/.test(line) ? "gap" : "own",
-    parts: line.startsWith(">") ? line.split(MARK) : [line],
+    parts: line.split(line.startsWith(">") ? MARK : SOURCE),
   }));
+
+/** A source as an address can hold it. The page and the brief are of the same computer, and so of the same clock. */
+export function placeIn(source: string, now = Date.now()): string | null {
+  const r = readReference(source);
+  if (!r) return null;
+  if (!r.hour || !r.day) return r.id;
+  if (r.day.length > 5) return `${r.id}@${r.day}T${r.hour}`;
+  // Without a year it is the last day of that name.
+  const [today, year] = [dayOf(now), Number(dayOf(now).slice(0, 4))];
+  return `${r.id}@${`${year}-${r.day}` <= today ? year : year - 1}-${r.day}T${r.hour}`;
+}
 
 export interface Piece {
   /** hit: a word that was asked for. bar: a secret that was taken out. */
