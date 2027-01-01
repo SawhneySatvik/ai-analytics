@@ -6,29 +6,10 @@ agentmon reads local logs and uploads nothing.
 
 ## [Unreleased]
 
-### Changed
+## [0.4.0] — January 2027 — Start in Claude Code, finish in Codex
 
-- **Totals include what Claude Code reports for days whose logs are gone.** It deletes logs after 30
-  days by default, and until now those days were missing. agentmon counts the logs as before and adds
-  only what Claude Code's own count has beyond them, for each day and model. Cards, links, pages, the
-  terminal, `--json` and MCP all show the same total and say how much of it is reported. That part
-  cannot be checked and has no price, project or hour, so cost and habits are still from logs alone.
-- `agentmon --json` and `agentmon year --json` are version 2. `tokens` has `counted`, `reported`,
-  `undated` and `total`, and `summary.totalTokens` is the total. Before, it was what is now `counted`.
-- A link to a year with reported tokens needs this version. Links made before still open.
-- Spend leads with tokens when Tokens is chosen.
-
-### Fixed
-
-- A round of Versus that cannot be judged is "not played". It was called a tie.
-- Long project names no longer push the list off a phone's screen.
-
-- **Opening your folder on the site.** The page told people to choose their home folder, which Chrome
-  refuses. It now copies the path, shows the keys for your computer and leads with what works. A drop
-  that found nothing said nothing; every try now ends in numbers, progress or a sentence about what was
-  found and what to do.
-- Dropping a folder on the site no longer looks through all of it, only where Claude Code and Codex
-  keep their logs.
+Links, the ledger, settings and what you allowed for handoffs carry over. If a script of yours reads
+`--json`, look at the second point under Changed.
 
 ### Added
 
@@ -73,6 +54,29 @@ agentmon reads local logs and uploads nothing.
   log is still left alone.
 - On the site: logs are read in the background, with progress by size and a way to stop, and your days
   appear as they are counted. After Claude Code you are offered Codex, and the other way round.
+
+### Changed
+
+- **Totals include what Claude Code reports for days whose logs are gone.** It deletes logs after 30
+  days by default, and until now those days were missing. agentmon counts the logs as before and adds
+  only what Claude Code's own count has beyond them, for each day and model. Cards, links, pages, the
+  terminal, `--json` and MCP all show the same total and say how much of it is reported. That part
+  cannot be checked and has no price, project or hour, so cost and habits are still from logs alone.
+- `agentmon --json` and `agentmon year --json` are version 2. `tokens` has `counted`, `reported`,
+  `undated` and `total`, and `summary.totalTokens` is the total. Before, it was what is now `counted`.
+- A link to a year with reported tokens needs this version. Links made before still open.
+- Spend leads with tokens when Tokens is chosen.
+
+### Fixed
+
+- A round of Versus that cannot be judged is "not played". It was called a tie.
+- Long project names no longer push the list off a phone's screen.
+- **Opening your folder on the site.** The page told people to choose their home folder, which Chrome
+  refuses. It now copies the path, shows the keys for your computer and leads with what works. A drop
+  that found nothing said nothing; every try now ends in numbers, progress or a sentence about what was
+  found and what to do.
+- Dropping a folder on the site no longer looks through all of it, only where Claude Code and Codex
+  keep their logs.
 
 ## [0.3.1] — 2027-01-01
 

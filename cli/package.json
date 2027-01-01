@@ -1,7 +1,7 @@
 {
   "name": "agentmon",
-  "version": "0.3.1",
-  "description": "Token Year: your year with coding agents as cards to post, plus a terminal dashboard. Counts local Claude Code, Codex and OpenCode logs; uploads nothing.",
+  "version": "0.4.0",
+  "description": "Start in Claude Code, finish in Codex: hand a session to another coding agent, ask past sessions what was said, and post your Token Year. Reads local logs; uploads nothing.",
   "author": "Satvik Sawhney (https://satviksawhney.vercel.app)",
   "homepage": "https://github.com/SawhneySatvik/ai-analytics#readme",
   "repository": {
@@ -33,6 +33,10 @@
     "prepack": "tsup"
   },
   "keywords": [
+    "handoff",
+    "context",
+    "sessions",
+    "mcp",
     "token-year",
     "recap",
     "cli",

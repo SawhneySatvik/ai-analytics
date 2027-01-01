@@ -1,4 +1,51 @@
-# Token Year
+# agentmon
+
+**Start in Claude Code. Finish in Codex.** Your coding agents keep logs on your computer, and each reads
+only its own. agentmon reads them all, so that one agent can carry on where another stopped, you can ask
+what was said months ago, and you can see what the year came to.
+
+```bash
+npx agentmon@latest handoff --to codex            # carry on in another agent, with a brief of the session
+npx agentmon@latest ask "why did we drop redis"   # the exact words, with the agent, the day and the session
+npx agentmon@latest repeats                       # what you keep typing, and a line to save it
+npx agentmon@latest year                          # your year as cards to post
+npx agentmon@latest web                           # all of it, in your browser
+```
+
+For Claude Code, Codex and OpenCode, with Node 22.15 or later. There is no account, nothing to set up and no
+model of its own. agentmon uploads nothing. But what an agent is given goes to the company behind its model,
+so handing over and searching are off until you allow them, for each project.
+
+## Hand a session to another agent
+
+```bash
+npx agentmon@latest handoff              # a brief of the session you last typed in here
+npx agentmon@latest handoff --to codex   # the same, and start Codex with it
+```
+
+Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to another agent" next to a session in `agentmon web`. The brief holds what you asked for, what was decided, files changed, commands and tests with how they ended, what failed, what is unfinished and git as it is now, in about 2,000 tokens. No model writes it. In front of each quote is where it is from, such as `[claude 0f9b2c, 18 Dec 16:28]`, and `agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"` shows that place. A question that was asked again in the same words stands there with both answers. It reads sessions of Claude Code, Codex and OpenCode; the reader for Grok Build has not been tried on a real session.
+
+**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** The agent that gets a brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI. Keys, tokens, passwords and the values in your `.env` files are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.
+
+## Ask your past sessions
+
+```bash
+npx agentmon@latest ask "why did we drop redis"
+```
+
+Gives the exact words, with who said them, to which agent, when, and a command that opens that place. It looks through what you typed, your answers to questions, plans you agreed to and what the agents wrote to you, in every session of this project whose log is left. It is a search for words: no model, no index and no network. `--from codex`, `--since 2026-10` and `--json` do what they say. An agent with the MCP server has it as `ask_sessions`, and `agentmon web` has it next to "Hand this to another agent".
+
+**It is off until you allow it, for each project, with `agentmon handoff on`.** An earlier yes to handoffs does not cover it, because it reaches further back than one session. What an agent finds goes to the company behind its model. Neither the question nor the answer is kept.
+
+## What you keep typing
+
+```bash
+npx agentmon@latest repeats
+```
+
+Lists the instructions that you typed in three or more sessions of this project, with your own words, how often, when and to which agents, and a line to copy into `CLAUDE.md` or `AGENTS.md`. agentmon never writes to those files. If one of them has the line already it quotes it, and says which of your agents do not read that file. It is made for English: in other languages more replies get through. Two are the same only when they have the same words in the same order, so some that you would put together stay apart. `--all` takes every project that allows it together. It has the same permission as searching.
+
+## Token Year
 
 <img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/cards/poster.png" alt="An invented example, @example_ana: 1.97B tokens since 8 Jan 2026. The number is bent by the days that made it, and every day is a bar on top; the busiest was 15 Oct." width="800">
 
@@ -9,7 +56,7 @@ OpenCode:
 Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. It will ask you for a short roast: write it in your own words, then show me the Poster and the Roast. How it works: https://agentmon.satviksawhney.in/year.md
 ```
 
-Or run it yourself, with Node 22.15 or later:
+Or run it yourself:
 
 ```bash
 npx agentmon@latest year
@@ -40,19 +87,6 @@ opening it passes it through the site's host, Vercel, which draws the page and t
 picture from the address. Prompts, code, project names, model names and cost are never in
 it. Figures are self-reported.
 
-### For your agent
-
-| | |
-| --- | --- |
-| Skill, for any agent | `npx skills add SawhneySatvik/ai-analytics --skill make-token-year -g` |
-| Claude Code plugin | `/plugin marketplace add SawhneySatvik/ai-analytics`, then `/plugin install token-year@agentmon` |
-| MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp` |
-| MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
-
-The MCP server has six tools: `token_year`, `render_card`, `share_link`, `usage_summary`,
-`what_drove_spend` and `compare_periods`. `npx agentmon mcp --help` has the OpenCode
-settings.
-
 ## The dashboard
 
 ```bash
@@ -60,7 +94,7 @@ npx agentmon@latest       # in your terminal
 npx agentmon@latest web   # in your browser
 ```
 
-The same logs in five sections. To keep it, `npm i -g agentmon`.
+What the logs add up to, in five sections. To keep it, `npm i -g agentmon`.
 
 <img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/terminal.png" alt="The Year and Spend sections in a terminal, showing an invented year." width="800">
 
@@ -101,34 +135,19 @@ curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4
 There are `/sessions`, `/sessions/:id`, `/usage`, `/handoff/:id`, `/ask`, `/repeats` and `/events`, a stream of changes.
 `/api/v1/openapi.json` describes them.
 
-## Ask your past sessions
+## For your agent
 
-```bash
-npx agentmon@latest ask "why did we drop redis"
-```
+| | |
+| --- | --- |
+| Skill, for any agent | `npx skills add SawhneySatvik/ai-analytics --skill make-token-year -g` |
+| Claude Code plugin | `/plugin marketplace add SawhneySatvik/ai-analytics`, then `/plugin install token-year@agentmon` |
+| MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp` |
+| MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
 
-Gives the exact words, with who said them, to which agent, when, and a command that opens that place. It looks through what you typed, your answers to questions, plans you agreed to and what the agents wrote to you, in every session of this project whose log is left. It is a search for words: no model, no index and no network. `--from codex`, `--since 2026-10` and `--json` do what they say. An agent with the MCP server has it as `ask_sessions`, and `agentmon web` has it next to "Hand this to another agent".
-
-**It is off until you allow it, for each project, with `agentmon handoff on`.** An earlier yes to handoffs does not cover it, because it reaches further back than one session. What an agent finds goes to the company behind its model. Neither the question nor the answer is kept.
-
-## What you keep typing
-
-```bash
-npx agentmon@latest repeats
-```
-
-Lists the instructions that you typed in three or more sessions of this project, with your own words, how often, when and to which agents, and a line to copy into `CLAUDE.md` or `AGENTS.md`. agentmon never writes to those files. If one of them has the line already it quotes it, and says which of your agents do not read that file. It is made for English: in other languages more replies get through. Two are the same only when they have the same words in the same order, so some that you would put together stay apart. `--all` takes every project that allows it together. It has the same permission as searching.
-
-## Hand a session to another agent
-
-```bash
-npx agentmon@latest handoff              # a brief of the session you last typed in here
-npx agentmon@latest handoff --to codex   # the same, and start Codex with it
-```
-
-Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to another agent" next to a session in `agentmon web`. The brief holds what you asked for, what was decided, files changed, commands and tests with how they ended, what failed, what is unfinished and git as it is now, in about 2,000 tokens. No model writes it. In front of each quote is where it is from, such as `[claude 0f9b2c, 18 Dec 16:28]`, and `agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"` shows that place. A question that was asked again in the same words stands there with both answers. It reads sessions of Claude Code, Codex and OpenCode; the reader for Grok Build has not been tried on a real session.
-
-**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** The agent that gets a brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI. Keys, tokens, passwords and the values in your `.env` files are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.
+The MCP server has nine tools. `list_sessions` and `pick_up` hand a session over, and
+`ask_sessions` looks up what was said before. Six are about usage: `token_year`, `render_card`,
+`share_link`, `usage_summary`, `what_drove_spend` and `compare_periods`. `npx agentmon mcp --help`
+has the OpenCode settings.
 
 ## Answers for an app you are building
 

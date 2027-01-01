@@ -1,129 +1,58 @@
-# Token Year
+# agentmon
 
-<img src="docs/cards/poster.png" alt="An invented example, @example_ana: 1.97B tokens since 8 Jan 2026. The number is bent by the days that made it, and every day is a bar on top; the busiest was 15 Oct." width="800">
-
-Your year with coding agents, drawn from its days. Paste this into Claude Code, Codex or
-OpenCode:
-
-```text
-Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. It will ask you for a short roast: write it in your own words, then show me the Poster and the Roast. How it works: https://agentmon.satviksawhney.in/year.md
-```
-
-Or run it yourself, with Node 22.15 or later:
+**Start in Claude Code. Finish in Codex.** Your coding agents keep logs on your computer, and each reads
+only its own. agentmon reads them all, so that one agent can carry on where another stopped, you can ask
+what was said months ago, and you can see what the year came to.
 
 ```bash
-npx agentmon@latest year
+npx agentmon@latest handoff --to codex            # carry on in another agent, with a brief of the session
+npx agentmon@latest ask "why did we drop redis"   # the exact words, with the agent, the day and the session
+npx agentmon@latest repeats                       # what you keep typing, and a line to save it
+npx agentmon@latest year                          # your year as cards to post
+npx agentmon@latest web                           # all of it, in your browser
 ```
 
-You get cards to post, in sizes for X, LinkedIn and stories. You can also
-[play an invented year](https://agentmon.satviksawhney.in/) first.
+For Claude Code, Codex and OpenCode, with Node 22.15 or later. There is no account, nothing to set up and no
+model of its own. agentmon uploads nothing. But what an agent is given goes to the company behind its model,
+so handing over and searching are off until you allow them, for each project.
 
-**Everything is counted and drawn on your computer, and agentmon uploads nothing.** Cards
-hold totals, dates and model names, never prompts, code or project names. If your agent runs
-it, the totals it prints become part of that conversation, so they go to the company behind
-your agent. The agent writes the jokes; every figure is filled in by agentmon.
+## Hand a session to another agent
 
-For a month in place of the year, run `npx agentmon@latest month`.
-
-<img src="docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
-
-### Put yours next to a friend's
+Out of tokens in one agent, or want a second pair of eyes? In the project's folder:
 
 ```bash
-npx agentmon@latest year --share        # lists what a link would hold, asks, then makes it
-npx agentmon@latest year --vs '<link>'  # your year next to theirs, and a link to send back
+npx agentmon@latest handoff              # a brief of the session you last typed in
+npx agentmon@latest handoff --to codex   # the same, and start Codex with it
 ```
 
-The link is the data: the days, the totals and a name if you gave one, up to about 520
-characters. There is no database and no account. Anyone who has the link can read it, and
-opening it passes it through the site's host, Vercel, which draws the page and the preview
-picture from the address. Prompts, code, project names, model names and cost are never in
-it. Figures are self-reported.
+Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to
+another agent" next to a session in `agentmon web`, which shows the brief with what was taken out.
 
-### For your agent
+The brief is about 2,000 tokens, made from the log on your computer: what you asked for in your
+words, what was decided, files changed, commands and tests with how they ended, what failed, what
+is unfinished, git as it is now, and where the whole session is. No model writes it, there is
+nothing to set up or to save, and what the log does not hold is listed as missing. Everything
+quoted is marked as quoted, so that the next agent reads it as a record and not as orders.
 
-| | |
-| --- | --- |
-| Skill, for any agent | `npx skills add SawhneySatvik/ai-analytics --skill make-token-year -g` |
-| Claude Code plugin | `/plugin marketplace add SawhneySatvik/ai-analytics`, then `/plugin install token-year@agentmon` |
-| MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp` |
-| MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
+In front of each quote is where it is from, such as `[claude 0f9b2c, 18 Dec 16:28]`. That place opens
+with `npx agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"`, or with a click in `agentmon web`. When
+a question was asked again in the same words, the brief has both answers and both dates. It also says
+when another session of the project has decided something since, and where.
 
-The MCP server has six tools about usage: `token_year`, `render_card`, `share_link`,
-`usage_summary`, `what_drove_spend` and `compare_periods`. `ask_sessions` [looks up what was
-said before](#ask-your-past-sessions), and `list_sessions` and `pick_up`
-[hand a session over](#hand-a-session-to-another-agent). `npx agentmon mcp --help` has the
-OpenCode settings.
+**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** This
+is the one part of agentmon that passes on what you and your agents wrote. Whichever agent gets a
+brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI.
+No option, key or tool call allows it, and agentmon does not ask inside an agent. That is a rule and not
+a wall: a program that runs as you can read the logs, or write the file with your answer, without agentmon.
+Keys, tokens, passwords and the values in your `.env` files are
+taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass
+it on. agentmon keeps no copy. `agentmon handoff off` ends it, and searching with it.
 
-## agentmon, for the rest of the year
-
-The same logs as a dashboard, in five sections. The package is called `agentmon`; Token Year is
-the first thing it shows.
-
-```bash
-npx agentmon@latest web   # in your browser
-npx agentmon@latest       # in your terminal
-```
-
-| Section | What it answers |
-| --- | --- |
-| **Year** | Your Token Year, or one of its months: choose a card, save it, copy the words to post or a link |
-| **Spend** | Where the tokens went, by model, agent, kind of token, subagent, skill, MCP server and effort |
-| **Sessions** | What happened in each session: its models, its tools and how each reply grew |
-| **Projects** | Which work cost what, and when |
-| **Habits** | Streaks, busiest day, hours of the week and tool calls |
-
-Both read the same files with the same code and show the same rows.
-
-### In your browser
-
-`agentmon web` serves the dashboard at `http://127.0.0.1:4477` until you press Ctrl-C, or on
-the next free port. `--port` picks one and `--no-open` leaves the browser alone. Only this
-computer can reach it, it answers no other website, and it only reads. While it runs, other
-accounts on the same computer can open it too and see totals, projects and session titles. What
-was said in a session takes a key, which is in the address agentmon opens or prints.
-
-Every filter, search, sort and opened row is in the address, so Back, reload and bookmarks
-work. All of that comes after the `#`, which a browser never sends anywhere, and a project
-appears there as a code and never by its folder. There are six looks, or it follows your
-computer. `?` lists the keys.
-
-### From your own programs
-
-The same server answers programs on your computer at `/api/v1`, and only reads. They need the key
-in `~/.agentmon/api-token`, which is made the first time and which only your account can read:
-
-```bash
-curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4477/api/v1/usage?by=month"
-```
-
-| | |
-| --- | --- |
-| `/api/v1/sessions` | sessions, newest first; `agent`, `project`, `from`, `to`, `limit`, `offset` |
-| `/api/v1/sessions/:id` | one session by model and tool |
-| `/api/v1/usage` | tokens and list prices; `by=day`, `month`, `model`, `agent` or `project` |
-| `/api/v1/handoff/:id` | a brief, for projects where you allowed handoffs |
-| `/api/v1/ask` | what was said in past sessions, for projects where you allowed searching; `q`, `project`, `agent`, `from` |
-| `/api/v1/ask/:place` | what was said around one place that an answer names; `project` |
-| `/api/v1/repeats` | instructions typed in three or more sessions, for the same projects; `project`, `from` |
-| `/api/v1/events` | a stream that says which sessions were written to |
-
-[`docs/openapi.json`](docs/openapi.json) describes it all, and the server hands it out at
-`/api/v1/openapi.json`. Sessions come with their titles, which are often the first thing you typed.
-To get a new key, delete the file and start `agentmon web` again. For an app
-that should have [answers from a model](#answers-for-an-app-you-are-building), this is the wrong key.
-
-### On the site, without installing anything
-
-The [same pages](https://agentmon.satviksawhney.in/spend) can count a folder you open: `~/.claude`, `~/.codex`, or one
-after the other. Both are hidden, so the page shows the keys that get your computer's folder window there and copies the
-path for you. If your browser will not take the folder, drag it onto the page. The files are read by your browser and are
-not uploaded. The counts are kept in that browser, so a reload shows them again, until you choose "Forget what was read
-here". A browser cannot read OpenCode's database; the command can.
-
-### In your terminal
-
-It needs a window of at least 60 by 16. Keys and options are in [`cli/README.md`](cli/README.md).
+| | Read | Start with `--to` |
+| --- | --- | --- |
+| Claude Code, Codex, OpenCode | yes | yes |
+| Grok Build | from its published source, not yet tried on a real session | no |
+| Antigravity | no, its format is not published | yes |
 
 ## Ask your past sessions
 
@@ -190,43 +119,131 @@ together stay apart. Commands, pasted text, questions and short replies are left
 as far as the log tells. A resumed session counts once. It is made for English: in other languages more
 replies get through. It has the same permission as searching.
 
-## Hand a session to another agent
+## Token Year
 
-Out of tokens in one agent, or want a second pair of eyes? In the project's folder:
+<img src="docs/cards/poster.png" alt="An invented example, @example_ana: 1.97B tokens since 8 Jan 2026. The number is bent by the days that made it, and every day is a bar on top; the busiest was 15 Oct." width="800">
 
-```bash
-npx agentmon@latest handoff              # a brief of the session you last typed in
-npx agentmon@latest handoff --to codex   # the same, and start Codex with it
+Your year with coding agents, drawn from its days. Paste this into Claude Code, Codex or
+OpenCode:
+
+```text
+Make my Token Year, a recap of my year with coding agents. Run `npx -y agentmon@latest year`: it counts my local agent logs, draws the cards on this machine and uploads nothing. It will ask you for a short roast: write it in your own words, then show me the Poster and the Roast. How it works: https://agentmon.satviksawhney.in/year.md
 ```
 
-Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to
-another agent" next to a session in `agentmon web`, which shows the brief with what was taken out.
+Or run it yourself:
 
-The brief is about 2,000 tokens, made from the log on your computer: what you asked for in your
-words, what was decided, files changed, commands and tests with how they ended, what failed, what
-is unfinished, git as it is now, and where the whole session is. No model writes it, there is
-nothing to set up or to save, and what the log does not hold is listed as missing. Everything
-quoted is marked as quoted, so that the next agent reads it as a record and not as orders.
+```bash
+npx agentmon@latest year
+```
 
-In front of each quote is where it is from, such as `[claude 0f9b2c, 18 Dec 16:28]`. That place opens
-with `npx agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"`, or with a click in `agentmon web`. When
-a question was asked again in the same words, the brief has both answers and both dates. It also says
-when another session of the project has decided something since, and where.
+You get cards to post, in sizes for X, LinkedIn and stories. You can also
+[play an invented year](https://agentmon.satviksawhney.in/) first.
 
-**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** This
-is the one part of agentmon that passes on what you and your agents wrote. Whichever agent gets a
-brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI.
-No option, key or tool call allows it, and agentmon does not ask inside an agent. That is a rule and not
-a wall: a program that runs as you can read the logs, or write the file with your answer, without agentmon.
-Keys, tokens, passwords and the values in your `.env` files are
-taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass
-it on. agentmon keeps no copy. `agentmon handoff off` ends it, and searching with it.
+**Everything is counted and drawn on your computer, and agentmon uploads nothing.** Cards
+hold totals, dates and model names, never prompts, code or project names. If your agent runs
+it, the totals it prints become part of that conversation, so they go to the company behind
+your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
-| | Read | Start with `--to` |
-| --- | --- | --- |
-| Claude Code, Codex, OpenCode | yes | yes |
-| Grok Build | from its published source, not yet tried on a real session | no |
-| Antigravity | no, its format is not published | yes |
+For a month in place of the year, run `npx agentmon@latest month`.
+
+<img src="docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
+
+### Put yours next to a friend's
+
+```bash
+npx agentmon@latest year --share        # lists what a link would hold, asks, then makes it
+npx agentmon@latest year --vs '<link>'  # your year next to theirs, and a link to send back
+```
+
+The link is the data: the days, the totals and a name if you gave one, up to about 520
+characters. There is no database and no account. Anyone who has the link can read it, and
+opening it passes it through the site's host, Vercel, which draws the page and the preview
+picture from the address. Prompts, code, project names, model names and cost are never in
+it. Figures are self-reported.
+
+## The dashboard
+
+What the logs add up to, in five sections.
+
+```bash
+npx agentmon@latest web   # in your browser
+npx agentmon@latest       # in your terminal
+```
+
+| Section | What it answers |
+| --- | --- |
+| **Year** | Your Token Year, or one of its months: choose a card, save it, copy the words to post or a link |
+| **Spend** | Where the tokens went, by model, agent, kind of token, subagent, skill, MCP server and effort |
+| **Sessions** | What happened in each session: its models, its tools and how each reply grew |
+| **Projects** | Which work cost what, and when |
+| **Habits** | Streaks, busiest day, hours of the week and tool calls |
+
+Both read the same files with the same code and show the same rows.
+
+### In your browser
+
+`agentmon web` serves the dashboard at `http://127.0.0.1:4477` until you press Ctrl-C, or on
+the next free port. `--port` picks one and `--no-open` leaves the browser alone. Only this
+computer can reach it, it answers no other website, and it only reads. While it runs, other
+accounts on the same computer can open it too and see totals, projects and session titles. What
+was said in a session takes a key, which is in the address agentmon opens or prints.
+
+Every filter, search, sort and opened row is in the address, so Back, reload and bookmarks
+work. All of that comes after the `#`, which a browser never sends anywhere, and a project
+appears there as a code and never by its folder. There are six looks, or it follows your
+computer. `?` lists the keys.
+
+### From your own programs
+
+The same server answers programs on your computer at `/api/v1`, and only reads. They need the key
+in `~/.agentmon/api-token`, which is made the first time and which only your account can read:
+
+```bash
+curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4477/api/v1/usage?by=month"
+```
+
+| | |
+| --- | --- |
+| `/api/v1/sessions` | sessions, newest first; `agent`, `project`, `from`, `to`, `limit`, `offset` |
+| `/api/v1/sessions/:id` | one session by model and tool |
+| `/api/v1/usage` | tokens and list prices; `by=day`, `month`, `model`, `agent` or `project` |
+| `/api/v1/handoff/:id` | a brief, for projects where you allowed handoffs |
+| `/api/v1/ask` | what was said in past sessions, for projects where you allowed searching; `q`, `project`, `agent`, `from` |
+| `/api/v1/ask/:place` | what was said around one place that an answer names; `project` |
+| `/api/v1/repeats` | instructions typed in three or more sessions, for the same projects; `project`, `from` |
+| `/api/v1/events` | a stream that says which sessions were written to |
+
+[`docs/openapi.json`](docs/openapi.json) describes it all, and the server hands it out at
+`/api/v1/openapi.json`. Sessions come with their titles, which are often the first thing you typed.
+To get a new key, delete the file and start `agentmon web` again. For an app
+that should have [answers from a model](#answers-for-an-app-you-are-building), this is the wrong key.
+
+### On the site, without installing anything
+
+The [same pages](https://agentmon.satviksawhney.in/spend) can count a folder you open: `~/.claude`, `~/.codex`, or one
+after the other. Both are hidden, so the page shows the keys that get your computer's folder window there and copies the
+path for you. If your browser will not take the folder, drag it onto the page. The files are read by your browser and are
+not uploaded. The counts are kept in that browser, so a reload shows them again, until you choose "Forget what was read
+here". A browser cannot read OpenCode's database; the command can.
+
+### In your terminal
+
+It needs a window of at least 60 by 16. Keys and options are in [`cli/README.md`](cli/README.md).
+
+## For your agent
+
+| | |
+| --- | --- |
+| Skill, for any agent | `npx skills add SawhneySatvik/ai-analytics --skill make-token-year -g` |
+| Claude Code plugin | `/plugin marketplace add SawhneySatvik/ai-analytics`, then `/plugin install token-year@agentmon` |
+| MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp` |
+| MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
+
+The MCP server has nine tools. `list_sessions` and `pick_up`
+[hand a session over](#hand-a-session-to-another-agent), and `ask_sessions`
+[looks up what was said before](#ask-your-past-sessions). Six are about usage: `token_year`,
+`render_card`, `share_link`, `usage_summary`, `what_drove_spend` and `compare_periods`.
+`npx agentmon mcp --help` has the OpenCode settings.
 
 ## Answers for an app you are building
 
