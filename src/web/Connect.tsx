@@ -7,8 +7,8 @@ import { useEffect } from "react";
 import { useData } from "./data";
 import { openDemo } from "./hosted";
 import { go } from "./nav";
-import { COMMAND, CopyThis, DropAnywhere, Found, HowFar, Opener } from "./Opener";
-import { Icon, Mascot } from "./parts";
+import { COMMAND, DropAnywhere, Found, HowFar, Opener } from "./Opener";
+import { CopyThis, Icon, Mascot } from "./parts";
 import { Stage } from "./Stage";
 
 /** Coding agents do not run here, so there is no folder to open. */

@@ -78,12 +78,36 @@ Both read the same files with the same code and show the same rows.
 
 `agentmon web` serves the dashboard at `http://127.0.0.1:4477` until you press Ctrl-C, or on
 the next free port. `--port` picks one and `--no-open` leaves the browser alone. Only this
-computer can reach it, it answers no other website, and it only reads.
+computer can reach it, it answers no other website, and it only reads. While it runs, other
+accounts on the same computer can open it too and see totals, projects and session titles. What
+was said in a session takes a key, which is in the address agentmon opens or prints.
 
 Every filter, search, sort and opened row is in the address, so Back, reload and bookmarks
 work. All of that comes after the `#`, which a browser never sends anywhere, and a project
 appears there as a code and never by its folder. There are six looks, or it follows your
 computer. `?` lists the keys.
+
+### From your own programs
+
+The same server answers programs on your computer at `/api/v1`, and only reads. They need the key
+in `~/.agentmon/api-token`, which is made the first time and which only your account can read:
+
+```bash
+curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4477/api/v1/usage?by=month"
+```
+
+| | |
+| --- | --- |
+| `/api/v1/sessions` | sessions, newest first; `agent`, `project`, `from`, `to`, `limit`, `offset` |
+| `/api/v1/sessions/:id` | one session by model and tool |
+| `/api/v1/usage` | tokens and list prices; `by=day`, `month`, `model`, `agent` or `project` |
+| `/api/v1/handoff/:id` | a brief, for projects where you allowed handoffs |
+| `/api/v1/events` | a stream that says which sessions were written to |
+
+[`docs/openapi.json`](docs/openapi.json) describes it all, and the server hands it out at
+`/api/v1/openapi.json`. Sessions come with their titles, which are often the first thing you typed.
+To get a new key, delete the file and start `agentmon web` again. An application that should have
+answers from a model and not your sessions has no use for this key.
 
 ### On the site, without installing anything
 
@@ -106,7 +130,8 @@ npx agentmon@latest handoff              # a brief of the session you last typed
 npx agentmon@latest handoff --to codex   # the same, and start Codex with it
 ```
 
-Or say "pick up what Claude did here" to an agent that has the MCP server.
+Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to
+another agent" next to a session in `agentmon web`, which shows the brief with what was taken out.
 
 The brief is about 2,000 tokens, made from the log on your computer: what you asked for in your
 words, what was decided, files changed, commands and tests with how they ended, what failed, what

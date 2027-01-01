@@ -280,6 +280,11 @@ function SessionPage({ s }: { s: SessionRecord }) {
           {s.userPromptCount > 0 && ` to ${plural(s.userPromptCount, "prompt")}`}
         </p>
         {s.unpriced > 0 && s.unpriced < tokens && <Unpriced tokens={s.unpriced} />}
+        {!HOSTED && (
+          <To className="button" to={{ open: s.sessionId, over: "handoff" }}>
+            Hand this to another agent
+          </To>
+        )}
       </header>
       {replies.length > 2 && (
         <section>

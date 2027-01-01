@@ -9,28 +9,12 @@ import { fmtBytes, fmtNum } from "../lib/format";
 import { sourceLabel } from "../lib/models";
 import { set, useData, type Reading } from "./data";
 import { chooseFolder, readDropped, readFiles, stop, supportsPicker } from "./hosted";
-import { Icon, Segmented } from "./parts";
+import { CopyThis, Icon, Segmented } from "./parts";
 import { DRAG, FOLDER, HIDDEN, STEPS, THEN, where } from "./places";
 import type { ReadableSource } from "./reader";
 
 export const COMMAND = "npx agentmon@latest web";
 const AGENTS = (["claude", "codex"] as const).map((id) => ({ id, label: sourceLabel(id) }));
-
-export function CopyThis({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1600);
-    return () => clearTimeout(t);
-  }, [copied]);
-  // If the browser refuses, the text is still there to select.
-  const copy = () => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});
-  return (
-    <button type="button" className="button code" onClick={copy} aria-label={`Copy ${text}`}>
-      <Icon name={copied ? "tick" : "copy"} /> {text}
-    </button>
-  );
-}
 
 const Keys = ({ keys }: { keys: string[] }) => (
   <span className="keys-of">

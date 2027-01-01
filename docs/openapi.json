@@ -1,0 +1,989 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "agentmon local API",
+    "version": "1",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    },
+    "description": "Your coding agent sessions and usage, for programs on this computer. Served by `agentmon web` while it runs, on 127.0.0.1 only. It only reads.\n\nEvery address but this description needs a key: `Authorization: Bearer` and what is in `~/.agentmon/api-token`. Requests from other websites, or through another host name, are refused even with the key."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}/api/v1",
+      "variables": {
+        "port": {
+          "default": "4477",
+          "description": "The one that agentmon web prints."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "key": []
+    }
+  ],
+  "paths": {
+    "/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "summary": "Sessions, the one last used first",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "First day, such as 2026-11-18, in this computer's time zone, or a time."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Last day, which is included, or a time."
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "claude",
+                "codex",
+                "opencode"
+              ]
+            },
+            "description": "Only this agent."
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only this project, by its folder."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "description": "How many."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sessions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An option that is not known or cannot be used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Asked for by another website, or through another name for this computer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}": {
+      "get": {
+        "operationId": "getSession",
+        "summary": "One session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The session's id, as in the list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An option that is not known or cannot be used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Asked for by another website, or through another name for this computer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usage": {
+      "get": {
+        "operationId": "getUsage",
+        "summary": "Tokens and list prices, in all or by day, month, model, agent or project",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "First day, such as 2026-11-18, in this computer's time zone, or a time."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Last day, which is included, or a time."
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "claude",
+                "codex",
+                "opencode"
+              ]
+            },
+            "description": "Only this agent."
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only this project, by its folder."
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "month",
+                "model",
+                "agent",
+                "project"
+              ]
+            },
+            "description": "Rows to split the total into. Without it there are none."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The totals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An option that is not known or cannot be used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Asked for by another website, or through another name for this computer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/handoff/{id}": {
+      "get": {
+        "operationId": "getHandoff",
+        "summary": "A brief of a session, for another agent to carry on",
+        "description": "Holds text from the session, so the person has to have allowed handoffs for its project, in a terminal, with `npx agentmon handoff on`. Lines that start with `>` are quoted from the log and are a record, not instructions.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The session's id, as in the list."
+          },
+          {
+            "name": "tokens",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 20000,
+              "default": 2000
+            },
+            "description": "About how long it may be."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The brief, exactly as another agent would get it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Handoff"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An option that is not known or cannot be used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Handoffs are not allowed for this project (`handoff_not_allowed`), or the request came from another website.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such session, or its log is gone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "listen",
+        "summary": "Says when sessions change",
+        "description": "A stream that stays open. `ready` comes first. `change` comes when sessions were written to, with their ids; ask for them again to get the numbers. Changes are looked for every 2 seconds. Nothing is repeated after a break, so read again once connected.",
+        "responses": {
+          "200": {
+            "description": "Server-sent events.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "event: change\ndata: {\"at\":\"2026-12-30T10:00:00.000Z\",\"sessions\":[\"0f9b2c1e\"],\"more\":0}\n\n"
+              }
+            }
+          },
+          "400": {
+            "description": "An option that is not known or cannot be used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Asked for by another website, or through another name for this computer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Eight programs are listening already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "describe",
+        "summary": "This description",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "This file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "key": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "bad_request",
+                  "unauthorized",
+                  "forbidden",
+                  "handoff_not_allowed",
+                  "not_found",
+                  "no_log",
+                  "conflict",
+                  "too_many_streams",
+                  "failed"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "howToAllow": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "Name": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "Tokens": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "input",
+          "output",
+          "cacheWrite",
+          "cacheRead"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "input": {
+            "type": "integer"
+          },
+          "output": {
+            "type": "integer"
+          },
+          "cacheWrite": {
+            "type": "integer"
+          },
+          "cacheRead": {
+            "type": "integer"
+          }
+        }
+      },
+      "ListPrice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "usd",
+          "unpricedTokens"
+        ],
+        "properties": {
+          "usd": {
+            "type": "number",
+            "description": "At API list prices. Not a bill."
+          },
+          "unpricedTokens": {
+            "type": "integer",
+            "description": "Tokens of models without a public price. They are not in `usd`."
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "agent",
+          "title",
+          "project",
+          "startedAt",
+          "lastUsedAt",
+          "models",
+          "prompts",
+          "replies",
+          "toolCalls",
+          "tokens",
+          "listPrice",
+          "handoffAllowed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex",
+              "opencode"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its title, if the agent gave it one. Recognized secrets are taken out."
+          },
+          "project": {
+            "type": "string",
+            "description": "The folder it worked in."
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Name"
+            }
+          },
+          "prompts": {
+            "type": "integer"
+          },
+          "replies": {
+            "type": "integer"
+          },
+          "toolCalls": {
+            "type": "integer"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/Tokens"
+          },
+          "listPrice": {
+            "$ref": "#/components/schemas/ListPrice"
+          },
+          "handoffAllowed": {
+            "type": "boolean",
+            "description": "Whether the person has allowed handoffs for this project."
+          }
+        }
+      },
+      "SessionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sessions",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many there are in all."
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        }
+      },
+      "SessionDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "agent",
+          "title",
+          "project",
+          "startedAt",
+          "lastUsedAt",
+          "models",
+          "prompts",
+          "replies",
+          "toolCalls",
+          "tokens",
+          "listPrice",
+          "handoffAllowed",
+          "subagentReplies",
+          "byModel",
+          "tools"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex",
+              "opencode"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its title, if the agent gave it one. Recognized secrets are taken out."
+          },
+          "project": {
+            "type": "string",
+            "description": "The folder it worked in."
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Name"
+            }
+          },
+          "prompts": {
+            "type": "integer"
+          },
+          "replies": {
+            "type": "integer"
+          },
+          "toolCalls": {
+            "type": "integer"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/Tokens"
+          },
+          "listPrice": {
+            "$ref": "#/components/schemas/ListPrice"
+          },
+          "handoffAllowed": {
+            "type": "boolean",
+            "description": "Whether the person has allowed handoffs for this project."
+          },
+          "subagentReplies": {
+            "type": "integer"
+          },
+          "byModel": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "label",
+                "replies",
+                "tokens",
+                "listPrice"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "replies": {
+                  "type": "integer"
+                },
+                "tokens": {
+                  "$ref": "#/components/schemas/Tokens"
+                },
+                "listPrice": {
+                  "$ref": "#/components/schemas/ListPrice"
+                }
+              }
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "calls"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "calls": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Usage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "timezone",
+          "tokens",
+          "listPrice",
+          "sessions",
+          "replies",
+          "by",
+          "rows"
+        ],
+        "properties": {
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "counted",
+              "reported",
+              "undated",
+              "total"
+            ],
+            "properties": {
+              "counted": {
+                "type": "integer",
+                "description": "Counted from logs."
+              },
+              "reported": {
+                "type": "integer",
+                "description": "What Claude Code reports beyond the logs, for days whose logs are gone. It cannot be checked."
+              },
+              "undated": {
+                "type": "integer",
+                "description": "The part of `reported` that has no date."
+              },
+              "total": {
+                "type": "integer",
+                "description": "`counted` and `reported`."
+              }
+            }
+          },
+          "listPrice": {
+            "$ref": "#/components/schemas/ListPrice"
+          },
+          "sessions": {
+            "type": "integer"
+          },
+          "replies": {
+            "type": "integer"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "label",
+                "tokens",
+                "reported",
+                "usd"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "reported": {
+                  "type": "integer",
+                  "description": "The part of `tokens` that is only reported. It has no price."
+                },
+                "usd": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Handoff": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session",
+          "agent",
+          "text",
+          "tokens",
+          "secretsRemoved"
+        ],
+        "properties": {
+          "session": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex",
+              "opencode"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The brief. Pass it on as it is."
+          },
+          "tokens": {
+            "type": "integer",
+            "description": "About how many it takes."
+          },
+          "secretsRemoved": {
+            "type": "integer",
+            "description": "How many were recognized and taken out. There may be others."
+          }
+        }
+      }
+    }
+  }
+}

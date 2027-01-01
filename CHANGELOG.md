@@ -38,6 +38,11 @@ agentmon reads local logs and uploads nothing.
   it after asking, and the MCP tools `list_sessions` and `pick_up` do the same from inside an agent.
   Works between Claude Code, Codex and OpenCode. Grok Build is read from its published format and is
   untested.
+- **"Hand this to another agent" in `agentmon web`.** It shows the brief as the other agent will get it,
+  with black bars where secrets were taken out.
+- **A local API.** While `agentmon web` runs, programs on your computer can read sessions, usage,
+  handoffs and a stream of changes at `/api/v1`, with the key in `~/.agentmon/api-token`.
+  `docs/openapi.json` describes it. It only reads.
 - Handoffs pass on text from your sessions, so they are off until you allow them for a project, in a
   terminal. Recognized secrets and your `.env` values are taken out. Nothing of a brief is stored.
 - The ledger keeps Claude Code's daily and lifetime counts, so they outlast its file.
