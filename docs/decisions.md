@@ -808,25 +808,41 @@ not said by anybody, and because they are where most of the secrets are.
 ## What is typed again and again
 
 **The same words in the same order.** That is the whole rule, and it can be checked by anybody who reads the
-wordings under a line. Put aside are capitals, punctuation, a plural s, and words that change nothing such
-as please, always and the. "Don't", "do not" and "never" become one word, which stays, so "use pnpm" and
-"don't use pnpm" cannot meet. After a "not" the small words stay too: "don't push now" is not "don't
-push". Comparing meanings would find more, and would sometimes put a rule next to its opposite.
+wordings under a line. Put aside are capitals, punctuation, and words that change nothing such as please,
+always and the. "Don't", "do not" and "never" become one word, which stays, so "use pnpm" and "don't use
+pnpm" cannot meet. After a "not" the small words stay too: "don't push now" is not "don't push". A "no" at
+the start goes only before a comma, "just" stays because it can mean "only", and so do a plural s, accents
+and every sign that can be a part of a name: `_id`, `dist/*`, `!=`. The first version put some of these
+aside, and then "no comments in the code" was the same as "comments in the code". Comparing meanings would
+find more, and would sometimes put a rule next to its opposite.
+
+**Made for English.** Questions, replies and ways to ask politely are told by English words. In other
+languages the instructions are found too, but so are replies beyond the commonest. The command says so.
 
 **Three sessions, not three times.** Somebody who says it three times in one hour had one bad hour. Both
 numbers are shown.
 
 **Only what a person typed.** Answers, slash commands, code, log lines, questions, short replies, and words
-that point at the screen such as "fix this" are left out. So are messages over 1,500 characters and long
-ones that come again letter by letter, since those were pasted. How many is said. Sessions that a script
-started (`claude -p`, `codex exec`) are not read for it.
+that point at the screen such as "fix this" are left out. So are messages over 1,500 characters, and long
+ones that share three sentences or all their words with another long one: those were pasted, or are a
+template. What a script sent is left out message by message, because `claude -p` can go on with a session that
+was typed. Claude Code and Codex log this. OpenCode and Grok Build do not, so there it cannot be told. How
+many messages were left out is said.
 
-**A copy counts once.** A resumed or forked session begins with the lines of the one before it. What two
-sessions have in common from their first line on is counted in the older one.
+**A copy counts once.** A resumed or forked session begins with the lines of the one before it. The same words
+at the same time are one message. Codex writes a fork's lines with new times, and says in the log that it is a
+fork, so there the common beginning is counted in the older one. That is from Codex's source: there was no
+forked session on the computer where this was written. Two sessions that only begin alike are two. With
+`--since`, the copied part of a Codex fork counts when its parent is older than that day.
 
 **It looks at the files first.** Telling somebody to write down what is written down already would be wrong
 and annoying. Each agent reads other files, in another order, so the list knows which agent reads which, from
-the documentation of each. A sentence counts when it has all the words in a row and no "not" before them.
+the documentation of Claude Code, Codex and OpenCode, read on 1 January 2027. A file has the line when one of
+its sentences is that and nothing else, and no heading above it says "don't" or "when". When the words are a
+part of a longer sentence, it may say the opposite. Then the list quotes the sentence, says no more than that
+it has the same words, and offers the line. "You still repeat it" is only said when it was typed after the file
+last changed. Each project's files speak for that project alone. Not looked at: the `instructions` in OpenCode's
+settings, other file names in Codex's settings, and Codex's limit of 32 KB for all files together.
 
 **agentmon writes to none of them.** They are the person's, often shared with a team, and a wrong line in
 one changes how every agent works from then on. So there is a line to copy, and no option to add it.

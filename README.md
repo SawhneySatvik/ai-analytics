@@ -180,14 +180,15 @@ A line to copy into CLAUDE.md and AGENTS.md:
 
 It lists the instructions that you typed in three or more sessions, with your own words, the dates and the
 agents, and a line to copy so that you need not say it again. **agentmon never writes to `CLAUDE.md` or
-`AGENTS.md`.** Where the line seems to be there already, it says so, and which of your agents do not read
-that file. `--all` takes every project that allows it together, `--since` and `--json` work as above, and
-`agentmon web` has the list on a project's page.
+`AGENTS.md`.** Where one of them has the line already, it quotes it and says which of your agents do not
+read that file. `--all` takes every project that allows it together, `--since` and `--json` work as above,
+and `agentmon web` has the list on a project's page.
 
-Two are the same when they have the same words in the same order, once capitals, punctuation, a plural s
-and words like "please" are put aside. So "use pnpm" and "don't use pnpm" never meet, and some that you
-would put together stay apart. Commands, pasted text, questions, short replies and what scripts or other
-agents sent are left out, and a resumed session counts once. It has the same permission as searching.
+Two are the same when they have the same words in the same order, once capitals, punctuation and words
+like "please" are put aside. So "use pnpm" and "don't use pnpm" never meet, and some that you would put
+together stay apart. Commands, pasted text, questions and short replies are left out, and what scripts sent
+as far as the log tells. A resumed session counts once. It is made for English: in other languages more
+replies get through. It has the same permission as searching.
 
 ## Hand a session to another agent
 

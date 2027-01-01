@@ -280,16 +280,19 @@ describe("what is typed again and again", () => {
 
   it("gives what the command gives, with places that open", async () => {
     allow("ask");
-    // The usual three begin with the same words, as copies of one session do, and so count as one.
-    expect((await get(at({ project: shop }))).repeats).toEqual([]);
+    // The usual three were typed to three agents with the same words, and so are three sessions.
+    const usual = (await get(at({ project: shop }))).repeats;
+    expect(usual.map((x: any) => [x.line, x.sessions])).toContainEqual(["Round half up, not half to even", 3]);
     for (const [n, write] of [[6, writeClaude], [7, writeCodex], [8, writeOpenCode]] as const) write(home, { ...talk(n), steps: [{ ask: `Look at page ${n}` }, { say: `Page ${n} is fine.` }, { ask: "Keep the lemons yellow" }, { say: `They are, on page ${n}.` }] });
     const r = await get(at({ project: shop }));
     const command = JSON.parse(run(home, ["repeats", "--json"], { cwd: shop }).out);
     expect(r.repeats.map((x: any) => [x.line, x.sessions, x.times])).toEqual(command.repeats.map((x: any) => [x.line, x.sessions, x.times]));
-    const lemons = { line: "Keep the lemons yellow", sessions: 3, times: 3, projects: [shop], wordings: [{ text: "Keep the lemons yellow", times: 3 }], moreWordings: 0, alreadyIn: [] };
-    expect(r.repeats).toMatchObject([lemons]);
-    expect(r.repeats[0].agents.map((a: any) => a.agent).sort()).toEqual(["claude", "codex", "opencode"]);
-    const p = await get(`/ask/${encodeURIComponent(r.repeats[0].wordings[0].last.place)}?${new URLSearchParams({ project: shop })}`);
+    const lemons = { line: "Keep the lemons yellow", sessions: 3, times: 3, projects: [{ project: shop, agents: ["claude", "codex", "opencode"] }], wordings: [{ text: "Keep the lemons yellow", times: 3 }], moreWordings: 0, alreadyIn: [] };
+    expect(r.repeats).toHaveLength(usual.length + 1);
+    const found = r.repeats.find((x: any) => x.line === lemons.line);
+    expect(found).toMatchObject(lemons);
+    expect(found.agents.map((a: any) => a.agent).sort()).toEqual(["claude", "codex", "opencode"]);
+    const p = await get(`/ask/${encodeURIComponent(found.wordings[0].last.place)}?${new URLSearchParams({ project: shop })}`);
     expect(p.said.find((s: any) => s.here).text).toBe("Keep the lemons yellow");
     expect(await get("/repeats")).toMatchObject({ projects: [shop], repeats: r.repeats }); // the only project that allows it
     expect(await get(at({ project: shop, from: "2026-12-31T12:00:00Z" }))).toMatchObject({ repeats: [] });

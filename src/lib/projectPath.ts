@@ -26,8 +26,11 @@ export function isDetachedWorktree(projectPath: string): boolean {
   return /[\\/]\.codex[\\/]worktrees[\\/]/.test(projectPath);
 }
 
+/** A name as part of a line. A folder's name can hold a line break, and start a line that is not ours. */
+export const oneLine = (name: string): string => name.replace(/[\p{Cc}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ").trim();
+
 /** Short, human-friendly project name (last path segment). */
 export function projectDisplayName(projectPath: string): string {
   const parts = projectPath.split(/[\\/]/).filter(Boolean);
-  return parts[parts.length - 1] || projectPath || "Unknown project";
+  return oneLine(parts[parts.length - 1] || projectPath) || "Unknown project";
 }

@@ -117,7 +117,7 @@ Gives the exact words, with who said them, to which agent, when, and a command t
 npx agentmon@latest repeats
 ```
 
-Lists the instructions that you typed in three or more sessions of this project, with your own words, how often, when and to which agents, and a line to copy into `CLAUDE.md` or `AGENTS.md`. agentmon never writes to those files. If the line seems to be there already it says so, and which of your agents do not read that file. Two are the same only when they have the same words in the same order, so some that you would put together stay apart. `--all` takes every project that allows it together. It has the same permission as searching.
+Lists the instructions that you typed in three or more sessions of this project, with your own words, how often, when and to which agents, and a line to copy into `CLAUDE.md` or `AGENTS.md`. agentmon never writes to those files. If one of them has the line already it quotes it, and says which of your agents do not read that file. It is made for English: in other languages more replies get through. Two are the same only when they have the same words in the same order, so some that you would put together stay apart. `--all` takes every project that allows it together. It has the same permission as searching.
 
 ## Hand a session to another agent
 

@@ -28,6 +28,7 @@ const how = (type: unknown) => (type === "add" ? "added" : type === "delete" ? "
 export class CodexSession implements SessionReader {
   private log: SessionLog;
   private sawMeta = false;
+  private scripted = false;
   private calls = new Map<string, { name: string; args: Json; input: string; at: number }>();
   private seen = new Set<string>();
   private hasItems = false;
@@ -73,14 +74,16 @@ export class CodexSession implements SessionReader {
   }
 
   private meta(p: Json, at: number): void {
-    if (this.sawMeta) return; // a fork repeats its parent's
-    this.sawMeta = true;
     const { log } = this;
+    // A fork has its parent's lines after its own first one, with that parent's first line.
+    if (this.sawMeta) return void (log.fork ||= !!str(p.id) && p.id !== log.id);
+    this.sawMeta = true;
+    log.fork = !!str(p.forked_from_id);
     log.id = str(p.id) ?? log.id;
     log.cwd = str(p.cwd) ?? "";
     log.branch = str(obj(p.git).branch);
     log.helper = obj(p.source).subagent != null || p.thread_source === "subagent" || p.thread_source === "guardian_review";
-    log.scripted = p.source === "exec" || p.source === "mcp";
+    this.scripted = p.source === "exec" || p.source === "mcp";
     clock(log, Date.parse(str(p.timestamp) ?? "") || at);
   }
 
@@ -134,7 +137,7 @@ export class CodexSession implements SessionReader {
     // The same prompt as an event and as an item.
     if (log.asks.at(-1)?.text === t && Math.abs(log.asks.at(-1)!.at - at) < 5000) return;
     this.marks.push({ asks: log.asks.length, replies: log.replies.length, answers: log.answers.length, runs: log.runs.length });
-    log.asks.push({ at, text: t });
+    log.asks.push({ at, text: t, ...(this.scripted ? { scripted: true } : {}) });
     log.images += images;
     log.ending = "working";
     log.error = null;

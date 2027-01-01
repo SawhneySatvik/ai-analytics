@@ -193,9 +193,10 @@ const repeatsOf = (r: Repeats) => ({
     projects: x.projects,
     wordings: x.wordings.map((w) => ({ text: w.text, times: w.times, last: spot(w.last) })),
     moreWordings: x.more,
-    alreadyIn: x.files,
+    alreadyIn: x.files.map((f) => ({ ...f, changed: iso(f.changed) })),
   })),
   pasted: r.pasted,
+  scripted: r.scripted,
   searched: searchedIn(r.searched),
 });
 const placeIn = (p: Place) => ({ agent: p.agent, session: p.session, project: p.project, before: p.before, after: p.after, left: p.left, cut: p.cut, said: p.said.map((s) => ({ ...spot(s), who: s.who, question: s.question, text: s.text, exit: s.exit, here: s.here })) });

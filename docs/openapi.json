@@ -576,7 +576,7 @@
       "get": {
         "operationId": "listRepeats",
         "summary": "Instructions that were typed again and again",
-        "description": "Lists what the person typed in at least three different sessions, with the count, the dates, the agents and the original wordings. Two are the same when they have the same words in the same order, once capitals, punctuation, a plural s and words such as please are put aside. It has the same permission as `/ask`. Nothing is kept, and no file is written.",
+        "description": "Lists what the person typed in at least three different sessions, with the count, the dates, the agents and the original wordings. Two are the same when they have the same words in the same order, once capitals, punctuation and words such as please are put aside. It has the same permission as `/ask`. Nothing is kept, and no file is written.",
         "parameters": [
           {
             "name": "project",
@@ -1646,6 +1646,7 @@
           "projects",
           "repeats",
           "pasted",
+          "scripted",
           "searched"
         ],
         "properties": {
@@ -1729,10 +1730,32 @@
                 },
                 "projects": {
                   "type": "array",
+                  "description": "The projects it was typed in, each with the agents it was typed to there.",
                   "items": {
-                    "type": "string"
-                  },
-                  "description": "The projects it was typed in."
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "project",
+                      "agents"
+                    ],
+                    "properties": {
+                      "project": {
+                        "type": "string"
+                      },
+                      "agents": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "claude",
+                            "codex",
+                            "opencode",
+                            "grok"
+                          ]
+                        }
+                      }
+                    }
+                  }
                 },
                 "wordings": {
                   "type": "array",
@@ -1765,7 +1788,7 @@
                 },
                 "alreadyIn": {
                   "type": "array",
-                  "description": "Files of instructions that seem to have it, with the agents that read each.",
+                  "description": "Files of instructions that have these words, with the agents that read each.",
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
@@ -1773,7 +1796,10 @@
                       "project",
                       "path",
                       "agents",
-                      "sentence"
+                      "sentence",
+                      "under",
+                      "same",
+                      "changed"
                     ],
                     "properties": {
                       "project": {
@@ -1797,6 +1823,22 @@
                       "sentence": {
                         "type": "string",
                         "description": "The sentence of the file that holds it."
+                      },
+                      "under": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The heading, or the line that ends with a colon, that the sentence stands under."
+                      },
+                      "same": {
+                        "type": "boolean",
+                        "description": "True when the sentence says this and nothing else. False when the words are a part of more, which can say the opposite."
+                      },
+                      "changed": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When the file was last changed."
                       }
                     }
                   }
@@ -1806,7 +1848,11 @@
           },
           "pasted": {
             "type": "integer",
-            "description": "Messages that were left out because they were pasted, or sent more than once word for word and long."
+            "description": "Messages left out because they look pasted: very long ones, and long ones of which most is in another one too."
+          },
+          "scripted": {
+            "type": "integer",
+            "description": "Messages left out because a script or another agent sent them, as far as the logs tell."
           },
           "searched": {
             "$ref": "#/components/schemas/Searched"

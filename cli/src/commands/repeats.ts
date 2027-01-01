@@ -27,8 +27,8 @@ ${describeOptions(OPTIONS)}
 
 Lists what you typed in at least three different sessions: how often, when, to which
 agents, and your own words. Under each is a line to copy into CLAUDE.md or AGENTS.md, so
-that you need not type it again. agentmon never writes to those files. If the line seems
-to be there already, it says so.
+that you need not type it again. agentmon never writes to those files. If one of them has
+the line already, it quotes it.
 
 ${wrapped(HOW)}
 

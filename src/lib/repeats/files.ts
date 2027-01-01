@@ -1,27 +1,41 @@
 // The files of instructions that already apply to a project, and which agents read them.
 // From each agent's own documentation, as of January 2027. They are only ever read.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
 import { real } from "../handoff/project";
 import type { Agent } from "../handoff/session";
 import { CLAUDE_HOME, CODEX_HOME } from "../paths";
-import { sentencesOf } from "./phrases";
+import { oneLine } from "../projectPath";
+import { sentencesOf, type Sentence } from "./phrases";
 
 export interface Rules {
   /** from the project's folder, or from ~ */
   path: string;
   /** the agents that read it when they start here */
   agents: Agent[];
-  sentences: { text: string; key: string }[];
+  sentences: Sentence[];
+  /** only for work on some files */
+  some: boolean;
+  /** when it was last changed */
+  changed: number;
 }
 
 const MOST = 1 << 20;
+/** The start of a file. What is brought in with @path can be anything, and of any size. */
 const text = (file: string): string => {
   try {
-    return statSync(file).isFile() ? readFileSync(file, "utf8").slice(0, MOST) : "";
+    const { size } = statSync(file);
+    if (!statSync(file).isFile()) return "";
+    const into = Buffer.alloc(Math.min(size, MOST));
+    const from = openSync(file, "r");
+    try {
+      return into.toString("utf8", 0, readSync(from, into, 0, into.length, 0));
+    } finally {
+      closeSync(from);
+    }
   } catch {
     return "";
   }
@@ -57,10 +71,10 @@ export function rulesOf(project: string): Rules[] {
   while (path.dirname(above[0]) !== above[0] && above[0] !== home) above.unshift(path.dirname(above[0]));
   const inEach = (...names: string[]) => above.flatMap((d) => names.map((n) => path.join(d, n)));
 
-  // Claude Code: every CLAUDE.md on the way, and AGENTS.md only where there is none at all.
+  // Claude Code: every CLAUDE.md on the way, and AGENTS.md only where there is none of these at all.
   const claude = [path.join(CLAUDE_HOME, "CLAUDE.md"), ...notes(path.join(CLAUDE_HOME, "rules")), ...inEach("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"), ...notes(path.join(project, ".claude/rules"))];
   give("claude", [...claude, ...claude.flatMap((f) => broughtIn(f, home))]);
-  if (!inEach("CLAUDE.md", ".claude/CLAUDE.md").some((f) => has(f) && real(f) !== real(path.join(CLAUDE_HOME, "CLAUDE.md")))) give("claude", inEach("AGENTS.md"));
+  if (!inEach("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md").some((f) => has(f) && real(f) !== real(path.join(CLAUDE_HOME, "CLAUDE.md")))) give("claude", inEach("AGENTS.md"));
 
   // Codex: one file for the person and one for the project's folder.
   const first = (...files: string[]) => files.filter(has).slice(0, 1);
@@ -74,5 +88,8 @@ export function rulesOf(project: string): Rules[] {
 
   const shown = (f: string) => (f.startsWith(`${project}${path.sep}`) ? path.relative(project, f) : f.startsWith(`${home}${path.sep}`) ? `~${f.slice(home.length)}` : f);
   const order: Agent[] = ["claude", "codex", "opencode", "grok"];
-  return [...readBy].map(([file, agents]) => ({ path: shown(file), agents: order.filter((a) => agents.has(a)), sentences: sentencesOf(text(file)) }));
+  return [...readBy].map(([file, agents]) => {
+    const all = text(file);
+    return { path: oneLine(shown(file)), agents: order.filter((a) => agents.has(a)), sentences: sentencesOf(all), some: /^---\n(?:.*\n)*?paths:/.test(all), changed: statSync(file).mtimeMs };
+  });
 }

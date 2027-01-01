@@ -52,7 +52,7 @@ describe("the command", () => {
     writeFileSync(join(shop, "CLAUDE.md"), "- Use pnpm\n");
     const r = JSON.parse(here("--json").out);
     expect(r).toMatchObject({ version: 1, projects: [shop], repeats: [{ line: "Use pnpm", sessions: 3, times: 3, byAgent: { claude: 2, codex: 1 }, files: [{ path: "CLAUDE.md", sentence: "Use pnpm" }] }] });
-    expect(here().out).toContain("It seems to be in CLAUDE.md already, which Codex does not read here. A line to copy into AGENTS.md:\n- Use pnpm");
+    expect(here().out).toContain("CLAUDE.md has this line already:\n> Use pnpm\nThat does not reach Codex here. A line to copy into AGENTS.md:\n- Use pnpm");
     for (const f of readdirSync(join(home, ".agentmon"), { recursive: true, withFileTypes: true })) if (f.isFile()) expect(readFileSync(join(f.parentPath, f.name), "latin1"), f.name).not.toMatch(/pnpm/i);
     expect(readdirSync(shop).sort()).toEqual([".git", "CLAUDE.md"]);
     expect(readFileSync(join(shop, "CLAUDE.md"), "utf8")).toBe("- Use pnpm\n");

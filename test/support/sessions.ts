@@ -30,6 +30,9 @@ export interface Talk {
   steps: Step[];
   title?: string;
   helper?: boolean;
+  /** Codex: what started it, and the session it was forked from */
+  source?: string;
+  forkOf?: string;
 }
 
 /** The story that most tests tell. */
@@ -104,13 +107,16 @@ export function writeClaude(home: string, t: Talk): string {
 const codexMeta = (t: Talk) => ({
   timestamp: iso(t.at),
   type: "session_meta",
-  payload: { id: t.id, cwd: t.cwd, cli_version: "0.179.0", originator: "codex-tui", source: t.helper ? { subagent: { other: "guardian" } } : "cli", git: { branch: "discounts" }, base_instructions: { text: "x".repeat(70_000) } },
+  payload: { id: t.id, cwd: t.cwd, cli_version: "0.179.0", originator: "codex-tui", source: t.helper ? { subagent: { other: "guardian" } } : (t.source ?? "cli"), git: { branch: "discounts" }, base_instructions: { text: "x".repeat(70_000) } },
 });
 const codexFile = (home: string, t: Talk) => join(home, ".codex/sessions/2026/12/30", `rollout-2026-12-30T10-00-00-${t.id}.jsonl`);
 
 /** How Codex writes it since 0.155: everything is an item. */
 export function writeCodex(home: string, t: Talk, packed = false): string {
-  const rows: object[] = [codexMeta(t), { timestamp: iso(t.at), type: "turn_context", payload: { model: "gpt-6.2-sol", cwd: t.cwd } }];
+  const own = codexMeta(t);
+  // A fork has the line of the session it was made from too, and its words with new times.
+  const from = t.forkOf ? [{ ...own, payload: { ...own.payload, id: t.forkOf } }] : [];
+  const rows: object[] = [own, ...from, { timestamp: iso(t.at), type: "turn_context", payload: { model: "gpt-6.2-sol", cwd: t.cwd } }];
   const add = (i: number, type: string, payload: object) => rows.push({ timestamp: iso(time(t, i)), type, payload });
   const item = (i: number, it: object) => add(i, "event_msg", { type: "item_completed", item: { id: `item-${i}`, ...it } });
   t.steps.forEach((s, i) => {

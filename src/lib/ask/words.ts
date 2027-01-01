@@ -42,7 +42,7 @@ export function stem(word: string): string {
 }
 
 /** Written without spaces, or with endings that hang on a word, so every two letters are taken as one. */
-const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Hangul}ー々";
+export const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}\\p{Script=Hangul}ー々";
 const IS_UNSPACED = new RegExp(`^[${UNSPACED}]`, "u");
 /** Names in Latin letters stand in such text without a space too. */
 const WORD = new RegExp(`[${UNSPACED}][${UNSPACED}\\p{M}]*|(?:(?![${UNSPACED}])[\\p{L}\\p{N}\\p{M}_])+`, "gu");

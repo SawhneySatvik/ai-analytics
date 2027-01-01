@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { Agent } from "../lib/handoff/session";
 import { projectDisplayName } from "../lib/projectPath";
-import { adviceOn, HOW, SESSIONS } from "../lib/repeats/advice";
+import { adviceOn, HOW, SESSIONS, type Known } from "../lib/repeats/advice";
 import { plural } from "../lib/tokenYear/words";
 import { look } from "../lib/view";
 import { codeOf } from "./address";
@@ -21,15 +21,16 @@ interface Repeat {
   agents: { agent: Agent; sessions: number }[];
   first: string | null;
   last: string | null;
-  projects: string[];
+  projects: { project: string; agents: Agent[] }[];
   wordings: { text: string; times: number; last: Spot }[];
   moreWordings: number;
-  alreadyIn: { project: string; path: string; agents: Agent[]; sentence: string }[];
+  alreadyIn: (Omit<Known, "changed"> & { changed: string })[];
 }
 interface Repeats {
   projects: string[];
   repeats: Repeat[];
   pasted: number;
+  scripted: number;
   searched: SearchedIn;
 }
 
@@ -63,7 +64,7 @@ function Worded({ w, project }: { w: Repeat["wordings"][number]; project: string
       <p className="next quiet">
         {plural(w.times, "time")}, last {w.last.at ? `on ${day(w.last.at)}` : "on a day the log does not give"} to {agentLabel(w.last.agent)}
         {project && (
-          <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className="text-button" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} that place: ${w.text}`} onClick={() => setOpen(!open)}>
             {open ? "Hide that place" : "Show that place"}
           </button>
         )}
@@ -74,7 +75,7 @@ function Worded({ w, project }: { w: Repeat["wordings"][number]; project: string
 }
 
 function Repeated({ r, projectOf }: { r: Repeat; projectOf: (session: string) => string | undefined }) {
-  const advice = adviceOn(r.agents.map((a) => a.agent), r.alreadyIn);
+  const advice = adviceOn({ projects: r.projects, files: r.alreadyIn.map((f) => ({ ...f, changed: Date.parse(f.changed) })), last: r.last ? Date.parse(r.last) : 0 });
   const days = !r.first ? "" : day(r.first) === day(r.last) ? day(r.last) : `${day(r.first)} to ${day(r.last)}`;
   return (
     <li className="found-words">
@@ -90,19 +91,23 @@ function Repeated({ r, projectOf }: { r: Repeat; projectOf: (session: string) =>
       <div className="words">
         <ul className="wordings">
           {r.wordings.map((w) => (
-            <Worded key={w.text} w={w} project={r.projects.length === 1 ? r.projects[0] : (projectOf(w.last.session) ?? null)} />
+            <Worded key={w.text} w={w} project={r.projects.length === 1 ? r.projects[0].project : (projectOf(w.last.session) ?? null)} />
           ))}
           {r.moreWordings > 0 && <li className="quiet">and {plural(r.moreWordings, "other wording")}</li>}
         </ul>
         {days && (
           <p className="quiet">
             Typed {plural(r.times, "time")}, {days}
-            {r.projects.length > 1 && `, in ${r.projects.map(projectDisplayName).join(", ")}`}
+            {r.projects.length > 1 && `, in ${r.projects.map((p) => projectDisplayName(p.project)).join(", ")}`}
           </p>
         )}
-        <div className="advice" data-known={r.alreadyIn.length > 0 || undefined}>
-          <p>{advice.says}</p>
-          {advice.copy ? <CopyThis text={`- ${r.line}`} /> : r.alreadyIn.slice(0, 1).map((f) => <blockquote key={f.path}>{f.sentence}</blockquote>)}
+        <div className="advice" data-known={advice.says !== null || undefined}>
+          {advice.says && <p>{advice.says}</p>}
+          {advice.quotes.map((q, i) => (
+            <blockquote key={i}>{q}</blockquote>
+          ))}
+          <p>{advice.then}</p>
+          {advice.copy && <CopyThis text={`- ${r.line}`} />}
         </div>
       </div>
     </li>
@@ -159,6 +164,7 @@ export default function Repeats() {
         )}
         <Searched s={result.searched}>
           {result.pasted > 0 && `${plural(result.pasted, "message")} left out as pasted. `}
+          {result.scripted > 0 && `${plural(result.scripted, "message")} left out as sent by a script. `}
           {HOW}
         </Searched>
       </>

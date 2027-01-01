@@ -13,6 +13,7 @@ export function repeatsText(r: Repeats, now = Date.now()): string {
   const ends = [
     ...searchedText(r.searched, now),
     ...(r.pasted ? [`${plural(r.pasted, "message")} left out as pasted.`] : []),
+    ...(r.scripted ? [`${plural(r.scripted, "message")} left out as sent by a script.`] : []),
     HOW,
     "agentmon kept nothing of this and wrote to no file.",
   ];
@@ -20,12 +21,14 @@ export function repeatsText(r: Repeats, now = Date.now()): string {
   const lines = r.repeats.flatMap((x, i) => {
     const agents = (Object.entries(x.byAgent) as [Agent, number][]).map(([a, n]) => `${n} of ${AGENT_NAMES[a]}`).join(", ");
     const days = !x.first ? "" : dateOf(x.first, now) === dateOf(x.last, now) ? `, on ${dateOf(x.last, now)}` : `, ${dateOf(x.first, now)} to ${dateOf(x.last, now)}`;
-    const advice = adviceOn(Object.keys(x.byAgent) as Agent[], x.files);
+    const advice = adviceOn(x);
     return [
-      `${i + 1}. In ${plural(x.sessions, "session")}, ${plural(x.times, "time")}${days}: ${agents}.${x.projects.length > 1 ? ` In ${x.projects.map(projectDisplayName).join(", ")}.` : ""}`,
+      `${i + 1}. In ${plural(x.sessions, "session")}, ${plural(x.times, "time")}${days}: ${agents}.${x.projects.length > 1 ? ` In ${x.projects.map((p) => projectDisplayName(p.project)).join(", ")}.` : ""}`,
       ...x.wordings.flatMap((w) => [`> ${w.text}`, `  ${plural(w.times, "time")}, last in ${w.last.source}`]),
       ...(x.more ? [`  and ${plural(x.more, "other wording")}`] : []),
-      advice.says,
+      ...(advice.says ? [advice.says] : []),
+      ...advice.quotes.map((q) => `> ${q}`),
+      advice.then,
       ...(advice.copy ? [`- ${x.line}`] : []),
       "",
     ];
