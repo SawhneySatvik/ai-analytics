@@ -93,7 +93,8 @@ export function asking(behind: Shown) {
       card.classList.add("open");
       place();
       const stem = card.style.getPropertyValue("--stem");
-      gsap.fromTo(card, { clipPath: `inset(100% calc(100% - ${stem} - 12px) 0px calc(${stem} - 12px))` }, { clipPath: "inset(0px 0px 0px 0px)", duration: 0.5, ease: "power4.out", onComplete: () => gsap.set(card, { clearProps: "clipPath" }) });
+      const corner = getComputedStyle(card).borderTopLeftRadius;
+      gsap.fromTo(card, { clipPath: `inset(100% calc(100% - ${stem} - 12px) 0px calc(${stem} - 12px) round ${corner})` }, { clipPath: `inset(0px 0px 0px 0px round ${corner})`, duration: 0.5, ease: "power4.out", onComplete: () => gsap.set(card, { clearProps: "clipPath" }) });
     }, "-=0.12");
   }
   const close = () => card.classList.remove("open");
