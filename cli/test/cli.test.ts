@@ -72,5 +72,6 @@ describe("the command line", () => {
   it("copes with a machine that has no history at all", () => {
     const empty = mkdtempSync(join(tmpdir(), "agentmon-empty-"));
     expect(json([], { HOME: empty, USERPROFILE: empty }).summary.totalTokens).toBe(0);
+    rmSync(empty, { recursive: true, force: true });
   });
 });
