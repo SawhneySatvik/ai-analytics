@@ -115,7 +115,7 @@ export const LOOKS = [
   {
     id: "print", name: "Print", about: "Two inks, slightly out of register", mode: "light", corner: 0, picture: "city",
     colors: { bg: "#F1F3EA", panel: "#E4EADB", line: "#A9C4B5", fg: "#00534C", muted: "#2D655D", accent: "#AE2D22", onAccent: "#FFF8F4", spot: "#F05540", onSpot: "#1F0905", rest: "#3A8C83", good: "#0C6540", warn: "#7A4700", bad: "#9C1D16" },
-    head: { face: "Big Shoulders", size: 1.12, track: -0.01 },
+    head: { face: "Big Shoulders", size: 1.04, track: -0.01 },
     material: { grid: "#D5DFCD", front: "#007A70", side: "#00534C", roof: "#FF8474", dark: "#4BA097", lit: "#F1F3EA", over: ["#0A3A33", "#F2442F"], hot: ["#FF6250", "#C63B2C", "#FF9C8E"] },
   },
   {
@@ -128,7 +128,7 @@ export const LOOKS = [
     id: "tune", name: "Tune", about: "The year as a punched paper roll that plays", mode: "light", corner: 0, picture: "roll",
     colors: { bg: "#FF4F2E", panel: "#F1F5F2", line: "#CF3A1B", fg: "#1C0A06", muted: "#3A1009", accent: "#1C0A06", onAccent: "#F1F5F2", spot: "#1C0A06", onSpot: "#F1F5F2", rest: "#7A1B0A", good: "#04281A", warn: "#331500", bad: "#4F0007" },
     head: { face: "Anybody", size: 0.74, track: -0.02 },
-    material: { grid: "#EE4425", front: "#F1F5F2", side: "#C9D6D0", roof: "#FFFFFF", dark: "#DCE5E0", lit: "#FF4F2E", hot: ["#1C0A06", "#000000", "#4A2018"] },
+    material: { grid: "#EE4425", front: "#F1F5F2", side: "#A9BBB3", roof: "#FFFFFF", dark: "#E4EBE7", lit: "#FF4F2E", hot: ["#1C0A06", "#000000", "#4A2018"] },
   },
 ] as const satisfies readonly Look[];
 

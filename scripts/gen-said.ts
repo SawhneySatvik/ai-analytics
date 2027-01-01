@@ -46,7 +46,6 @@ export async function askInvented(): Promise<Said> {
     const { dayOf } = await import("../src/lib/handoff/source");
     const { handoff } = await import("../src/lib/handoff");
     const { repeats } = await import("../src/lib/repeats");
-    const { adviceOn } = await import("../src/lib/repeats/advice");
     const project = (name: string) => {
       const dir = join(home, "work", name);
       mkdirSync(join(dir, ".git"), { recursive: true });
@@ -85,7 +84,7 @@ export async function askInvented(): Promise<Said> {
     const [repeat] = (await repeats([typed])).repeats;
     // The page tells them in the order they were typed in.
     const told = [...repeat.wordings].sort((a, b) => a.last.at - b.last.at);
-    return { asked, briefs, repeat: { typed: told.map((w) => ({ text: w.text, source: w.last.source })), line: repeat.line, says: adviceOn(repeat).then } };
+    return { asked, briefs, repeat: { typed: told.map((w) => ({ text: w.text, source: w.last.source })), line: repeat.line } };
   } finally {
     Date.now = clock;
     for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k];

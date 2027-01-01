@@ -87,13 +87,15 @@ export function show(canvas: HTMLCanvasElement, first: PictureYear, start: Scene
 
 /** Where the words of scene 2 pass over the city and do not stand above it (style.ts). */
 export const passes = matchMedia("(max-width:820px),(max-height:640px)");
-/** Where the words of a scene end, so that the city can stay below them. Beside a headline on a wide page there is room. */
+/** Where the words of a scene end, so that the city can stay below them. */
 export function under(say: HTMLElement): number {
   const low = innerHeight <= 620;
   if (say.closest(".end")) return say.offsetHeight + 12 + (low || innerWidth <= 820 ? say.offsetTop : 0);
   if (low || (say.closest(".yours") && passes.matches)) return innerHeight * 0.48;
-  return say.closest(".first") && innerWidth > 820 && innerHeight > 800 ? 0 : say.offsetHeight + 12;
+  return say.offsetHeight + 12;
 }
+/** Beside the first headline a wide page has room for towers. */
+export const besideFirst = () => (innerWidth > 820 && innerHeight > 800 ? 1 : 0);
 
 /** Run something from 0 to 1. At once where less motion is asked for. Says how to stop it. */
 export function play(ms: number, paint: (t: number) => void, done?: () => void): () => void {

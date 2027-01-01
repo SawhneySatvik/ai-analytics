@@ -36,7 +36,7 @@ function serve(): void {
   const said = $(".window");
   // Where the light ends, the answer opens. Nothing waits there empty.
   if (!calm.matches) gsap.set(said, { autoAlpha: 0 });
-  const city = of(canvas(".wire"), { stage: "fill", city: true, walker: null, months: false });
+  const city = of(canvas(".wire"), { stage: "fill", wire: true, near: innerWidth <= 820, walker: null, months: false });
   let going: gsap.core.Timeline | null = null;
   const run = () => {
     going?.kill();
@@ -83,8 +83,9 @@ function serve(): void {
 
 function models(): void {
   const small = matchMedia("(max-width: 820px)");
-  const city = of(canvas(".spent"), { stage: "fill", near: small.matches, walker: null, model: -1 });
-  small.addEventListener("change", () => city.set({ near: small.matches }));
+  const wide = () => ({ near: small.matches, foot: small.matches ? 0 : 64 });
+  const city = of(canvas(".spent"), { stage: "fill", ...wide(), walker: null, model: -1 });
+  small.addEventListener("change", () => city.set(wide()));
   const rows = $("[data-rows]");
   const choose = (i: number) => {
     for (const b of rows.querySelectorAll<HTMLElement>("[data-model]")) b.setAttribute("aria-pressed", String(Number(b.dataset.model) === i));

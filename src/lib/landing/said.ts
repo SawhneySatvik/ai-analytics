@@ -27,7 +27,7 @@ export interface Said {
   asked: { question: string; answers: SaidAnswer[]; searched: string }[];
   /** By the agent that stopped. */
   briefs: Record<"claude" | "codex" | "opencode", SaidBrief>;
-  repeat: { typed: { text: string; source: string }[]; line: string; says: string };
+  repeat: { typed: { text: string; source: string }[]; line: string };
 }
 
 export const said = file as unknown as Said;

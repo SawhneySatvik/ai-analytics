@@ -11,6 +11,8 @@ let now: Who = "ana";
 
 export const example = ana;
 export const who = () => now;
+/** Whether the visitor's own year is here, also while another one is shown. */
+export const hasOwn = () => known.has("own");
 export const year = () => known.get(now)!;
 
 /** `rising` while a folder is still being read, when the same year comes again a little fuller. */
@@ -20,6 +22,13 @@ const draws = new Set<Draw>();
 export function onYear(draw: Draw): void {
   draws.add(draw);
   draw(year(), now, false);
+}
+
+/** It was forgotten, or reading it came to nothing. */
+export function dropOwn(): void {
+  known.delete("own");
+  if (now === "own") void showYear("ana");
+  else for (const draw of draws) draw(year(), now, false);
 }
 
 export async function showYear(id: Who, own?: PictureYear, rising = false): Promise<void> {

@@ -49,6 +49,8 @@ body{margin:0;min-height:100svh;background:var(--bg);color:var(--fg);font:450 18
 .in{width:100%;max-width:1320px;margin-inline:auto;padding-inline:max(clamp(20px,4vw,48px),env(safe-area-inset-left)) max(clamp(20px,4vw,48px),env(safe-area-inset-right))}
 h1,h2{--h:clamp(38px,5vw,74px);margin:0;font:var(--head-weight) calc(var(--h)*var(--head-size))/calc(var(--h)*1.05) var(--head);letter-spacing:var(--head-track);overflow-wrap:break-word}
 h1>span,h2>span,h2 a>span{display:block}
+/* The second ink of Print lies a little off in its headlines too. */
+[data-theme=print] :is(h1,h2){text-shadow:.028em .024em 0 color-mix(in srgb,var(--spot) 70%,transparent)}
 h3{margin:0;font-size:20px;line-height:1.35;font-weight:640;letter-spacing:-.01em}
 p,ol,ul,dl,dd,figure{margin:0;padding:0}
 p{text-wrap:pretty}
@@ -78,6 +80,7 @@ html:not(.js) .js-only{display:none}
 /* A command: always there to be selected, and with a script one press copies it. */
 .cmd{display:inline-flex;align-items:stretch;max-width:100%;border:1.5px solid var(--fg);border-radius:var(--corner);background:var(--panel);color:var(--fg)}
 .cmd code{display:block;padding:11px 18px;font-size:16px;user-select:all;-webkit-user-select:all}
+.cmd code span{white-space:nowrap}
 .cmd button{flex:none;min-width:84px;min-height:48px;padding:0 18px;border:0;border-left:1.5px solid var(--fg);border-radius:0 max(0px,calc(var(--corner) - 2px)) max(0px,calc(var(--corner) - 2px)) 0;background:var(--fg);color:var(--bg);font-weight:600;transition:transform 160ms var(--out)}
 .cmd button:active{transform:scale(.97)}
 .cmd:has([data-state=selected]) code{background:var(--spot);color:var(--on-spot)}
@@ -90,6 +93,7 @@ html:not(.js) .js-only{display:none}
 .folded-looks b{display:none;font-weight:600}
 .folded .looks{visibility:hidden;opacity:0;transform:translateY(16px);transition-delay:0s,0s,200ms}
 html:not(.folded) .folded-looks{visibility:hidden;opacity:0;transform:scale(.8);transition-delay:0s,0s,200ms}
+@media (max-width:1599px){.down .folded-looks:not(:focus-visible){opacity:0;transform:translateY(16px);pointer-events:none}}
 @media (min-width:1440px){.folded-looks{padding:0 9px}.folded-looks b{display:block}}
 .look{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 15px;border:0;border-radius:var(--corner);background:none;font-size:16px;font-weight:600;white-space:nowrap;transition:transform 160ms var(--out)}
 .look i,.folded-looks i{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--look-line,var(--rest));background:radial-gradient(circle,var(--look-spot,var(--fg)) 0 3.5px,var(--look-bg,var(--panel)) 4.1px)}
@@ -178,7 +182,8 @@ export const foot = (...lines: string[]) => `<footer class="in foot"><nav aria-l
 export const lines = (...l: string[]) => l.map((t) => `<span>${t}</span>`).join(" ");
 
 /** A command to take along. */
-export const command = (text: string, id = "") => `<span class="cmd"><code${id && ` id="${id}"`}>${esc(text)}</code><button class="js-only" type="button" data-copy>Copy</button></span>`;
+/** An option stays in one piece where a narrow page has to break the line. */
+export const command = (text: string, id = "") => `<span class="cmd"><code${id && ` id="${id}"`}>${esc(text).replace(/--[\w-]+/g, "<span>$&</span>")}</code><button class="js-only" type="button" data-copy>Copy</button></span>`;
 
 /** A long name breaks after an underscore before it breaks anywhere else. */
 export const breakable = (text: string) => esc(text).replace(/_/g, "_<wbr>");

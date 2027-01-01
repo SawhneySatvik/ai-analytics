@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import { decodeYear, encodeYear } from "@/lib/cards/code";
 import pictures from "@/lib/landing/pictures.json";
 import { drawPicture, planFor } from "@/lib/picture";
-import { pictureOfShared } from "@/lib/picture/from";
+import { traitsOf } from "@/lib/picture/creature";
+import { lastYearOf, pictureOfShared } from "@/lib/picture/from";
 import { SvgPen } from "@/lib/picture/pen";
 import { drawRoll } from "@/lib/picture/roll";
 import { pack, unpack, type PackedYear, type PictureYear } from "@/lib/picture/year";
 import { LOOKS } from "@/lib/themes";
+import type { Snapshot } from "@/lib/types";
 import { someone } from "./support/people";
 
 const invented = Object.fromEntries(Object.entries(pictures as unknown as Record<string, PackedYear>).map(([id, p]) => [id, unpack(p)])) as Record<"ana" | "mia" | "kai", PictureYear>;
@@ -46,11 +48,24 @@ describe("a year sent along with a page", () => {
   });
 });
 
+it("finds the last year of a very long history", () => {
+  const messages = Array.from({ length: 200_000 }, (_, i) => ({ ts: i === 7 ? "2025-06-01T12:00:00Z" : "2024-06-01T12:00:00Z" }));
+  expect(lastYearOf({ messages } as unknown as Snapshot)).toBe(2025);
+  expect(lastYearOf({ messages: [] } as unknown as Snapshot)).toBe(0);
+});
+
+it("is the same animal on a card, in a link and on the site", () => {
+  // A link knows how many models there were and not how much each was used.
+  const { ana } = invented;
+  const share = 1 / ana.models.length;
+  expect(traitsOf(ana).stripes).toEqual(traitsOf({ ...ana, models: ana.models.map((m) => ({ ...m, share })) }).stripes);
+});
+
 describe.each(LOOKS.map((l) => l.id))("%s", (look) => {
   it("draws any year on any paper, with numbers and nothing else", () => {
     for (const y of [invented.ana, invented.mia, invented.kai, sent(linked[0]), oneDay, nothing])
       for (const [w, h] of [[1440, 900], [390, 844], [320, 200]])
-        for (const scene of [{}, { stage: "fill" as const }, { city: true, zoom: 1, focus: 3, glow: [0], dim: 0.7 }, { grow: 0.4, lines: 0.5, settle: 0.5 }]) {
+        for (const scene of [{}, { stage: "fill" as const }, { stage: "hero" as const, zoom: 1, focus: 3, glow: [0], dim: 0.7 }, { wire: true, walker: null }, { grow: 0.4, lines: 0.5, settle: 0.5 }]) {
           const g = new SvgPen();
           const { at, k } = drawPicture(g, look, y, w, h, scene);
           const out = g.done();

@@ -31,6 +31,8 @@ const altOf = (s: SharedYear, how: string) =>
   `${s.handle ? `@${s.handle}: ` : ""}${totalLine(s)}, over ${s.undated ? "at least " : ""}${plural(s.activeDays, "active day")}.${s.reported ? ` ${includesLine(s)}` : ""} ${how}`;
 export const cityAlt = (s: SharedYear) => altOf(s, `Drawn as a city: every building is a day, taller when busier, and a giant red mascot looks over the busiest one, ${fmtDay(dayAt(s, busiestIndex(s)))} with ${fmtCompact(s.busiestTokens)}.`);
 export const creatureAlt = (s: SharedYear) => altOf(s, `Drawn as one pixel creature grown from those figures: larger with more tokens, with a tooth and a stripe for each of ${plural(s.models, "model")} and an eye for each of ${plural(s.tools.length, "coding agent")}.`);
+/** For the picture on a page, which is drawn in whatever look is worn. */
+export const pictureAlt = (s: SharedYear) => altOf(s, `Drawn day by day. The busiest was ${fmtDay(dayAt(s, busiestIndex(s)))} with ${fmtCompact(s.busiestTokens)}.`);
 export const discAlt = (s: SharedYear) => altOf(s, `Drawn as a record: every day is a groove, longer when busier, and the ${noun(s)} goes once around.`);
 
 /** Small type, one line below the other, and where the last one stands. Going up, the last one stands at `y`. */

@@ -19,6 +19,8 @@ export interface RollView {
   hole: string;
   rest: string;
   mark: string;
+  /** The track of each hour, where nothing was punched. */
+  track?: string;
   /** How many weeks are punched. */
   weeks?: number;
   model?: number;
@@ -51,6 +53,11 @@ export function drawRoll(g: Pen, v: RollView): void {
   const glow = new Set(v.glow);
   g.fillStyle = v.paper;
   g.fillRect(v.x, v.y, v.w, v.h);
+  // Without them the hours somebody sleeps through look like a picture that did not load.
+  if (v.track) {
+    g.fillStyle = v.track;
+    for (let q = 0; q < ROWS; q++) g.fillRect(v.x, v.y + 20 + q * row, v.w, Math.max(1, row - 1.6));
+  }
   y.days.forEach((d, i) => {
     const x = x0 + i * step;
     if (!d || i / 7 > (v.weeks ?? 99) || x < v.x - step || x > v.x + v.w) return;

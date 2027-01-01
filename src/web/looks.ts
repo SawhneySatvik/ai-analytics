@@ -244,7 +244,13 @@ function fold(): void {
   const bar = document.querySelector<HTMLElement>(".looks")!;
   const more = document.querySelector<HTMLElement>("#more-looks")!;
   let opened: number | null = null;
+  let last = scrollY;
   const set = () => {
+    // On a narrow page it would stand on the words all the way down, so there it comes when somebody goes back up.
+    if (Math.abs(scrollY - last) > 12) {
+      root.classList.toggle("down", scrollY > last);
+      last = scrollY;
+    }
     if (opened !== null && Math.abs(scrollY - opened) > 200) opened = null;
     const reads = opened === null && scrollY > innerHeight * 0.55;
     // Not from under somebody's hands.
@@ -257,7 +263,7 @@ function fold(): void {
   document.querySelector("[data-unfold]")!.addEventListener("click", () => {
     opened = scrollY;
     set();
-    bar.querySelector<HTMLElement>("[aria-pressed=true],[data-on],button")!.focus({ preventScroll: true });
+    (bar.querySelector<HTMLElement>("[aria-pressed=true]") ?? bar.querySelector<HTMLElement>("[data-on]") ?? bar.querySelector("button")!).focus({ preventScroll: true });
   });
   set();
 }

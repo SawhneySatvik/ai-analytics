@@ -33,6 +33,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:30px
 .first .say{padding-top:calc(72px + clamp(8px,3.4vh,44px))}
 .first .lead{margin:clamp(14px,2.2vh,24px) 0 clamp(16px,2.6vh,28px)}
 .first .what{margin-top:12px}
+@media (max-width:820px) and (max-height:740px){.roomy{display:none}}
 .pick{position:relative;display:inline-block;white-space:nowrap}
 .pick>[aria-hidden]{text-decoration:underline;text-decoration-color:var(--spot);text-decoration-thickness:.055em;text-underline-offset:.13em}
 .pick select{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;font-size:18px;appearance:none}
@@ -62,6 +63,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:3px solid var(
 .reading{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 /* There is nothing to see all of, or to forget, until it has been read. */
 .yours:has(.reading:not([hidden])) .do{visibility:hidden}
+.aside:empty{display:none}
+.aside{grid-column:1/-1;font-size:17px}
 .reading progress{appearance:none;flex:1 1 180px;max-width:360px;height:10px;border:1.5px solid var(--fg);border-radius:var(--corner);background:none;overflow:hidden}
 .reading progress::-webkit-progress-bar{background:none}
 .reading progress::-webkit-progress-value{background:var(--spot)}
@@ -81,11 +84,14 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:3px solid var(
 html.js .asked .said{position:absolute;left:0;top:0;margin:0;visibility:hidden}
 html.js .asked .said.open{visibility:visible}
 .said::after{content:"";position:absolute;left:var(--stem,50%);top:100%;width:2px;height:var(--drop,0);margin-left:-1px;background:var(--fg)}
+.asked .say .soft{width:fit-content;margin-left:-8px;padding:0 8px;border-radius:min(var(--corner),6px);background:var(--bg)}
+.also span{position:absolute;left:0;top:0;padding:2px 7px;border-radius:min(var(--corner),6px);background:var(--bg);font-size:15px;font-weight:600;line-height:1.4;white-space:nowrap}
+.also:not(:has(+.open)),.also [hidden]{display:none}
 .said figcaption{font-size:16px;opacity:.86}
 .said .of{margin-top:8px;font-size:16px;opacity:.86}
 .said blockquote{margin:8px 0 12px;font-size:20px;font-weight:600;line-height:1.4;letter-spacing:-.01em}
 .said .source code{font-size:15px}
-.said button{min-height:44px;margin-top:10px;padding:0 14px;border:1.5px solid var(--bg);border-radius:min(var(--corner),12px);background:none;color:var(--bg);font-weight:600;font-size:16px}
+.said button{min-height:44px;margin-top:10px;padding:0 14px;border:1.5px solid var(--bg);border-radius:var(--corner);background:none;color:var(--bg);font-weight:600;font-size:16px}
 .said :focus-visible,.said:focus-visible{outline-color:var(--bg);outline-offset:-5px}
 @media (max-width:820px){
 main h2{--h:clamp(24px,9.1vw,46px)}
@@ -162,7 +168,7 @@ html:not(.js) .asked .hold{position:static;height:auto}
 .you{padding-left:14px;border-left:3px solid var(--spot);font-weight:600}
 .pass .you{border-color:var(--bg)}
 .got{display:inline-block;padding:3px 12px;border-radius:min(var(--corner),8px);background:var(--panel);color:var(--fg);font-size:16px;font-weight:600}
-.sheet{margin:0;padding:18px 24px 20px;border-radius:min(var(--corner),4px);background:var(--panel);color:var(--fg);font-size:16px;line-height:1.45}
+.sheet{margin:0;padding:18px 24px 20px;border-radius:min(var(--corner),10px);background:var(--panel);color:var(--fg);font-size:16px;line-height:1.45}
 .sheet div{display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:12px;padding:8px 0}
 .sheet dt{color:var(--muted)}
 .sheet code{font-size:15px}
@@ -217,7 +223,8 @@ html.moves .pass h2{--h:clamp(38px,min(5vw,7.4vh),74px)}
 .window{--edge:clamp(20px,4vw,48px);position:absolute;right:calc(max(0px,(100vw - 1320px)/2) + var(--edge));top:0;width:calc((min(100vw,1320px) - 2*var(--edge) - clamp(28px,5vw,80px))/2);padding:16px 20px;border-radius:min(var(--corner),14px);background:var(--fg);color:var(--bg)}
 .window p{min-height:1.45em;font-size:19px;font-weight:600;line-height:1.45}
 .window small{display:block;margin-top:6px;font-size:15px;opacity:.86}
-@media (max-width:820px){.serve .in{grid-template-columns:minmax(0,1fr)}.term{padding:16px}.term pre{font-size:13.5px}.wire{height:380px}.window{right:20px;width:auto;left:20px}}
+@media (prefers-reduced-motion:reduce){[data-run]{display:none}}
+@media (max-width:820px){.serve .in{grid-template-columns:minmax(0,1fr)}.term{padding:16px}.term pre{font-size:13.5px}.wire{height:360px}.window{right:20px;width:auto;left:20px}}
 
 /* 6: a table, and the same thing in the city */
 .spent{padding-top:clamp(72px,13vh,150px)}
@@ -260,6 +267,9 @@ html.js table:not(.all) [data-rest]{display:none}
 
 /* 8: three posters, in three styles of their own */
 .post{padding-top:clamp(72px,13vh,150px);overflow:clip}
+/* Two of the posters have the colours of these looks, and would melt into the page. */
+[data-theme=hatch] .post,[data-theme=tune] .post{margin-top:clamp(48px,8vh,96px);padding-bottom:clamp(48px,8vh,96px);background:var(--panel)}
+[data-theme=hatch] .post+.quest,[data-theme=tune] .post+.quest{margin-top:0}
 .post .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:26px;align-items:end}
 .post .words{display:contents}
 .post .words h2{grid-column:1/-1}

@@ -9,7 +9,7 @@ import type { Step, Talk } from "./sessions";
 export const on = (month: number, day: number, hour: number, minute = 0) => new Date(2026, month - 1, day, hour, minute).getTime();
 export const id = (head: string) => `${head}-4f1e-4222-8333-44445555${head.slice(0, 4)}`;
 /** Nobody's key. Put together here so that no tool takes this file for a leak. */
-const KEY = ["sk", "ant", "api03", "q7Zk2XvT9mLp4RsWc8NyB3hJd6FgA5Ue1QxKoVtPiCzMrHwSbYnEaGlDuO0fjIq7Zk2XvT9mLp4Rs"].join("-");
+const KEY = ["sk", "test", "q7Zk2XvT9mLp4RsWc8NyB3hJd6FgA5Ue1QxKoVtPiCzMrHwSb"].join("_");
 type Told = [agent: "claude" | "codex" | "opencode", head: string, at: number, title: string, steps: Step[]];
 
 export const DECIDED: Told[] = [

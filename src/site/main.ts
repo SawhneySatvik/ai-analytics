@@ -8,8 +8,9 @@ import { dayText, modelRows, nameOf, sumOf, type AgentId } from "../lib/landing/
 import { busiest } from "../lib/picture/year";
 import { setEdge } from "../web/looks";
 import { startPage } from "./page";
-import { build, calm, edgeOf, show, under, type Shown } from "./picture";
-import { example, onYear, showYear, year, type Who } from "./year";
+import { besideFirst, build, calm, edgeOf, show, under, type Shown } from "./picture";
+import { howToRead } from "../lib/share/picture";
+import { example, hasOwn, onYear, showYear, who, year, type Who } from "./year";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const $$ = <T extends HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
@@ -26,7 +27,7 @@ const mine = calm.matches ? show($<HTMLCanvasElement>(".yours .own"), example, {
 
 /** Where a scene's words end is the same in every look, and changes only with the window. */
 const fit = () => {
-  if (scrollY < innerHeight / 2 || calm.matches) sky.set({ top: under($(".first .say")) });
+  if (scrollY < innerHeight / 2 || calm.matches) sky.set({ top: under($(".first .say")), beside: besideFirst() });
   if (mine !== sky) mine.set({ top: under($(".yours .say")) });
 };
 fit();
@@ -52,10 +53,15 @@ onPair((p) => {
     for (const e of $$(`[data-${end}]`)) e.textContent = nameOf(p[end]);
     $<HTMLSelectElement>(`[data-pick=${end}]`).value = p[end];
   }
-  $("#to-command").textContent = `npx agentmon handoff --to ${p.to}`;
+  $("#to-command").lastChild!.textContent = ` ${p.to}`;
+  // The brief names whoever it is from. The rest of it is the same (test/landing.test.ts).
+  $("[data-brief-from]").textContent = $("[data-brief-from]").textContent!.replace(/^\[\w+/, `[${p.from}`);
 });
 // A browser may put back what was chosen before a reload, and the words have to agree with it.
-addEventListener("pageshow", () => pairs.forEach((f) => f(pair)));
+addEventListener("pageshow", () => {
+  pairs.forEach((f) => f(pair));
+  settle();
+});
 
 // ── whose year ───────────────────────────────────────────────────────────────
 
@@ -63,11 +69,20 @@ const day = $<HTMLInputElement>("#day");
 const NAME: Record<Who, string> = { ana: "An invented example, Ana’s year:", mia: "An invented example, Mia’s six weeks:", kai: "An invented example, Kai’s very large year:", own: "Your year:" };
 const OWNER: Record<Who, string> = { ana: "Ana’s invented year", mia: "Mia’s invented year", kai: "Kai’s invented year", own: "Your year" };
 
-const walk = (i: number) => {
-  mine.set({ walker: i, focus: i });
-  const text = dayText(year(), i);
+let at = 0;
+/** The controls say what is on the page. */
+function settle(): void {
+  for (const r of $$<HTMLInputElement>("[name=who]")) r.checked = r.value === who();
+  day.max = String(year().days.length - 1);
+  day.value = String(at);
+  const text = dayText(year(), at);
   $("[data-day]").textContent = text;
   day.setAttribute("aria-valuetext", text);
+}
+const walk = (i: number) => {
+  at = i;
+  mine.set({ walker: i, focus: i });
+  settle();
 };
 day.addEventListener("input", () => walk(day.valueAsNumber));
 
@@ -78,19 +93,17 @@ onYear((y, id, rising) => {
   $("[data-whose]").textContent = NAME[id];
   $("[data-sum]").textContent = sumOf(y) + (y.reported ? `, ${fmtCompact(y.reported)} of them reported by Claude Code` : "");
   $("[data-table-of]").textContent = OWNER[id];
-  $("#sky").setAttribute("aria-label", `${OWNER[id]} as a city, a building for each day: ${sumOf(y)}`);
-  for (const r of $$<HTMLInputElement>("[name=who]")) r.checked = r.value === id;
-  for (const e of $$("[data-more-of],[data-forget],[data-own]")) e.hidden = id !== "own";
-  for (const e of $$(".yours [data-open],[data-promise]")) e.hidden = id === "own";
-  const top = busiest(y);
-  day.max = String(y.days.length - 1);
-  day.value = String(top);
-  const text = dayText(y, top);
-  $("[data-day]").textContent = text;
-  day.setAttribute("aria-valuetext", text);
+  $("#sky").setAttribute("aria-label", `${OWNER[id]}, day by day: ${sumOf(y)}`);
+  if (!first) $("[data-how]").innerHTML = howToRead(y);
+  for (const e of $$("[data-more-of],[data-forget],[data-own]")) e.hidden = !hasOwn();
+  for (const e of $$(".yours [data-open],[data-promise]")) e.hidden = hasOwn();
+  at = busiest(y);
+  settle();
   if (!first) $("[data-rows]").innerHTML = modelRows(y);
   $("[data-all]").hidden = y.models.length <= 6;
   for (const s of new Set<Shown>([sky, mine])) {
+    // The question is asked of the invented example. When its scene is left, the city is this year's again (asking.ts).
+    if (sky.scene().glow && s === sky) continue;
     s.year(y);
     // While a folder is read its buildings rise by themselves, and nobody stands on a day that may not stay the busiest.
     if (rising) s.set({ focus: undefined, grow: 1, settle: 1, lines: 1, walker: null });

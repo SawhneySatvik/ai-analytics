@@ -14,8 +14,8 @@ export interface Scene {
   stage?: "hero" | "fill";
   /** On a narrow page, close enough to see buildings, and only the days around `focus`. A hero always is. */
   near?: boolean;
-  /** A city in every look, also where the year is otherwise a creature or a roll. */
-  city?: boolean;
+  /** Something passes over it from the left to a window at the upper right, so the creature stands aside and the roll stays low. */
+  wire?: boolean;
   /** How much of the year is built, 0 to 1. */
   grow?: number;
   /** How close the camera is, 0 to 1, and to which day. */
@@ -43,6 +43,8 @@ export interface Scene {
   foot?: number;
   /** Pixels at the upper edge that have to stay free, and that whoever looks over the roofs ducks under. */
   top?: number;
+  /** 1 where only the left of that edge is taken, so that what is tall at the right may pass it. */
+  beside?: number;
   eyes?: readonly [number, number];
 }
 export interface Drawn {
@@ -69,7 +71,7 @@ function camera(p: Plan, w: number, h: number, s: Scene, focus: number): { x: nu
   const e = extent(p);
   const hero = s.stage === "hero";
   const narrow = (hero || s.near) && w <= NARROW;
-  const pad = hero ? 34 : 14;
+  const pad = hero || s.months !== false ? 34 : 14;
   // On a phone a whole year would be too small to see, so the paper pans to the day instead.
   const most = hero ? 2.3 : 3;
   const fits = narrow ? Math.max(0.74, Math.min(w / (e.w + 2 * pad), 1.4)) : Math.min(w / (e.w + 2 * pad), h / (hero ? 770 : e.h + 50), most);
@@ -94,19 +96,21 @@ function camera(p: Plan, w: number, h: number, s: Scene, focus: number): { x: nu
 
 const out = (t: number) => 1 - (1 - t) ** 3;
 
-export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper: number, s: Scene = {}): Drawn {
+export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper: number, scene: Scene = {}): Drawn {
   const look = lookOf(id);
+  // A roll is as tall at the left as anywhere.
+  const s = scene.beside && look.picture !== "roll" ? { ...scene, top: (scene.top ?? 0) * (1 - scene.beside) } : scene;
   const foot = s.foot ?? 0;
   const h = paper - foot;
   const { colors, material: m } = look;
   const top = busiest(y);
   const focus = s.focus ?? (typeof s.walker === "number" ? s.walker : top);
   const zoom = s.zoom ?? 0;
-  const hero = s.stage === "hero";
+  const hero = s.stage === "hero" || s.wire;
   const narrow = w <= NARROW;
   const p = planFor(y);
 
-  if (s.city || look.picture === "city") {
+  if (look.picture === "city") {
     const cam = camera(p, w, h, s, focus);
     const feet = cam.y + lotOf(y, Math.round(s.walker ?? top))[0] * EAST[1] * cam.k;
     const giant = Math.min(33 - zoom * 9, Math.max(9, (feet - (s.top ?? 0) - 24) / (10.8 * cam.k)));
@@ -133,19 +137,36 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
       g.fillStyle = colors.panel;
       g.fillRect(0, h - 1, w, foot + 1);
     }
-    drawRoll(g, { year: y, ...box, paper: colors.panel, hole: colors.bg, rest: m.side, mark: colors.fg, weeks, model: s.model, glow: s.glow, at, zoom: close, center, months: s.months, pad });
+    drawRoll(g, { year: y, ...box, paper: colors.panel, hole: colors.bg, rest: m.side, track: m.dark ?? undefined, mark: colors.fg, weeks, model: s.model, glow: s.glow, at, zoom: close, center, months: s.months, pad });
     const step = ((w - 2 * pad) / y.days.length) * close;
     const x0 = rollStart(w, pad, step, close, focus, center);
     return { k: 1, at: (day) => ({ x: x0 + day * step + step / 2, y: box.y + 18 }) };
   }
 
+  // Where a model can be chosen, the days are in the ground under it, so that none is behind it.
+  if (!hero && s.model !== undefined) {
+    const ground = Math.max(foot, 76);
+    const step = (w - 16) / y.days.length;
+    g.fillStyle = m.grid;
+    g.fillRect(0, paper - ground, w, ground);
+    y.days.forEach((d, i) => {
+      if (!d || i / 7 > weeks) return;
+      g.fillStyle = s.model! < 0 ? colors.rest : d.by?.[s.model!] ? colors.spot : m.side;
+      const t = Math.max(3, (d.t / (y.most || 1)) * (ground - 16));
+      g.fillRect(8 + i * step, paper - 8 - t, Math.max(1.2, step * 0.8), t);
+    });
+    const size = 0.94 * (paper - ground);
+    drawCreature(g, { year: y, x: 0, y: paper - ground - size, w, h: size, cap: 40, model: s.model, rise: out(clamp((s.grow ?? 1) * 1.6)), blink: s.blink, look: s.eyes });
+    return { k: 1, at: (i) => ({ x: 8 + (i + 0.5) * step, y: paper - ground }) };
+  }
+
   // The creature stands on its year: a bar for every day, on the lower edge of the paper.
-  const strip = hero ? lerp(narrow ? 34 : 46, h * 0.3, zoom) : 0;
+  const strip = hero ? lerp(narrow ? 40 : s.wire ? h * 0.3 : clamp(h * 0.09, 46, 84), h * 0.3, zoom) : 0;
   const pad = hero ? (narrow ? 8 : 24) : 0;
   const step = (w - 2 * pad) / y.days.length;
   const glow = new Set(s.glow);
-  const walking = typeof s.walker === "number" || zoom > 0;
-  const day = typeof s.walker === "number" && !zoom ? s.walker : focus;
+  const walking = typeof s.walker === "number" || zoom > 0 || !!s.wire;
+  const day = s.wire ? y.days.length * 0.14 : typeof s.walker === "number" && !zoom ? s.walker : focus;
   const high = (i: number) => Math.max(y.days[clamp(Math.round(i), 0, y.days.length - 1)] ? 3 : 0, ((y.days[clamp(Math.round(i), 0, y.days.length - 1)]?.t ?? 0) / (y.most || 1)) * strip);
   if (foot) {
     g.fillStyle = m.grid;
@@ -154,7 +175,7 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
   if (strip) {
     y.days.forEach((d, i) => {
       if (!d || i / 7 > weeks) return;
-      g.fillStyle = glow.has(i) || (walking && !glow.size && i === Math.round(day)) ? colors.spot : glow.size ? colors.line : colors.rest;
+      g.fillStyle = glow.has(i) || (walking && !s.wire && !glow.size && i === Math.round(day)) ? colors.spot : glow.size ? m.side : colors.rest;
       const t = high(i);
       // A day that was asked for is as wide as it takes to be seen.
       const wide = glow.has(i) ? Math.max(step * 0.8, 7 * zoom) : Math.max(1.2, step * 0.8);
@@ -169,9 +190,12 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
   const beside = lerp(clamp(pad + (day + 0.5) * step - bw / 2, -bw * 0.3, w - bw * 0.7), (narrow ? 0.2 : 0.52) * w - bw / 2, zoom);
   const x = hero && walking ? beside : hero && !narrow ? w * 0.42 : 0;
   let under = 0;
-  if (strip) for (let i = -4; i <= 4; i++) under = Math.max(under, walking ? high((x + bw / 2 - pad) / step + i) : 0);
+  if (strip) for (let i = -4; i <= 4; i++) under = Math.max(under, walking && !zoom && !s.wire ? high((x + bw / 2 - pad) / step + i) : 0);
   const size = Math.max(70, Math.min((hero ? (narrow ? 0.42 : 0.56) : 0.94) * h * shrink, h - (s.top ?? 0) - under - 14));
-  drawCreature(g, { year: y, x, y: h - size - (walking ? under : strip * 0.16), w: bw, h: size, cap: hero ? 60 : 40, model: s.model, rise: out(grown), blink: s.blink ?? (settle < 1 ? Math.sin(Math.PI * clamp(settle * 1.4 - 0.3)) : 0), look: s.eyes ?? (zoom ? [zoom, -zoom] : undefined) });
+  // All of it is on the paper, also on the last day of the year.
+  const half = size * 0.6 + 6;
+  const stand = half * 2 < w ? clamp(x, half - bw / 2, w - half - bw / 2) : x;
+  drawCreature(g, { year: y, x: stand, y: h - size - (walking ? under : 0), w: bw, h: size, cap: hero ? 60 : 40, model: s.model, rise: out(grown), blink: s.blink ?? (settle < 1 ? Math.sin(Math.PI * clamp(settle * 1.4 - 0.3)) : 0), look: s.eyes ?? (zoom ? [zoom, -zoom] : undefined) });
   return { k: 1, at: (i) => ({ x: pad + (i + 0.5) * step, y: h - high(i) }) };
 }
 

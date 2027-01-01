@@ -34,7 +34,8 @@ export function traitsOf(y: PictureYear): Traits {
     teeth: clamp(y.models.length, 1, SKIN.length),
     legs: clamp(Math.round(y.active / Math.max(1, (y.days.length - first) / 7)), 1, 7),
     peak: clamp(Math.round((y.most || 1) / (used[used.length >> 1] || 1)), 2, 7),
-    stripes: y.models.length ? y.models.map((m) => m.share) : [1],
+    // All as high as each other, since a link does not say how much each was used. So it is the same animal on a card, in a link and here.
+    stripes: y.models.length ? y.models.map(() => 1 / y.models.length) : [1],
   };
 }
 

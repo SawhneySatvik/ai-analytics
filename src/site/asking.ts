@@ -6,7 +6,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import { said, type SaidAnswer } from "../lib/landing/said";
-import { dayIndex } from "../lib/landing/words";
+import { dayIndex, dayName } from "../lib/landing/words";
 import { calm, show, under, type Shown } from "./picture";
 import { example, year } from "./year";
 
@@ -16,6 +16,7 @@ export function asking(behind: Shown) {
   const hold = $(".asked .hold");
   const card = $("[data-said]");
   const typed = $("[data-typed]");
+  const also = $("[data-also]");
   const next = $<HTMLButtonElement>("[data-next]");
   const say = $(".asked .say");
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-question]")];
@@ -42,6 +43,12 @@ export function asking(behind: Shown) {
     card.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
     card.style.setProperty("--stem", `${Math.round(Math.max(18, Math.min(w - 18, at.x - left)))}px`);
     card.style.setProperty("--drop", `${Math.max(0, Math.round(roof - top - h))}px`);
+    for (const name of also.children as HTMLCollectionOf<HTMLElement>) {
+      const to = sky.at(Number(name.dataset.day));
+      const y = to.y + ahead - 34;
+      name.hidden = to.x < 20 || to.x > innerWidth - 20 || (y < top + h + 4 && to.x > left - 30 && to.x < left + w + 30);
+      name.style.transform = `translate(${Math.round(to.x)}px,${Math.round(y)}px) translate(-50%)`;
+    }
   };
   const after = sky.after;
   sky.after = (d) => (after(d), place());
@@ -56,6 +63,13 @@ export function asking(behind: Shown) {
     $("[data-source]").textContent = a.source;
     next.textContent = `Next answer (${n + 1} of ${all})`;
     next.hidden = all < 2;
+    // The other days that light up say which they are.
+    also.replaceChildren(...said.asked[q].answers.filter((_, i) => i !== n).map((other) => {
+      const name = document.createElement("span");
+      name.dataset.day = String(day(other));
+      name.textContent = dayName(example, day(other));
+      return name;
+    }));
   };
   const mark = () => buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === q)));
   const anchor = () => (innerWidth > 820 ? [0.72, 0.96] as const : [0.5, 1.05] as const);
@@ -92,12 +106,15 @@ export function asking(behind: Shown) {
       write();
       card.classList.add("open");
       place();
+      if (held && document.activeElement === document.body) next.focus({ preventScroll: true });
+      held = false;
       const stem = card.style.getPropertyValue("--stem");
       const corner = getComputedStyle(card).borderTopLeftRadius;
       gsap.fromTo(card, { clipPath: `inset(100% calc(100% - ${stem} - 12px) 0px calc(${stem} - 12px) round ${corner})` }, { clipPath: `inset(0px 0px 0px 0px round ${corner})`, duration: 0.5, ease: "power4.out", onComplete: () => gsap.set(card, { clearProps: "clipPath" }) });
     }, "-=0.12");
   }
   const close = () => card.classList.remove("open");
+  let held = false;
 
   function ask(i: number): void {
     going?.kill();
@@ -127,6 +144,8 @@ export function asking(behind: Shown) {
 
   buttons.forEach((b, i) => b.addEventListener("click", () => ask(i)));
   next.addEventListener("click", () => {
+    // It goes away with the card, and comes back with it.
+    held = document.activeElement === next;
     const from = day(answer());
     n = (n + 1) % said.asked[q].answers.length;
     if (calm.matches) return finished();

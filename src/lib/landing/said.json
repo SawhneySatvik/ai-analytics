@@ -63,7 +63,7 @@
   "claude": {
    "asked": "Add a discount code field to the checkout. Codes come from the coupons table.",
    "from": "[claude 0f9b2c, 17 Dec 15:30]",
-   "then": "Round half up, not half to even. The key for the test shop is [removed: Anthropic key]",
+   "then": "Round half up, not half to even. The key for the test shop is [removed: Stripe key]",
    "decided": [
     "Should an expired code show an error, or be ignored?",
     "Show an error"
@@ -81,7 +81,7 @@
   "codex": {
    "asked": "Add a discount code field to the checkout. Codes come from the coupons table.",
    "from": "[codex 0f9b2c, 17 Dec 15:30]",
-   "then": "Round half up, not half to even. The key for the test shop is [removed: Anthropic key]",
+   "then": "Round half up, not half to even. The key for the test shop is [removed: Stripe key]",
    "decided": [
     "Should an expired code show an error, or be ignored?",
     "Show an error"
@@ -99,7 +99,7 @@
   "opencode": {
    "asked": "Add a discount code field to the checkout. Codes come from the coupons table.",
    "from": "[opencode 0f9b2c, 17 Dec 15:30]",
-   "then": "Round half up, not half to even. The key for the test shop is [removed: Anthropic key]",
+   "then": "Round half up, not half to even. The key for the test shop is [removed: Stripe key]",
    "decided": [
     "Should an expired code show an error, or be ignored?",
     "Show an error"
@@ -130,7 +130,6 @@
     "source": "[claude 2afc2e, 11 Nov 10:04]"
    }
   ],
-  "line": "Use pnpm, not npm",
-  "says": "A line to copy into CLAUDE.md and AGENTS.md:"
+  "line": "Use pnpm, not npm"
  }
 }

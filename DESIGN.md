@@ -88,7 +88,8 @@ Model, Dark and City lead. Plain, Blueprint, Night, Print, Hatch and Tune are on
 `src/lib/themes.ts`, and a page knows nothing of any one of them.
 
 - **A look changes color, type, corners, what the city is built of and the picture.** It never changes where
-  something is, what it says, or a number. So every page is made once and is right nine times.
+  something is, a word on a control, or a number. Only the sentence that says how to read the picture goes
+  with it: a day is a building, a bar or a column. So every page is made once and is right nine times.
 - Model is white card on grey with one red building; Dark is the same street at night; City has a monster.
   Plain is ink on white, Blueprint is lines, Night is blue with a moon, Print is two inks that miss each
   other slightly, Hatch is an animal grown from the figures, Tune is a punched roll for a music box.
@@ -97,8 +98,10 @@ Model, Dark and City lead. Plain, Blueprint, Night, Print, Hatch and Tune are on
 - Each arrives in its own way, by what it is: a shadow falls, windows light, a monster stands up, strips are
   printed. That takes under a second, and a press during it is a press on the page under it. In the dashboard
   a look simply crosses over in a quarter of a second, because someone is working there.
-- Hatch and Tune have no city of their own. Where a question needs one day to be found they show their year
-  as bars or holes, and the dashboard keeps its ordinary charts.
+- Hatch and Tune have no city, in no scene: there the days are bars at the animal's feet, or holes in the
+  track of their hour. The dashboard keeps its ordinary charts.
+- The bar with the looks is at the foot of the first screen. Further down it folds into the corner, and on a
+  window under 1600 px it is there only while somebody scrolls up, since it would stand on the words.
 
 ## The terminal
 

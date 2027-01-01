@@ -10,6 +10,7 @@ export const PICTURE_STYLE = `
 .year-pic img{width:100%;height:auto}
 html:not(.js) .year-pic canvas{display:none}
 .reads{display:grid}
+h2 .reads{display:inline-grid}
 .reads>span{grid-area:1/1}
 .reads>.creature,.reads>.roll,[data-theme=hatch] .reads>.city,[data-theme=tune] .reads>.city{visibility:hidden}
 [data-theme=hatch] .reads>.creature,[data-theme=tune] .reads>.roll{visibility:visible}

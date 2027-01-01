@@ -67,6 +67,9 @@ export function pictureOf(snap: Snapshot, period: Period = defaultPeriod()): Pic
   };
 }
 
+/** The last year there is anything from, or 0. */
+export const lastYearOf = (snap: Snapshot) => snap.messages.reduce((last, m) => Math.max(last, new Date(m.ts).getFullYear() || 0), 0);
+
 /** What has been counted so far while logs are still being read: each day's tokens and the part of them after 8pm. */
 export function pictureSoFar(days: ReadonlyMap<string, readonly [tokens: number, late: number]>, period: Period = defaultPeriod()): PictureYear {
   const list = dateRange(period.from, period.to).map((d) => {

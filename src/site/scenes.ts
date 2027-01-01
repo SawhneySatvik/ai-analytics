@@ -6,7 +6,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import { asking } from "./asking";
-import { calm, passes, under, type Shown } from "./picture";
+import { besideFirst, calm, passes, under, type Shown } from "./picture";
 import { rest } from "./rest";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -27,7 +27,7 @@ export function start(sky: Shown): void {
   const [first, yours] = [$(".first .say"), $(".yours .say")];
   for (const say of passes.matches ? [$(".asked .say")] : [yours, $(".asked .say")])
     gsap.fromTo(say, { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: { trigger: say, start: "top 34%", end: "top 12%", scrub: true } });
-  if (!passes.matches) ScrollTrigger.create({ trigger: yours, start: "top 90%", end: "top top", onUpdate: (t) => sky.set({ top: gsap.utils.interpolate(under(first), under(yours), t.progress) }) });
+  if (!passes.matches) ScrollTrigger.create({ trigger: yours, start: "top 90%", end: "top top", onUpdate: (t) => sky.set({ top: gsap.utils.interpolate(under(first), under(yours), t.progress), beside: besideFirst() * (1 - t.progress) }) });
   // On a phone the words pass in front of the city. It stands small behind them, and grows with the room they leave.
   else ScrollTrigger.create({ trigger: yours, start: "bottom bottom", end: "bottom 46%", onUpdate: (t) => sky.set({ top: Math.min(0.8, gsap.utils.interpolate(1, 0.46, t.progress) + 0.02) * innerHeight }), onLeaveBack: () => sky.set({ top: under(first) }) });
   ScrollTrigger.create({ trigger: "#ask", start: "top 18%", end: "bottom top", onEnter: ask.enter, onLeaveBack: ask.leave });

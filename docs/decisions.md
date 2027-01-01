@@ -952,6 +952,13 @@ fetched when its button is pointed at or reached with the keyboard. Each is cut 
 and its licence, the SIL Open Font License, is in `public/fonts` next to it. Stand-ins are measured to take
 the same room, so that nothing jumps when the real one comes.
 
+**The bar with the looks folds away.** It lay over the text all the way down. Now it folds into one button
+in the corner, and on most screens that is there only while somebody goes back up. Opening it by key puts the
+keyboard on the look that is worn, and it does not fold while it is in use.
+
+**An animal's stripes are all as high as each other.** For a while the site drew them by how much each model
+was used, and a card could not, since a link does not say. So one person had two animals. Now there is one.
+
 **Dashboards stay calm.** There a look crosses over in 250 ms, and Hatch and Tune keep the ordinary charts. An
 animal is a picture of a year and no help in finding an expensive Tuesday.
 
@@ -959,7 +966,8 @@ animal is a picture of a year and no help in finding an expensive Tuesday.
 
 **GSAP, for what follows the scroll, and CSS for the rest.** The owner approved it. Its licence is its own and
 not an open one: it is free on any website, commercial ones too, and is not to be used in a tool for building
-animations without code that competes with Webflow. agentmon is no such tool. The notice stays in the file.
+animations without code that competes with Webflow. agentmon is no such tool. The notice stays in the
+file, and so does React's, which the build used to take out.
 It is at https://gsap.com/community/standard-license. It is on the front page only and not in the npm package.
 
 **The pictures are drawn by our own code on one canvas.** A city of 365 houses needs no 3D library: it is seen

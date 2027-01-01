@@ -34,30 +34,31 @@ const openFolder = (kind = "") => `<a class="button${kind}" href="/spend" data-o
 const HERO = `<section class="beat first" aria-labelledby="title">
 <div class="in say">
 <h1 id="title">${lines(`Start in ${pick("from", "claude")}`, `Finish in ${pick("to", "codex")}`)}</h1>
-<p class="lead">agentmon reads the sessions your coding agents already keep on your computer, so that the next one can carry on where the last one stopped.</p>
+<p class="lead">agentmon reads the sessions your coding agents already keep on your computer, so that the next one can <a href="#handoff">carry on where the last one stopped</a>.</p>
 <div class="do">${command("npx agentmon", "command")}${openFolder()}</div>
-<p class="soft what">Below is an invented year of work, day by day.</p>
+<p class="soft what"><span class="roomy">Shows your own days in the terminal. No account.</span> The year below is invented.</p>
 </div>
 </section>`;
 
 const YOURS = `<section class="beat yours" id="year" aria-labelledby="year-title">
 <canvas class="own" aria-hidden="true"></canvas>
 <div class="in say">
-<h2 id="year-title">${lines("Every day", "you worked", "is a building.")}</h2>
+<h2 id="year-title">${lines("Every day", "you worked", `is a <span class="reads"><span class="city">building.</span><span class="creature">bar.</span><span class="roll">column.</span></span>`)}</h2>
 <div class="facts">
 <p class="lead"><span data-whose>An invented example, Ana’s year:</span> <b data-sum>${sumOf(year)}</b>.</p>
-<p class="soft">${howToRead(year)}</p>
+<p class="soft" data-how>${howToRead(year)}</p>
 </div>
-<div class="do">${openFolder(" main")}<p class="soft" data-promise><span class="here">Counted from your .claude or .codex folder, in this browser. Nothing is uploaded.</span><span class="away">Your logs are on the computer you code on. Open this page there to see your own days.</span></p><a class="button main" href="/spend" data-more-of hidden>See all of it</a><button class="button" type="button" data-forget hidden>Forget it</button></div>
+<div class="do">${openFolder(" main")}<p class="soft" data-promise><span class="here">Counted from your .claude or .codex folder, in this browser. Nothing is uploaded.</span><span class="away">Sends yourself this page’s address. Your logs are on the computer you code on.</span></p><a class="button main" href="/spend" data-more-of hidden>See all of it</a><button class="button" type="button" data-forget hidden>Forget it</button></div>
 <div class="whose js-only">
 <fieldset class="set" data-people><legend class="off">Whose year</legend>${INVENTED.map((p, i) => `<label><input type="radio" name="who" value="${p.id}"${i ? "" : " checked"}><span>${p.name}<i>, ${p.about}</i></span></label>`).join("")}<label hidden data-own><input type="radio" name="who" value="own"><span>Yours</span></label></fieldset>
 </div>
 <div class="walk js-only">
 <label for="day">Walk through the year</label>
 <input id="day" type="range" min="0" max="${year.days.length - 1}" value="${year.days.length - 1}">
-<output for="day" data-day>${esc(dayText(year, year.days.length - 1))}</output>
+<output for="day" data-day aria-live="off">${esc(dayText(year, year.days.length - 1))}</output>
 </div>
-<div class="reading" data-reading hidden><p role="status" data-far></p><progress max="1" aria-label="Reading your folder"></progress><button class="button" type="button" data-stop>Stop</button></div>
+<div class="reading" data-reading hidden><p data-far aria-hidden="true"></p><span class="off" role="status" data-far-said></span><progress max="1" aria-label="Reading your folder"></progress><button class="button" type="button" data-stop>Stop</button></div>
+<div class="aside" data-aside role="status"></div>
 </div>
 </section>`;
 
@@ -72,7 +73,8 @@ const ASK = `<section class="beat asked" id="ask" aria-labelledby="ask-title">
 <div class="questions js-only" role="group" aria-label="Questions">${said.asked.map((q, i) => `<button type="button" data-question="${i}" aria-pressed="${!i}">${esc(q.question)}</button>`).join("")}</div>
 <p class="soft">Invented questions and answers.</p>
 </div>
-<figure class="said" data-said tabindex="-1">
+<div class="also" data-also aria-hidden="true"></div>
+<figure class="said" data-said>
 <div role="status">
 <figcaption data-who>${esc(answer.who)}</figcaption>
 <p class="of" data-of${answer.question ? "" : " hidden"}>${esc(answer.question ?? "")}</p>
@@ -88,7 +90,8 @@ const ASK_NOTES = `<section class="in asking" aria-label="Asking your own sessio
 ${command('npx agentmon ask "why did we drop redis"')}
 <div>
 <p>It looks through this project’s sessions of Claude Code, Codex and OpenCode that are still on your computer, and gives you the exact words with the agent, the day and the session. It also says what it searched: “${esc(first.searched)}”</p>
-<p>It is off until you allow it for a project: an agent that asks sends what it finds to the company behind its model. This page only counts your folder. Searching what was said takes the command. <a href="/guides/ask">How to ask</a></p>
+<p>It is off until you allow it for a project. agentmon uploads nothing, but an agent that asks sends what it reads to the company behind its model. <a href="/guides/ask">How to ask</a></p>
+<p class="soft">This page only counts a folder you open. To search it, use the command.</p>
 </div>
 </section>`;
 
@@ -111,14 +114,14 @@ ${line("Left to do", esc(b.left.replace(/^\[to do\] /, "")), ' class="left"')}
 
 const HANDOFF = `<section class="pass" id="handoff" aria-labelledby="handoff-title">
 <div class="hold">
-<div class="in head"><h2 id="handoff-title">${lines("Stop explaining", "your project twice.")}</h2><p class="lead">Say it three times, and agentmon offers it as one line for your rules. Stop halfway, and the next agent gets a brief.</p></div>
+<div class="in head"><h2 id="handoff-title">${lines("Stop explaining", "your project twice.")}</h2><p class="lead">agentmon finds what you keep typing, and offers it as one line for your rules. And it turns a session you stopped into a brief for the next agent.</p></div>
 <div class="in stage">
 <div class="again">
 <ul class="slips">${repeat.typed.map((t) => `<li><q>${esc(t.text)}</q><code>${esc(t.source)}</code></li>`).join("")}</ul>
 <p class="kept"><b>${esc(repeat.line)}</b><span>Typed in three sessions. agentmon finds it and offers the line. You put it in <code>CLAUDE.md</code> and <code>AGENTS.md</code>.</span></p>
 </div>
 <div class="carry">
-<div class="win" data-from-win><h3 data-from>${nameOf("claude")}</h3><p class="you">${esc(said.briefs.claude.asked)}</p><p>Rounding is half up now. One test still fails: an expired code is accepted.</p><p class="soft">17 Dec, 15:30. The session ends here.</p></div>
+<div class="win" data-from-win><h3 data-from>${nameOf("claude")}</h3><p class="you">${esc(said.briefs.claude.asked)}</p><p>Rounding is half up now. One test still fails: an expired code is accepted.</p><p class="soft">17 Dec, 15:37. The session ends here.</p></div>
 ${sheet()}
 <span class="carrier" aria-hidden="true"><i></i>${MARK}</span>
 <div class="win" data-to-win><h3 data-to>${nameOf("codex")}</h3><p class="got">The brief</p><p>An expired code has to show an error, and one test still fails for it. I start in src/checkout.ts.</p><p class="soft">An example reply.</p></div>
@@ -134,8 +137,8 @@ ${sheet()}
 </div>
 <p class="soft">Example replies, written for this page.</p>
 <div class="two how">
-<div>${command("npx agentmon handoff on")}<p>Turns it on for one project. You type the project’s name in a terminal, so that no agent can say yes for you. agentmon takes out the keys and passwords it recognizes. It can miss one, so read a brief before you pass it on.</p></div>
-<div>${command("npx agentmon handoff --to codex", "to-command")}<p>Writes the brief from the log on your computer and starts <span data-to>${nameOf("codex")}</span> with it. No model writes it. The next agent sends it to the company behind its model. <a href="/guides/switch">What changes between agents</a></p></div>
+<div>${command("npx agentmon handoff on")}<p>Turns it on for this project. It asks you, in a terminal, and never an agent. agentmon takes out the keys and passwords it recognizes. It can miss one, so read a brief before you pass it on.</p></div>
+<div>${command("npx agentmon handoff --to codex", "to-command")}<p>Writes the brief from the log on your computer and starts <span data-to>${nameOf("codex")}</span> with it. No model writes it: it is quotes and facts from that log. The next agent sends it to the company behind its model. <a href="/guides/switch">What changes between agents</a></p></div>
 </div>
 </section>`;
 
@@ -159,7 +162,7 @@ const SERVE = `<section class="serve" id="test-address" aria-labelledby="serve-t
 <div class="in">
 <div class="words"><h2 id="serve-title">${lines("Test your AI app", "with the agents", "you have.")}</h2>
 <p class="lead">agentmon gives your app an address on your own computer that speaks like OpenAI’s API. Codex or OpenCode answers.</p>
-<p>It is for your own testing, and text only. The address is on your computer. The model is not: prompts go to the company behind it and count against your plan. The key is in <code>~/.agentmon/serve-token</code>. <a href="/guides/test-address">What it can and can’t answer</a></p></div>
+<p>It is for your own testing, and text only. The address is on your computer, the model is not: prompts go to the company behind it and count against your plan. The key is in <code>~/.agentmon/serve-token</code>. <a href="/guides/test-address">What it can and can’t answer</a></p></div>
 <div class="term"><pre tabindex="0" aria-label="Code"><code>${CODE}</code></pre><button class="button main js-only" type="button" data-run>Run it</button></div>
 </div>
 <div class="wire"><canvas aria-hidden="true"></canvas><i class="light" aria-hidden="true"></i><div class="window"><p data-answer>${esc(EXAMPLE_ANSWER)}</p><small>An example, not a recording</small></div></div>
@@ -171,7 +174,7 @@ const MODELS = `<section class="spent" id="models" aria-labelledby="models-title
 <canvas role="img" aria-label="The year, with the chosen model’s part of each day in color"></canvas>
 <div class="table"><table><caption data-table-of>Ana’s invented year</caption><thead><tr><th scope="col">Model</th><th scope="col">Tokens</th><th scope="col">List price</th></tr></thead><tbody data-rows>${modelRows(year)}</tbody></table>
 <button class="text js-only" type="button" data-all aria-expanded="false">Show all ${year.models.length} models</button>
-<p class="soft">These are API list prices, not a bill. For your own year it also says how much was counted from logs, and how much is Claude Code’s own count.</p></div>
+<p class="soft">These are API list prices, not a bill. With your own folder open, it also says how much was counted from logs and how much Claude Code reports.</p></div>
 </div>
 </section>`;
 
@@ -192,7 +195,7 @@ const POST = `<section class="post" id="posters" aria-labelledby="posters-title"
 </section>`;
 
 const QA: [q: string, a: string][] = [
-  ["What does it read?", "The session logs that Claude Code, Codex and OpenCode already write on your computer, and the daily count that Claude Code keeps. It never reads a login. On this site, your browser reads only the folder you open."],
+  ["What does it read?", "The session logs that Claude Code, Codex and OpenCode already write on your computer, and the daily count that Claude Code keeps. For a handoff it also reads git, and for a handoff or a search your project’s <code>.env</code> files, only to take their values out of the text. To find rules you have written down already, it reads <code>CLAUDE.md</code> and <code>AGENTS.md</code>. It never reads a login. On this site, your browser reads only the folder you open."],
   [
     "What leaves my computer?",
     `agentmon uploads nothing, and there is no account and no analytics. Text leaves only through an agent, when you ask for it: a brief goes to the company behind the agent that gets it, what an agent finds in your sessions goes to the company behind its model, and so does a prompt you send to the test address. A link to your year holds its totals, and whoever opens it passes them through this site’s host. <a href="${GITHUB_REPO}">The source is public.</a>`,
@@ -205,12 +208,12 @@ const QA: [q: string, a: string][] = [
 ];
 const QUESTIONS = `<section class="quest" id="questions" aria-labelledby="questions-title"><div class="in answers">
 <h2 id="questions-title">Questions</h2>
-<div>${QA.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>
+<div>${QA.map(([q, a], i) => `<details${i === 1 ? " open" : ""}><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>
 </div></section>`;
 
 const END = `<section class="end" aria-labelledby="end-title">
 <div class="in say"><h2 id="end-title">${lines("It stays on", "your computer.")}</h2>
-<p class="lead">agentmon reads your logs where they are. It uploads nothing and needs no account. What you hand to an agent goes to the company behind it, and only when you ask.</p>
+<p class="lead">agentmon reads your logs where they are, uploads nothing and needs no account. An agent sends what it reads to the company behind its model, so it gets a brief or an answer only when you ask.</p>
 <div class="do">${command("npx agentmon")}${openFolder()}</div></div>
 <canvas aria-hidden="true"></canvas>
 </section>`;
@@ -231,7 +234,7 @@ const DESCRIPTION = "Carry work from Claude Code to Codex or OpenCode, ask what 
 export function landingPage(look: Preview = PREVIEWS[0]): Page {
   const body = `<main id="main">
 <div class="world" id="world">
-<div class="sky"><canvas id="sky" role="img" aria-label="Ana’s invented year as a city, a building for each day: ${sumOf(year)}"></canvas>${still("sky")}</div>
+<div class="sky"><canvas id="sky" role="img" aria-label="Ana’s invented year, day by day: ${sumOf(year)}"></canvas>${still("sky")}</div>
 ${HERO}${YOURS}${ASK}
 </div>
 ${ASK_NOTES}${HANDOFF}${SERVE}${MODELS}${TRY}${POST}${QUESTIONS}${END}

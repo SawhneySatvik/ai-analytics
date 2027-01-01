@@ -35,6 +35,20 @@ describe("a shared page", () => {
     expect(two.html).toContain("Put yours next to @ana's");
   });
 
+  it("says what its picture is without naming one that only some looks have", () => {
+    const labels = [one, two].flatMap(({ html }) => [...html.matchAll(/<canvas role="img" aria-label="([^"]*)"/g)].map((m) => m[1]));
+    expect(labels).toHaveLength(3);
+    for (const l of labels) {
+      expect(l).toMatch(/active days?\. .*Drawn day by day\. The busiest was/);
+      expect(l).not.toMatch(/bar|building|groove/);
+    }
+  });
+
+  it("explains days without hours on a match, whoever of the two has them", () => {
+    const half = encodeYear({ ...ben, reported: Math.round(ben.tokens / 2) })!;
+    for (const codes of [[a, half], [half, a]]) expect(sharePage(codes).html).toContain("Nobody knows the hours of the days that only Claude Code reports");
+  });
+
   it("unfurls as the sender's card, and stays out of search", () => {
     for (const [page, path] of [[one, a], [two, `${a}/${b}`]] as const) {
       expect(page.html).toContain(`<meta property="og:image" content="${SITE_URL}/card/${path}">`);

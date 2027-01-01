@@ -5,7 +5,7 @@ import type { handedOver } from "../lib/browser/collect";
 import { CLOSED, type Finding } from "../lib/browser/finding";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { escapeXml as esc } from "../lib/cards/frame";
-import { pictureOf, pictureSoFar } from "../lib/picture/from";
+import { lastYearOf, pictureOf, pictureSoFar } from "../lib/picture/from";
 import type { PictureYear } from "../lib/picture/year";
 import { parsePeriod } from "../lib/tokenYear/period";
 import type { Snapshot } from "../lib/types";
@@ -13,7 +13,7 @@ import { chooseFolder, forget, readDropped, readFiles, start, stop, supportsPick
 import { FOLDER, HIDDEN, STEPS, THEN, where } from "../web/places";
 import { current, set, subscribe } from "../web/state";
 import { calm } from "./picture";
-import { showYear, who } from "./year";
+import { dropOwn, hasOwn, showYear } from "./year";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const opener = $<HTMLDialogElement>("#opener");
@@ -24,7 +24,7 @@ upload.setAttribute("webkitdirectory", "");
 function yearIn(snap: Snapshot): PictureYear {
   const y = pictureOf(snap);
   if (y.active) return y;
-  const last = Math.max(0, ...snap.messages.map((m) => new Date(m.ts).getFullYear()));
+  const last = lastYearOf(snap);
   const period = last ? parsePeriod(String(last)) : null;
   return period ? pictureOf(snap, period) : y;
 }
@@ -34,6 +34,8 @@ function yearIn(snap: Snapshot): PictureYear {
 /** Days on their way to what they add up to, so that a building rises and does not appear. */
 let shown = new Map<string, [number, number]>();
 let frame = 0;
+/** What is on the page is only a part of what is being read. */
+let partly = false;
 function rise(): void {
   frame = 0;
   const days = current().reading?.days;
@@ -45,6 +47,7 @@ function rise(): void {
     if (!near) moving = true;
     shown.set(date, near ? [t, late] : [a + (t - a) * 0.16, b + (late - b) * 0.16]);
   }
+  partly = true;
   void showYear("own", pictureSoFar(shown), true);
   if (moving) frame = requestAnimationFrame(rise);
 }
@@ -59,6 +62,8 @@ subscribe(() => {
     opener.close();
     if (reading.total) bar.value = reading.bytes / reading.total;
     else bar.removeAttribute("value");
+    // Said once for each folder. How far it has got is in the bar, which is not read out at every step.
+    if ($("[data-far-said]").textContent !== `Reading ${reading.name}`) $("[data-far-said]").textContent = `Reading ${reading.name}`;
     const text = !reading.total ? `Looking through ${reading.name}` : reading.files === reading.of ? `Adding up ${fmtNum(reading.of)} logs` : `Reading ${reading.name}: ${fmtBytes(reading.bytes)} of ${fmtBytes(reading.total)}`;
     if ($("[data-far]").textContent !== text) $("[data-far]").textContent = text;
     frame ||= requestAnimationFrame(rise);
@@ -67,22 +72,24 @@ subscribe(() => {
     frame = 0;
   }
   found(finding);
-  if (snap === was) return;
+  // Stopped, or it came to nothing: then what had been built of it goes back to what was there before.
+  if (snap === was && (reading || !partly)) return;
   was = snap;
+  partly = false;
   shown = new Map();
-  void showYear(snap ? "own" : "ana", snap ? yearIn(snap) : undefined);
+  if (snap) void showYear("own", yearIn(snap));
+  else if (hasOwn()) dropOwn();
 });
 
 /** Every try that does not end in a city ends in a sentence, and the sentence is where the button was. */
 function found(f: Finding | null): void {
   const text = f ? `<p><b>${esc(f.said)}</b> ${esc(f.next)}</p>${f.show === "command" ? "<p><code>npx agentmon@latest web</code></p>" : ""}` : "";
-  const at = $("[data-found]");
+  const aside = f?.quiet && !opener.open;
+  const [at, other] = [$(aside ? "[data-aside]" : "[data-found]"), $(aside ? "[data-found]" : "[data-aside]")];
+  other.textContent = "";
   if (at.innerHTML === text) return;
   at.innerHTML = text;
-  if (!f || f.quiet) return;
-  // Whatever had been built of it goes back to what was there before.
-  if (who() === "own" && !current().snap) void showYear("ana");
-  if (!opener.open) opener.showModal();
+  if (f && !f.quiet && !opener.open) opener.showModal();
 }
 
 const look = () => $("#year").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" });
@@ -106,11 +113,13 @@ upload.addEventListener("change", () => {
 });
 upload.addEventListener("cancel", () => set({ finding: CLOSED }));
 opener.addEventListener("click", (e) => e.target === opener && opener.close());
+/** The button that was pressed is gone, so the keyboard goes on from the one that took its place. */
+const goOn = () => [...document.querySelectorAll<HTMLElement>(".yours .do [data-open],.yours .do [data-more-of]")].find((e) => !e.hidden)?.focus({ preventScroll: true });
 $("[data-stop]").addEventListener("click", () => {
   stop();
-  if (!current().snap) void showYear("ana");
+  goOn();
 });
-$("[data-forget]").addEventListener("click", () => void forget());
+$("[data-forget]").addEventListener("click", () => void forget().then(goOn));
 
 /** What this browser counted earlier. Asked for once, before anything is added to it. */
 const before = start(false);

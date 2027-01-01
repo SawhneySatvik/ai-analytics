@@ -27,7 +27,8 @@ export async function buildWeb({ outdir, hosted, watch = false }) {
     jsx: "automatic",
     target: ["es2023", "chrome120", "firefox121", "safari17.2"],
     external: ["/fonts/*"],
-    legalComments: "none",
+    // The notices of GSAP and React stay at the end of the files they are in.
+    legalComments: "eof",
     logLevel: "warning",
     define: {
       HOSTED: String(hosted),

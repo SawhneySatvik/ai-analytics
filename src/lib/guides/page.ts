@@ -159,7 +159,7 @@ const answer = await client.chat.completions.create({
       part("Or ask without an app", command(`curl http://127.0.0.1:4479/v1/chat/completions -H "Authorization: Bearer $(cat ~/.agentmon/serve-token)" -d '{"model": "codex/gpt-5.5", "messages": [{"role": "user", "content": "Say hello."}]}'`)),
       part(
         "What works",
-        list(`${c("/v1/models")} lists the models of the agents that are installed and signed in.`, `${c("/v1/chat/completions")} answers with text, at once or as a stream, with your system message and the turns before.`, "Every answer says how many tokens it took, and they show up in your dashboard."),
+        list(`${c("/v1/models")} lists the models of the agents that are installed and signed in.`, `${c("/v1/chat/completions")} answers with text, at once or as a stream, with your system message and the turns before.`, `An answer says how many tokens it took. A stream does when your app asks for it, with ${c("include_usage")} in ${c("stream_options")}. They show up in your dashboard.`),
       ),
       part(
         "What does not",

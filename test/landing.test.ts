@@ -11,6 +11,7 @@ import { countPictures } from "../scripts/gen-pictures";
 import { askInvented, QUESTIONS } from "../scripts/gen-said";
 import { TEMPLATES } from "@/lib/cards";
 import { exampleCard, handleOf, PEOPLE, yearOf } from "@/lib/landing/people";
+import shown from "@/lib/guides/shown.json";
 import { landingPage } from "@/lib/landing/page";
 import pictures from "@/lib/landing/pictures.json";
 import { PICTURES } from "@/lib/landing/posters";
@@ -49,8 +50,8 @@ describe("the invented people", () => {
     expect(await askInvented(), "run npm run gen:said").toEqual(said);
     expect(said.asked.map((q) => q.question)).toEqual(QUESTIONS);
     // The key they typed is never on the page, only that one was taken out.
-    expect(words).toContain("removed: Anthropic key");
-    expect(html).not.toMatch(/sk-ant/);
+    expect(words).toContain("removed: Stripe key");
+    expect(html).not.toMatch(/sk[-_](ant|test|live)/);
   }, 60_000);
 
   it("are nobody: every name and every description says so", () => {
@@ -58,7 +59,7 @@ describe("the invented people", () => {
       expect(handleOf(p.id)).toMatch(/^example_[a-z]{1,7}$/);
       for (const t of TEMPLATES) expect(exampleCard(p, t.id, "wide").alt).toMatch(/^An invented example\. /);
     }
-    for (const label of ["An invented example, Ana’s year", "Below is an invented year of work", "Invented questions and answers", "An example reply", "Example replies, written for this page", "An example, not a recording", "Ana’s invented year", "Drawn from Ana’s invented year", "everything they say on this page are invented"]) expect(words).toContain(label);
+    for (const label of ["An invented example, Ana’s year", "The year below is invented", "Invented questions and answers", "An example reply", "Example replies, written for this page", "An example, not a recording", "Ana’s invented year", "Drawn from Ana’s invented year", "everything they say on this page are invented"]) expect(words).toContain(label);
     for (const { name } of INVENTED) expect(words).toContain(name);
   });
 
@@ -74,9 +75,27 @@ describe("the invented people", () => {
 });
 
 describe("the front page", () => {
+  it("can name another agent at the head of the brief, since the rest of it stays the same", () => {
+    for (const agent of ["codex", "opencode"] as const) expect(said.briefs[agent]).toEqual({ ...said.briefs.claude, from: said.briefs.claude.from.replace(/^\[\w+/, `[${agent}`) });
+    // The session that is handed over ends when the guide says it does.
+    expect(shown.handoff).toContain("17 Dec 2026, 15:30 to 15:37");
+    expect(words).toContain("17 Dec, 15:37. The session ends here.");
+  });
+
+  it("names all that is read, also when a brief is made", () => {
+    const answer = html.match(/What does it read\?<\/summary><p>([\s\S]*?)<\/p>/)![1];
+    for (const file of ["git", ".env", "CLAUDE.md", "AGENTS.md"]) expect(answer).toContain(file);
+  });
+
+  it("says a change once to who listens to the page", () => {
+    // The slider says its day itself, and a bar says how far reading has got.
+    expect(html).toMatch(/<output [^>]*data-day aria-live="off">/);
+    expect(html).toContain('<p data-far aria-hidden="true">');
+  });
+
   it("has ten scenes in the order they are told", () => {
     expect(status).toBe(200);
-    const heads = all(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/g, body).map((h) => h.replace(/<select[\s\S]*?<\/select>|<span [^>]*aria-hidden="true">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim());
+    const heads = all(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/g, body).map((h) => h.replace(/<select[\s\S]*?<\/select>|<span [^>]*aria-hidden="true">[^<]*<\/span>|<span class="(creature|roll)">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim());
     expect(heads.slice(0, 10)).toEqual([
       "Start in Claude Code. Finish in Codex.", "Every day you worked is a building.", "Your agents already know this. Now they can tell each other.", "Stop explaining your project twice.",
       "Test your AI app with the agents you have.", "See where the tokens went.", "Try it on.", "Post it.", "Questions", "It stays on your computer.",
@@ -84,7 +103,7 @@ describe("the front page", () => {
   });
 
   it("can be read, and its commands copied, without a script", () => {
-    for (const command of ["npx agentmon", 'npx agentmon ask "why did we drop redis"', "npx agentmon handoff on", "npx agentmon handoff --to codex"]) expect(all(/<code[^>]*>([^<]*)<\/code>/g).map((c) => c.replace(/&quot;/g, '"'))).toContain(command);
+    for (const command of ["npx agentmon", 'npx agentmon ask "why did we drop redis"', "npx agentmon handoff on", "npx agentmon handoff --to codex"]) expect(all(/<code[^>]*>([\s\S]*?)<\/code>/g).map((c) => c.replace(/<\/?span>/g, "").replace(/&quot;/g, '"'))).toContain(command);
     for (const { asked } of [said]) expect(words).toContain(asked[0].answers[0].quote);
     for (const l of LOOKS) expect(words).toContain(l.name);
     // Whatever takes a script is taken away with it, by this one class.
@@ -95,9 +114,9 @@ describe("the front page", () => {
 
   it("promises nothing that is not so", () => {
     for (const no of [/subscription/i, /\blocal(ly)? (model|llm)/i, /models? (that )?(run|runs|running) (locally|on your)/i, /nothing (ever )?leaves/i, /\bmemory\b/i, /trusted by|loved by|join \d/i, /\bfastest\b|\bbest\b|#1/i, /rmmbr/i]) expect(words).not.toMatch(no);
-    expect(words).toContain("The address is on your computer. The model is not: prompts go to the company behind it and count against your plan.");
+    expect(words).toContain("The address is on your computer, the model is not: prompts go to the company behind it and count against your plan.");
     expect(words).toContain("These are API list prices, not a bill.");
-    expect(words).toContain("This page only counts your folder. Searching what was said takes the command.");
+    expect(words).toContain("This page only counts a folder you open. To search it, use the command.");
     // Only these two answer at the test address unless someone turns on a third.
     expect(words).toContain("Codex or OpenCode answers.");
   });

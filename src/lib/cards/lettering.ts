@@ -145,8 +145,6 @@ export interface Shape {
   /** How far the swell spreads, as a share of the width, and how much of the rise the letters take. */
   spread?: number;
   swell?: number;
-  /** 0 is the moment before the days are drawn: flat letters, no bars. The path has the same points at any value. */
-  grow?: number;
 }
 
 export interface Drawing {
@@ -185,13 +183,12 @@ const n2 = (n: number) => String(Math.round(n * 100) / 100);
 
 export function drawSwell(text: string, days: Mark[], s: Shape): Drawing {
   const up = s.up ?? 1;
-  const grow = s.grow ?? 1;
   const SAMPLES = 180;
   const line = swellLine(days, SAMPLES, s.spread ?? 0.055);
   const heightAt = (x: number) => {
     const q = Math.max(0, Math.min(SAMPLES, ((x - s.x) / s.width) * SAMPLES));
     const i = Math.min(SAMPLES - 1, Math.floor(q));
-    return s.low + s.rise * (s.swell ?? SWELL) * grow * (line[i] + (line[i + 1] - line[i]) * (q - i));
+    return s.low + s.rise * (s.swell ?? SWELL) * (line[i] + (line[i + 1] - line[i]) * (q - i));
   };
 
   const chars = [...text];
@@ -250,7 +247,7 @@ export function drawSwell(text: string, days: Mark[], s: Shape): Drawing {
     const clear = rest + (head?.by ?? 0);
     const foot = heightAt(x + (dayWidth - gap) / 2) + clear;
     // A light day in a busy stretch may not clear the letters; it keeps a stub, so no day vanishes.
-    const len = grow * (d.level ? Math.max(s.rise * 0.03, Math.min(dayWidth - gap, s.rise * 0.06), s.low + (s.rise * d.level) / TOP_LEVEL - foot) : 0);
+    const len = d.level ? Math.max(s.rise * 0.03, Math.min(dayWidth - gap, s.rise * 0.06), s.low + (s.rise * d.level) / TOP_LEVEL - foot) : 0;
     if (d.level) {
       // Bars sit flush on the slope below them.
       const x2 = x + dayWidth - gap;

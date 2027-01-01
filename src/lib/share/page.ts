@@ -5,8 +5,9 @@
 // from fixed lists, and a handle of letters, digits and underscores.
 
 import { escapeXml as esc } from "../cards/frame";
-import { posterAlt } from "../cards/poster";
 import { factsLine, whoLine, withTools } from "../cards/parts";
+import { pictureAlt } from "../cards/pictures";
+import { posterAlt } from "../cards/poster";
 import type { SharedYear } from "../cards/shared";
 import { matchNotes, ranked, tallest, tieNote, versusAlt, type Verdict } from "../cards/versus";
 import { pictureOfShared } from "../picture/from";
@@ -85,7 +86,7 @@ function onePage({ mine: s }: Shared): Page {
     image: { path: yearPath(s)!, alt: posterAlt(s) },
     url: yearLink(s)!,
     body: `<main id="main">
-${yearFigure(y, { stage: "hero", label: posterAlt(s), still: still(yearPath(s)!) })}
+${yearFigure(y, { stage: "hero", label: pictureAlt(s), still: still(yearPath(s)!) })}
 <div class="in said">
 <div>
 <h1>${breakable(line)}</h1>
@@ -111,7 +112,7 @@ function table(v: Verdict): string {
 function twoPage({ mine, theirs }: Shared): Page {
   const [a, b, v] = ranked(mine, theirs!);
   const side = (s: SharedYear, who: string, score: number, won: boolean) => `<section class="side"${won ? " data-won" : ""}>
-${yearFigure(pictureOfShared(s), { stage: "fill", label: posterAlt(s), still: still(yearPath(s)!) })}
+${yearFigure(pictureOfShared(s), { stage: "fill", label: pictureAlt(s), still: still(yearPath(s)!) })}
 <p class="score">${score}</p>
 <p class="name"><b>${breakable(who)}</b><span>${esc(factsLine(s).replace(/^with .* on /, ""))}</span></p>
 </section>`;
@@ -130,7 +131,7 @@ ${side(b, v.names[1], v.b, v.b > v.a)}
 <div>
 <h1>${breakable(v.line)}</h1>
 <div class="facts"><p>${esc(`${tieNote(v) && `${tieNote(v)}. `}Each is drawn to its own scale, ${tallest(a)} for ${v.names[0]} and ${tallest(b)} for ${v.names[1]}.`)}</p>
-<p class="soft">${howToRead(pictureOfShared(a))}</p></div>
+<p class="soft">${howToRead(pictureOfShared(b.reported && !a.reported ? b : a))}</p></div>
 </div>
 <div class="rounds">
 ${table(v)}
