@@ -110,6 +110,8 @@ describe("Claude Code's own count", () => {
     const tokens = { counted: before.tokens.counted, reported: 8e9, undated: 2e9, total: before.tokens.counted + 8e9 };
     expect(all.tokens).toEqual(tokens);
     expect(year.tokens).toEqual(tokens);
+    // A script that read the old meaning of `tokens` can tell by the version.
+    for (const command of [["--json"], ["year", "--period", "2026", "--json"], ["doctor", "--json"]]) expect(JSON.parse(run(home, command).out).version, command.join(" ")).toBe(2);
     expect(JSON.parse(run(home, ["doctor", "--json"]).out).tokens).toBe(tokens.total);
     // Its rows add up to it, and nothing but tokens has changed.
     for (const rows of [all.models, all.sources]) expect(rows.reduce((n: number, r: { tokens: number }) => n + r.tokens, 0)).toBe(tokens.total);
