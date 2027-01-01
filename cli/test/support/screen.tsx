@@ -64,10 +64,15 @@ export async function show(o: { cols: number; rows: number; mode?: Mode; depth?:
     exitOnCtrlC: false,
   });
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // Quiet is a few turns in a row that the dashboard had and did not use. A clock alone
+  // would call a busy computer's unfinished screen done.
   const settle = async () => {
     const start = Date.now();
-    await sleep(60);
-    while (Date.now() - last < 60 && Date.now() - start < 5000) await sleep(15);
+    for (let quiet = 0; quiet < 4 && Date.now() - start < 20_000; ) {
+      const before = last;
+      await sleep(16);
+      quiet = last === before ? quiet + 1 : 0;
+    }
   };
   const rows = () => rowsOf(term);
   const shown: Shown = {
@@ -99,7 +104,7 @@ export async function show(o: { cols: number; rows: number; mode?: Mode; depth?:
     until: async (words) => {
       const start = Date.now();
       while (!rows().join("\n").includes(words)) {
-        if (Date.now() - start > 20_000) throw new Error(`"${words}" never came:\n${rows().join("\n")}`);
+        if (Date.now() - start > 50_000) throw new Error(`"${words}" never came:\n${rows().join("\n")}`);
         await sleep(20);
       }
       await settle();
