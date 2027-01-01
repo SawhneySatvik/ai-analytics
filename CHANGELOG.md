@@ -13,7 +13,8 @@ agentmon reads local logs and uploads nothing.
   and not uploaded, and its text is not searched there.
 - **Nine looks** on every page of the site and in `agentmon web`: Model, Dark and City, and behind "More looks"
   Plain, Blueprint, Night, Print, Hatch and Tune. What you chose before moves to the nearest new one.
-- **Three new cards**: City, Creature and Record. `agentmon year` draws them with the others.
+- **Three new cards**: City, Creature and Record. `agentmon year` draws them with the others. A link you get while
+  one of them is chosen in `agentmon web` opens in its look.
 - Guides on the site: switching agents without starting over, asking past sessions, and testing an app.
 
 ### Changed

@@ -4,6 +4,7 @@ import { called } from "../tokenYear/period";
 import { countedOnly } from "../tokenYear/counted";
 import type { TokenYear } from "../tokenYear/types";
 import { roastLines } from "../tokenYear/words";
+import type { LookId } from "../themes";
 import type { Size } from "./frame";
 import { cityAlt, cityCard, creatureAlt, creatureCard, discAlt, discCard } from "./pictures";
 import { poster, posterAlt } from "./poster";
@@ -27,6 +28,8 @@ export const TEMPLATES = [
   { id: "versus", name: "Versus", about: "You and a friend, seven rounds, one verdict" },
 ] as const;
 export type TemplateId = (typeof TEMPLATES)[number]["id"];
+/** The cards drawn in one look. A link sent from one of them opens in it. */
+export const CARD_LOOKS = { city: "city", creature: "hatch", disc: "tune" } as const satisfies Partial<Record<TemplateId, LookId>>;
 export const isTemplate = (id: string): id is TemplateId => TEMPLATES.some((t) => t.id === id);
 
 /** Words written by someone's own agent, already checked and filled in. */

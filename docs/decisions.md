@@ -940,7 +940,8 @@ every surface it stands on.
 **An old choice moves to the nearest new look.** Midnight, Nord and Mono became Dark; Paper, Solar and Rosé
 became Model. Nobody who chose a dark page opens a light one.
 
-**A look in an address is worn and not remembered.** `?look=city` is how a poster opens in its own style. It
+**A look in an address is worn and not remembered.** A link sent from the City, the Creature or the Record
+carries `?look=` and opens in the look of its card, and the list of what a link holds says so. It
 is not the visitor's choice until they press it, and then the address lets go of it.
 
 **A press during a change reaches the page.** While a browser plays a view transition it gives every press to
@@ -959,7 +960,7 @@ keyboard on the look that is worn, and it does not fold while it is in use.
 **An animal's stripes are all as high as each other.** For a while the site drew them by how much each model
 was used, and a card could not, since a link does not say. So one person had two animals. Now there is one.
 
-**Dashboards stay calm.** There a look crosses over in 250 ms, and Hatch and Tune keep the ordinary charts. An
+**Dashboards stay calm.** There a look arrives with the same edge in 250 ms, and Hatch and Tune keep the ordinary charts. An
 animal is a picture of a year and no help in finding an expensive Tuesday.
 
 ## The site, drawn from a year

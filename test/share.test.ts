@@ -5,12 +5,14 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { rng } from "../scripts/synth";
+import { CARD_LOOKS } from "@/lib/cards";
 import { decodeYear, encodeYear, MAX_CODE } from "@/lib/cards/code";
 import { pictureOfShared } from "@/lib/picture/from";
 import { pack, type PackedYear } from "@/lib/picture/year";
 import { linkContents } from "@/lib/share/contents";
 import { linkImage } from "@/lib/share/image";
 import { readLink, yearLink } from "@/lib/share/link";
+import { lookOf } from "@/lib/themes";
 import { sharePage } from "@/lib/share/page";
 import { SITE_URL } from "@/lib/site";
 import { GITHUB_REPO } from "../src/lib/links";
@@ -159,6 +161,19 @@ describe("a pasted link", () => {
     expect(rows.Name).toBe("@ana");
     expect(Object.keys(rows)).toHaveLength(7);
     expect(linkContents(yearLink(ben)!)[0].text).toBe("none");
+  });
+
+  it("opens in the look of the card it was sent from, says so, and is still the same year", () => {
+    const looks = Object.entries(CARD_LOOKS);
+    expect(looks.map(([, look]) => look)).toEqual(["city", "hatch", "tune"]);
+    for (const [card, look] of looks) {
+      const dressed = yearLink(ana, null, look)!;
+      expect(dressed, card).toBe(`${link}?look=${look}`);
+      expect(readLink(dressed)).toEqual(readLink(link));
+      // What someone agrees to is all that they send.
+      expect(linkContents(dressed)).toEqual([...linkContents(link), { label: "Look", text: `it opens in ${lookOf(look).name}` }]);
+    }
+    expect(linkContents(`${link}?look=evil`)).toEqual(linkContents(link));
   });
 
   it("stays short enough to send", () => {

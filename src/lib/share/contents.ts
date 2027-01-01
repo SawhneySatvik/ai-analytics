@@ -8,13 +8,15 @@ import { fmtCompact } from "../format";
 import { sourceLabel } from "../models";
 import { parsePeriod } from "../tokenYear/period";
 import { fmtDay, pct, plural, TYPE_WORDS } from "../tokenYear/words";
-import { readLink } from "./link";
+import { lookOf } from "../themes";
+import { linkLook, readLink } from "./link";
 
 export const NOT_IN_LINK = "Not in it: prompts, code, project names, the names of the models, or what it cost.";
 export const LINK_PRIVACY = "Making a link sends nothing. Anyone you send it to can read all of this, and opening it passes it through our host, Vercel. We keep no copy.";
 
 export function linkContents(link: string): { label: string; text: string }[] {
   const s = readLink(link)!.mine;
+  const look = linkLook(link);
   return [
     { label: "Name", text: s.handle ? `@${s.handle}` : "none" },
     { label: "Period", text: `${parsePeriod(s.period)?.label ?? s.period}, with activity ${datesLine(s)}${s.gaps ? ", some logs missing" : ""}` },
@@ -24,6 +26,7 @@ export function linkContents(link: string): { label: string; text: string }[] {
     { label: "Agent type", text: s.type ? TYPE_WORDS[s.type].name : "not known" },
     { label: "Tools", text: s.tools.map(sourceLabel).join(", ") },
     { label: "And", text: `${pct(s.lateShare)} after 8pm, ${pct(s.cacheHitRate)} read from cache, ${plural(s.models, "model")} tried, ${plural(s.longestRun, "reply", "replies")} to one prompt at most` },
+    ...(look ? [{ label: "Look", text: `it opens in ${lookOf(look).name}` }] : []),
   ];
 }
 

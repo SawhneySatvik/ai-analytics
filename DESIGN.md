@@ -97,7 +97,7 @@ Model, Dark and City lead. Plain, Blueprint, Night, Print, Hatch and Tune are on
   what is chosen and can be read.
 - Each arrives in its own way, by what it is: a shadow falls, windows light, a monster stands up, strips are
   printed. That takes under a second, and a press during it is a press on the page under it. In the dashboard
-  a look simply crosses over in a quarter of a second, because someone is working there.
+  a look arrives with the same edge in a quarter of a second, because someone is working there.
 - Hatch and Tune have no city, in no scene: there the days are bars at the animal's feet, or holes in the
   track of their hour. The dashboard keeps its ordinary charts.
 - The bar with the looks is at the foot of the first screen. Further down it folds into the corner, and on a
