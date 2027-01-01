@@ -104,6 +104,8 @@ export interface CityView {
   /** Days that stand out, and how far everything else has stepped back. */
   glow?: readonly number[];
   dim?: number;
+  /** How much of it is gone then. */
+  fade?: number;
   /** Who stands on which day. Between two whole days it is on its way. Null for nobody. */
   walker?: number | null;
   /** The size of one pixel of the mascot. */
@@ -253,7 +255,7 @@ export function drawCity(g: Pen, v: CityView): { x: number; y: number } | null {
   const dim = v.dim ?? 0;
   const settle = v.settle ?? 1;
   const glow = new Set(v.glow);
-  const back = (c: string) => mix(c, colors.bg, dim * 0.84);
+  const back = (c: string) => mix(c, colors.bg, dim * (v.fade ?? 0.84));
   const lights = (c: string) => mix(m.dark ?? m.front, c, settle);
   const mat = dim > 0 ? { ...m, front: back(m.front), side: back(m.side), roof: back(m.roof), dark: m.dark && back(m.dark), lit: back(lights(m.lit)), stroke: m.stroke && back(m.stroke), over: m.over && ([back(m.over[0]), back(m.over[1])] as const) } : { ...m, lit: lights(m.lit) };
   const walker = v.walker === undefined ? p.top : v.walker;

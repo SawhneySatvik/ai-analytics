@@ -118,16 +118,16 @@
  "repeat": {
   "typed": [
    {
+    "text": "Use pnpm here, not npm.",
+    "source": "[claude 28fa0c, 5 Oct 09:20]"
+   },
+   {
     "text": "use pnpm, not npm",
     "source": "[codex 29fb1d, 21 Oct 13:37]"
    },
    {
     "text": "Please use pnpm here, not npm!",
     "source": "[claude 2afc2e, 11 Nov 10:04]"
-   },
-   {
-    "text": "Use pnpm here, not npm.",
-    "source": "[claude 28fa0c, 5 Oct 09:20]"
    }
   ],
   "line": "Use pnpm, not npm",

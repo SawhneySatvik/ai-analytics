@@ -222,6 +222,7 @@ export function bindSwitchers(): void {
     for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.wear === now));
     const more = document.querySelector<HTMLElement>("[data-more]");
     if (!more) return;
+    document.querySelector<HTMLElement>("[data-unfold] i")!.dataset.look = worn();
     const hidden = isLook(now) && !lookOf(now).lead;
     more.toggleAttribute("data-on", hidden);
     more.querySelector("i")!.dataset.look = hidden ? now : "";
@@ -235,4 +236,28 @@ export function bindSwitchers(): void {
   }
   onLook(mark);
   mark();
+  fold();
+}
+
+/** Once somebody reads on, the switcher folds into the corner. A press opens it where they are, and it folds again as they go on. */
+function fold(): void {
+  const bar = document.querySelector<HTMLElement>(".looks")!;
+  const more = document.querySelector<HTMLElement>("#more-looks")!;
+  let opened: number | null = null;
+  const set = () => {
+    if (opened !== null && Math.abs(scrollY - opened) > 200) opened = null;
+    const reads = opened === null && scrollY > innerHeight * 0.55;
+    // Not from under somebody's hands.
+    if (reads && (more.matches(":popover-open") || bar.querySelector(":focus-visible"))) return;
+    root.classList.toggle("folded", reads);
+  };
+  addEventListener("scroll", set, { passive: true });
+  addEventListener("resize", set);
+  more.addEventListener("toggle", set);
+  document.querySelector("[data-unfold]")!.addEventListener("click", () => {
+    opened = scrollY;
+    set();
+    bar.querySelector<HTMLElement>("[aria-pressed=true],[data-on],button")!.focus({ preventScroll: true });
+  });
+  set();
 }

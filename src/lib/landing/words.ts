@@ -28,8 +28,8 @@ export const dayIndex = (y: PictureYear, date: string) => Math.round((Date.parse
 
 const s = (n: number, one: string) => `${fmtNum(n)} ${one}${n === 1 ? "" : "s"}`;
 
-/** "1.97B tokens on 207 days" */
-export const sumOf = (y: PictureYear) => `${fmtCompact(y.tokens)} tokens on ${s(y.active, "day")}`;
+/** "1.97B tokens over 207 days" */
+export const sumOf = (y: PictureYear) => `${fmtCompact(y.tokens)} tokens over ${s(y.active, "day")}`;
 
 /** What one day came to, for who walks over it. */
 export function dayText(y: PictureYear, i: number): string {

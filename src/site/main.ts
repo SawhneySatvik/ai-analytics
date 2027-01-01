@@ -60,7 +60,7 @@ addEventListener("pageshow", () => pairs.forEach((f) => f(pair)));
 // ── whose year ───────────────────────────────────────────────────────────────
 
 const day = $<HTMLInputElement>("#day");
-const NAME: Record<Who, string> = { ana: "This is Ana’s year, and Ana is invented:", mia: "This is Mia’s, who started six weeks ago, and is invented:", kai: "This is Kai’s, who never stops, and is invented:", own: "This is your year:" };
+const NAME: Record<Who, string> = { ana: "An invented example, Ana’s year:", mia: "An invented example, Mia’s six weeks:", kai: "An invented example, Kai’s very large year:", own: "Your year:" };
 const OWNER: Record<Who, string> = { ana: "Ana’s invented year", mia: "Mia’s invented year", kai: "Kai’s invented year", own: "Your year" };
 
 const walk = (i: number) => {

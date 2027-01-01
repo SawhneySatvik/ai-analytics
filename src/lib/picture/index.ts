@@ -20,6 +20,8 @@ export interface Scene {
   grow?: number;
   /** How close the camera is, 0 to 1, and to which day. */
   zoom?: number;
+  /** How much larger it is then. 1.25 is a little more than twice as large. */
+  closer?: number;
   focus?: number;
   /** On its way to that day from another one, and how far. */
   from?: readonly [day: number, t: number];
@@ -84,7 +86,7 @@ function camera(p: Plan, w: number, h: number, s: Scene, focus: number): { x: nu
   const y0 = h - (e.h - e.y + (hero ? 10 : 20)) * k0;
   const z = s.zoom ?? 0;
   if (!z) return { x: x0, y: y0, k: k0 };
-  const k = k0 * (1 + z * 1.25);
+  const k = k0 * (1 + z * (s.closer ?? 1.25));
   const was = { x: x0 + unit.x * k0, y: y0 + unit.y * k0 };
   const then = s.anchor ?? [narrow ? 0.5 : 0.7, 0.93];
   return { x: lerp(was.x, w * then[0], z) - unit.x * k, y: lerp(was.y, h * then[1], z) - unit.y * k, k };
@@ -108,7 +110,7 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
     const cam = camera(p, w, h, s, focus);
     const feet = cam.y + lotOf(y, Math.round(s.walker ?? top))[0] * EAST[1] * cam.k;
     const giant = Math.min(33 - zoom * 9, Math.max(9, (feet - (s.top ?? 0) - 24) / (10.8 * cam.k)));
-    drawCity(g, { plan: p, m, colors, ...cam, w, h: paper, weeks: (s.grow ?? 1) * (p.weeks + 5), model: s.model, glow: s.glow, dim: s.dim, walker: s.walker, months: s.months, ground: hero || w > NARROW * 1.5, settle: s.settle, rise: s.settle, lines: s.lines, eyes: s.eyes, size: m.monster ? giant : 3.7, hot: typeof s.walker === "number" ? Math.round(s.walker) : top });
+    drawCity(g, { plan: p, m, colors, ...cam, w, h: paper, weeks: (s.grow ?? 1) * (p.weeks + 5), model: s.model, glow: s.glow, dim: s.dim, fade: look.mode === "dark" ? 0.6 : 0.84, walker: s.walker, months: s.months, ground: hero || w > NARROW * 1.5, settle: s.settle, rise: s.settle, lines: s.lines, eyes: s.eyes, size: m.monster ? giant : 3.7, hot: typeof s.walker === "number" ? Math.round(s.walker) : top });
     return {
       k: cam.k,
       months: monthsAt(p, cam.x, cam.y, cam.k),

@@ -10,6 +10,7 @@ import { onLook, worn, type Edge } from "../web/looks";
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 export interface Shown {
+  canvas: HTMLCanvasElement;
   /** Change what is seen. What is left out stays as it is. */
   set(change: Partial<Scene>): void;
   year(y: PictureYear): void;
@@ -57,6 +58,7 @@ export function show(canvas: HTMLCanvasElement, first: PictureYear, start: Scene
       soon();
     },
     scene: () => scene,
+    canvas,
     at: (day) => last.at(day),
     after: () => {},
   };

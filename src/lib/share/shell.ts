@@ -83,8 +83,16 @@ html:not(.js) .js-only{display:none}
 .cmd:has([data-state=selected]) code{background:var(--spot);color:var(--on-spot)}
 /* The switcher. It stays where it is while the page behind it changes. */
 .looks{position:fixed;z-index:8;left:50%;bottom:max(12px,env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:2px;max-width:calc(100vw - 16px);padding:5px;background:var(--panel);color:var(--fg);border:1px solid var(--rest);border-radius:calc(var(--corner) + 5px);view-transition-name:switcher}
+/* In sight at once, so that it can take the focus, and out of it only once it has faded. */
+.looks,.folded-looks{transition:opacity 200ms var(--out),transform 200ms var(--out),visibility 0s}
+/* While somebody reads, it waits in the corner, where no line of text ends. */
+.folded-looks{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:52px;height:52px;padding:0;background:var(--panel);color:var(--fg);border:1px solid var(--rest);border-radius:calc(var(--corner) + 5px);font-size:16px;font-weight:600;view-transition-name:switcher-folded}
+.folded-looks b{display:none;font-weight:600}
+.folded .looks{visibility:hidden;opacity:0;transform:translateY(16px);transition-delay:0s,0s,200ms}
+html:not(.folded) .folded-looks{visibility:hidden;opacity:0;transform:scale(.8);transition-delay:0s,0s,200ms}
+@media (min-width:1440px){.folded-looks{padding:0 9px}.folded-looks b{display:block}}
 .look{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 15px;border:0;border-radius:var(--corner);background:none;font-size:16px;font-weight:600;white-space:nowrap;transition:transform 160ms var(--out)}
-.look i{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--look-line,var(--rest));background:radial-gradient(circle,var(--look-spot,var(--fg)) 0 3.5px,var(--look-bg,var(--panel)) 4.1px)}
+.look i,.folded-looks i{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--look-line,var(--rest));background:radial-gradient(circle,var(--look-spot,var(--fg)) 0 3.5px,var(--look-bg,var(--panel)) 4.1px)}
 .look[aria-pressed=true],.look[data-on]{background:var(--fg);color:var(--bg)}
 .more{position:fixed;inset:auto auto calc(max(12px,env(safe-area-inset-bottom)) + 64px) 50%;translate:-50% 0;margin:0;width:min(440px,calc(100vw - 24px));padding:8px;background:var(--panel);color:var(--fg);border:1px solid var(--rest);border-radius:calc(var(--corner) + 5px);view-transition-name:more-looks}
 .more:popover-open{display:grid;grid-template-columns:1fr 1fr;gap:2px}
@@ -98,7 +106,7 @@ html:not(.js) .js-only{display:none}
 .foot nav a{display:inline-flex;align-items:center;min-height:44px}
 .foot p{max-width:74ch;margin-top:10px}
 @media (prefers-reduced-motion:reduce){*,::before,::after{transition:none!important}}
-@media print{.looks,.more{display:none}}
+@media print{.looks,.folded-looks,.more{display:none}}
 `;
 
 const hash = (text: string) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
@@ -108,6 +116,7 @@ const LEADS = LOOKS.filter((l) => "lead" in l);
 const SWITCHER = `<div class="looks js-only" role="group" aria-label="Look of this site">
 ${LEADS.map((l) => look(l.id, l.name)).join("")}<button class="look" type="button" popovertarget="more-looks" data-more><i></i>More looks</button>
 </div>
+<button class="folded-looks js-only" type="button" data-unfold aria-label="Looks of this site" title="Looks"><i></i><b>Looks</b></button>
 <div class="more" id="more-looks" popover role="group" aria-label="More looks">${LOOKS.filter((l) => !LEADS.some((x) => x.id === l.id)).map((l) => look(l.id, l.name)).join("")}${look(AUTO, "Same as this computer")}</div>`;
 
 const top = (at?: Doc["at"]) => `<header class="in top"><a class="mark" href="/">${MARK}agentmon</a><nav aria-label="Site"><a href="/guides"${at === "guides" ? ' aria-current="page"' : ""}>Guides</a><a href="/spend">Dashboard</a><a href="${GITHUB_REPO}">Source</a></nav></header>`;

@@ -92,7 +92,7 @@ export const LOOKS = [
     id: "city", name: "City", lead: true, about: "Marigold sky, teal towers, one monster", mode: "light", corner: 4, picture: "city",
     colors: { bg: "#F6B026", panel: "#FAC55E", line: "#CB8A14", fg: "#082B2C", muted: "#253D37", accent: "#8E130E", onAccent: "#FFF8E6", spot: "#BF231D", onSpot: "#FFF8E6", rest: "#19706A", good: "#0A4D33", warn: "#5A2E00", bad: "#8C100C" },
     head: { face: "Dela Gothic One", size: 0.86, track: -0.02 },
-    material: { grid: "#D48810", front: "#11605B", side: "#0A4444", roof: "#E6F1DA", dark: "#2E8077", lit: "#FFE58A", hot: ["#11605B", "#0A4444", "#E0322A"], ground: "#E3920F", monster: ["#E0322A", "#9F1B1B"] },
+    material: { grid: "#D48810", front: "#11605B", side: "#0A4444", roof: "#E6F1DA", dark: "#2E8077", lit: "#FFE58A", hot: ["#11605B", "#0A4444", "#FFFFFF"], ground: "#E3920F", monster: ["#E0322A", "#9F1B1B"] },
   },
   {
     id: "plain", name: "Plain", about: "White, graphite and one red", mode: "light", corner: 10, picture: "city",
@@ -170,7 +170,7 @@ const block = (selector: string, l: Look) => `${selector}{color-scheme:${l.mode}
  * moves and nothing fades, and what has a name of its own, the switcher, stays still above
  * it. Who asks for less motion gets a short fade.
  */
-const CHANGE_CSS = `@media (prefers-reduced-motion:no-preference){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none;mix-blend-mode:normal}::view-transition-old(switcher),::view-transition-old(more-looks){display:none}}@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:150ms}}`;
+const CHANGE_CSS = `@media (prefers-reduced-motion:no-preference){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none;mix-blend-mode:normal}::view-transition-old(switcher),::view-transition-old(switcher-folded),::view-transition-old(more-looks){display:none}}@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:150ms}}`;
 
 /** Every look as custom properties. With nothing chosen, the computer's setting decides. */
 export const THEME_CSS = [
@@ -180,7 +180,7 @@ export const THEME_CSS = [
   `@media (prefers-color-scheme:dark){${block(":root", lookOf(AUTO_LOOKS.dark))}}`,
   ...LOOKS.map((l) => block(`:root[data-theme="${l.id}"]`, l)),
   // A button for a look shows that look's own colors, whatever the page wears.
-  ...LOOKS.map((l) => `[data-look="${l.id}"]{--look-bg:${l.colors.bg};--look-spot:${l.colors.spot};--look-line:${l.colors.rest};--look-fg:${l.colors.fg}}`),
+  ...LOOKS.map((l) => `[data-look="${l.id}"]{--look-bg:${l.colors.bg};--look-spot:${l.colors.spot};--look-line:${l.colors.rest};--look-fg:${l.colors.fg};--look-land:${landOf(l)}}`),
   CHANGE_CSS,
 ].join("");
 

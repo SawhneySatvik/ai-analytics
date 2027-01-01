@@ -83,7 +83,9 @@ export async function askInvented(): Promise<Said> {
     ] as const)
       WRITE[agent](home, { id: id(head), cwd: typed, at, title: "Site", steps: [{ ask: text }, { say: "Will do." }] });
     const [repeat] = (await repeats([typed])).repeats;
-    return { asked, briefs, repeat: { typed: repeat.wordings.map((w) => ({ text: w.text, source: w.last.source })), line: repeat.line, says: adviceOn(repeat).then } };
+    // The page tells them in the order they were typed in.
+    const told = [...repeat.wordings].sort((a, b) => a.last.at - b.last.at);
+    return { asked, briefs, repeat: { typed: told.map((w) => ({ text: w.text, source: w.last.source })), line: repeat.line, says: adviceOn(repeat).then } };
   } finally {
     Date.now = clock;
     for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k];

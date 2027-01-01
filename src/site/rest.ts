@@ -33,12 +33,15 @@ function serve(): void {
   const light = $(".light");
   const text = $("[data-answer]");
   const whole = text.textContent;
+  const said = $(".window");
+  // Where the light ends, the answer opens. Nothing waits there empty.
+  if (!calm.matches) gsap.set(said, { autoAlpha: 0 });
   const city = of(canvas(".wire"), { stage: "fill", city: true, walker: null, months: false });
   let going: gsap.core.Timeline | null = null;
   const run = () => {
     going?.kill();
     if (calm.matches) return;
-    const win = $(".window").getBoundingClientRect();
+    const win = said.getBoundingClientRect();
     const box = wire.getBoundingClientRect();
     const end = { x: win.left - box.left + Math.min(40, win.width / 2), y: win.bottom - box.top };
     const days = year().days.length;
@@ -53,9 +56,9 @@ function serve(): void {
     const along = path.map((p, i) => (i ? Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y) : 0));
     const sum = along.reduce<number[]>((all, d) => [...all, (all.at(-1) ?? 0) + d], []);
     const go = { s: 0 };
-    text.textContent = "";
     going = gsap.timeline();
     going
+      .set(said, { autoAlpha: 0 })
       .set(light, { autoAlpha: 1, scale: 1 })
       .to(go, {
         s: sum.at(-1)!,
@@ -67,16 +70,21 @@ function serve(): void {
           gsap.set(light, { x: path[i - 1].x + (path[i].x - path[i - 1].x) * t, y: path[i - 1].y + (path[i].y - path[i - 1].y) * t });
         },
       })
-      .to(light, { scale: 0, autoAlpha: 0, duration: 0.25, ease: "power2.in" });
+      .add(() => void (text.textContent = ""))
+      .set(said, { autoAlpha: 1 })
+      .fromTo(said, { clipPath: "inset(70% 86% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.35, ease: "power4.out" })
+      .to(light, { scale: 0, autoAlpha: 0, duration: 0.2, ease: "power2.in" }, "<");
     const words = whole.split(/(?<= )/);
-    words.forEach((_, i) => going!.add(() => void (text.textContent = words.slice(0, i + 1).join("")), i ? "+=0.07" : "+=0.1"));
+    words.forEach((_, i) => going!.add(() => void (text.textContent = words.slice(0, i + 1).join("")), i ? "+=0.07" : ">-0.1"));
   };
   $("[data-run]").addEventListener("click", run);
   if (!calm.matches) ScrollTrigger.create({ trigger: ".wire", start: "top 70%", once: true, onEnter: run });
 }
 
 function models(): void {
-  const city = of(canvas(".spent"), { stage: "fill", near: true, walker: null, model: -1 });
+  const small = matchMedia("(max-width: 820px)");
+  const city = of(canvas(".spent"), { stage: "fill", near: small.matches, walker: null, model: -1 });
+  small.addEventListener("change", () => city.set({ near: small.matches }));
   const rows = $("[data-rows]");
   const choose = (i: number) => {
     for (const b of rows.querySelectorAll<HTMLElement>("[data-model]")) b.setAttribute("aria-pressed", String(Number(b.dataset.model) === i));

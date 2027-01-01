@@ -58,7 +58,7 @@ describe("the invented people", () => {
       expect(handleOf(p.id)).toMatch(/^example_[a-z]{1,7}$/);
       for (const t of TEMPLATES) expect(exampleCard(p, t.id, "wide").alt).toMatch(/^An invented example\. /);
     }
-    for (const label of ["This is Ana’s year, and Ana is invented", "the questions and the answers are invented", "Both replies were written for this page", "An example, not a recording", "Ana’s invented year", "These three are Ana’s, and Ana is invented", "everything they say on this page are invented"]) expect(words).toContain(label);
+    for (const label of ["An invented example, Ana’s year", "Below is an invented year of work", "Invented questions and answers", "An example reply", "Example replies, written for this page", "An example, not a recording", "Ana’s invented year", "Drawn from Ana’s invented year", "everything they say on this page are invented"]) expect(words).toContain(label);
     for (const { name } of INVENTED) expect(words).toContain(name);
   });
 
@@ -95,9 +95,9 @@ describe("the front page", () => {
 
   it("promises nothing that is not so", () => {
     for (const no of [/subscription/i, /\blocal(ly)? (model|llm)/i, /models? (that )?(run|runs|running) (locally|on your)/i, /nothing (ever )?leaves/i, /\bmemory\b/i, /trusted by|loved by|join \d/i, /\bfastest\b|\bbest\b|#1/i, /rmmbr/i]) expect(words).not.toMatch(no);
-    expect(words).toContain("Only the address is on your computer: prompts go to the company behind the model and count against your plan.");
-    expect(words).toContain("Prices are at API list prices, not a bill.");
-    expect(words).toContain("A folder you open on this page is only counted. Its text is not searched here, only by the command.");
+    expect(words).toContain("The address is on your computer. The model is not: prompts go to the company behind it and count against your plan.");
+    expect(words).toContain("These are API list prices, not a bill.");
+    expect(words).toContain("This page only counts your folder. Searching what was said takes the command.");
     // Only these two answer at the test address unless someone turns on a third.
     expect(words).toContain("Codex or OpenCode answers.");
   });
@@ -141,6 +141,22 @@ it("offers no folder on a phone, where there is none, and needs no script to kno
   const { html } = landingPage();
   const buttons = [...html.matchAll(/<a class="button[^"]*" href="\/spend" data-open>(.*?)<\/a>/g)].map((m) => m[1]);
   expect(buttons.length).toBeGreaterThan(1);
-  for (const b of buttons) expect(b).toBe('<span class="here">Open my folder</span><span class="away">Send to my computer</span>');
+  for (const b of buttons) expect(b).toBe('<span class="here">See my own year</span><span class="away">Send to my computer</span>');
   expect(html).toContain("@media (hover:none) and (pointer:coarse){.here{display:none}.away{display:inline}}");
+});
+
+it("keeps its looks at hand without standing on the words: the bar folds into one button", () => {
+  const { html } = landingPage();
+  expect(html).toMatch(/<button class="folded-looks js-only" type="button" data-unfold aria-label="Looks of this site"/);
+  // Of the two, one is in sight, and the other is not reached with the keyboard either.
+  expect(html).toContain(".folded .looks{visibility:hidden;");
+  expect(html).toContain("html:not(.folded) .folded-looks{visibility:hidden;");
+  // It starts open, and without a script there is nothing to press.
+  expect(html).not.toMatch(/<html[^>]*folded/);
+});
+
+it("shows what was typed three times in the order it was typed", () => {
+  const day = (source: string) => Date.parse(`${/, (\d+ \w+) /.exec(source)![1]} 2026`);
+  const days = said.repeat.typed.map((t) => day(t.source));
+  expect(days).toEqual([...days].sort((a, b) => a - b));
 });
