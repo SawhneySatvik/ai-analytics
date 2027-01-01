@@ -31,6 +31,13 @@ export function placeIn(source: string, now = Date.now()): string | null {
   return `${r.id}@${`${year}-${r.day}` <= today ? year : year - 1}-${r.day}T${r.hour}`;
 }
 
+/** The project of the session that a place is in, whatever page it was opened on. Undefined when the session is not counted or two begin alike in different projects. */
+export function projectAt(place: string, projects: ReadonlyMap<string, string>): string | undefined {
+  const short = place.split("@")[0];
+  const all = new Set([...projects].filter(([id]) => id.startsWith(short) || id.startsWith(`ses_${short}`)).map(([, project]) => project));
+  return all.size === 1 ? [...all][0] : undefined;
+}
+
 export interface Piece {
   /** hit: a word that was asked for. bar: a secret that was taken out. */
   kind: "plain" | "hit" | "bar";

@@ -21,22 +21,23 @@ export function lastDecision(log: SessionLog): { what: "answer" | "plan"; at: nu
   return all.reduce<{ what: "answer" | "plan"; at: number } | null>((best, d) => (!best || d.at >= best.at ? d : best), null);
 }
 
-export async function laterDecisions(dir: string, log: SessionLog, logs: SessionFile[], caller?: Caller | null, stopAfter = STOP_AFTER): Promise<{ later: Later[]; unreached: number }> {
+export async function laterDecisions(dir: string, log: SessionLog, logs: SessionFile[], caller?: Caller | null, stopAfter = STOP_AFTER): Promise<{ later: Later[]; unreached: number; broken: number }> {
   const since = lastDecision(log)?.at ?? log.end;
-  if (!Number.isFinite(since)) return { later: [], unreached: 0 };
+  if (!Number.isFinite(since)) return { later: [], unreached: 0, broken: 0 };
   const isAsking = await askedBy(dir, caller);
   const todo = logs.filter((l) => l.active > since && !(l.agent === log.agent && l.id === log.id) && !isAsking(l));
   const stop = stopAfter > 0 ? AbortSignal.timeout(stopAfter) : AbortSignal.abort();
   const later: Later[] = [];
-  let unreached = 0;
+  let [unreached, broken] = [0, 0];
   for (let i = 0; i < todo.length; i += AT_ONCE) {
     const read = await Promise.all(
       todo.slice(i, i + AT_ONCE).map(async (l) => {
         if (!stop.aborted) {
           const log = await l.read("talk", stop).catch(() => null);
-          if (log || !stop.aborted) return log;
+          if (log) return log;
         }
-        unreached++;
+        if (stop.aborted) unreached++;
+        else broken++;
         return null;
       }),
     );
@@ -45,5 +46,8 @@ export async function laterDecisions(dir: string, log: SessionLog, logs: Session
       if (d && d.at > since) later.push({ agent: s!.agent, id: s!.id, ...d });
     }
   }
-  return { later: later.sort((a, b) => b.at - a.at), unreached };
+  later.sort((a, b) => b.at - a.at);
+  // A session that was resumed holds the lines of the one before, times and all.
+  const once = later.filter((d, i) => !later.slice(0, i).some((e) => e.agent === d.agent && e.at === d.at && e.what === d.what));
+  return { later: once, unreached, broken };
 }

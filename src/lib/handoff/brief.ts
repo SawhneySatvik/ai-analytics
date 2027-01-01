@@ -34,6 +34,8 @@ export interface BriefInput {
   /** what other sessions decided after this one, the last first, and how many there was no time to look at */
   later?: readonly Later[];
   unreached?: number;
+  /** other sessions that could not be read, and agents none of whose logs could be */
+  unread?: { sessions: number; agents: readonly Agent[] };
 }
 
 export interface Brief {
@@ -137,6 +139,47 @@ function result(r: Command, agent: Agent): string {
   const of = isPiped(r.steps.at(-1)) && !/pipefail/.test(r.command) ? ", from the last program in a pipe" : r.checks.length && r.steps.at(-1) !== r.checks.at(-1) ? ", from a later step of the same command" : "";
   return `exit ${r.exit}${of}`;
 }
+
+/** The command, without what was written into files on the way. */
+const nameOf = (r: Command) => (r.checks.length ? r.checks.join("; ") : r.steps.length > 1 ? `${r.steps[0]}; … ${r.steps.at(-1)}` : (r.steps[0] ?? r.command));
+/** What a brief quotes of what a command printed: the lines where a check adds up, or the end of what failed. */
+const sumsIn = (output: string) => output.split("\n").filter((l) => SUMMARY.test(l)).slice(-2);
+const endOf = (output: string) => output.split("\n").filter((l) => l.trim()).slice(-14);
+
+/** The last run of each command says how it stands. The latest comes first. */
+function runsOf(log: SessionLog) {
+  const last = new Map<string, Command>();
+  for (const r of log.runs.map(understand)) {
+    last.delete(r.key);
+    last.set(r.key, r);
+  }
+  const latest = [...last.values()].reverse();
+  const checks = latest.filter((r) => r.checks.length);
+  // All the tests passing later also settles a part of them that had failed.
+  const settled = (r: Command) => r.checks.every((c) => checks.slice(0, checks.indexOf(r)).some((later) => !wentWrong(later) && later.checks.some((l) => `${bare(c)} `.startsWith(`${bare(l)} `))));
+  const failedChecks = checks.filter((r) => wentWrong(r) && !settled(r));
+  return { checks, failedChecks, failures: [...failedChecks, ...latest.filter((r) => !r.checks.length && wentWrong(r))] };
+}
+
+export interface Ran {
+  at: number;
+  command: string;
+  exit: number | null;
+  /** From all that it printed, without secrets, what may be shown. */
+  shown: (output: string) => string;
+  output: string;
+}
+/** Every command that a brief can quote, and of each no more than a brief does. Anything else that ran is not for passing on. */
+export function quotable(log: SessionLog): Ran[] {
+  const { checks, failures } = runsOf(log);
+  return [...new Set([...checks, ...failures])].map((r) => ({ at: r.at, command: nameOf(r), exit: r.exit, output: r.output, shown: (output) => (failures.includes(r) ? endOf(output) : sumsIn(output)).join("\n") }));
+}
+
+/** The agent's own summary, as long as it has not written much since. */
+export const summaryOf = (log: SessionLog) => (log.summary && log.replies.filter((r) => r.at > log.summary!.at).length < 3 ? log.summary : null);
+
+/** 2nd, 11th, 23rd */
+const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 /** Part of the brief: what it would hold with this much room. */
 type Section = { share: number; write: (room: number) => string[] };
@@ -264,24 +307,27 @@ export function makeBrief(input: BriefInput): Brief {
     ],
   };
 
-  // Nobody can tell from a log that one sentence overrules another. That the same question was
-  // answered again can be told, so then both answers stand together, with their dates.
+  // Nobody can tell from a log that one sentence overrules another. That the very same words were
+  // asked again can be told, so then both answers stand together, with their dates.
   const byQuestion = new Map<string, typeof log.answers>();
-  for (const a of log.answers) {
-    const key = a.question.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\p{S}]+/gu, " ").trim();
-    byQuestion.set(key || a.question, [...(byQuestion.get(key || a.question) ?? []), a]);
-  }
+  log.answers.forEach((a, i) => {
+    const key = a.question.normalize("NFC").replace(/\s+/g, " ").trim() || `${i}`;
+    byQuestion.set(key, [...(byQuestion.get(key) ?? []), a]);
+  });
+  const hasTime = (t: number) => Number.isFinite(t) && t > 0;
   const decisions = [...byQuestion.values()]
     .sort((a, b) => a.at(-1)!.at - b.at(-1)!.at)
     .map((all) => {
       const some = all.slice(-2).map((a) => ({ at: a.at, ...cleanAnswer(a.question, a.answer, said) }));
       return some.map((a, i) => ({
         at: a.at,
-        head: i ? `The same question, answered again on ${dateOf(a.at, now)}` : `${from} asked, and they answered${all.length > 2 ? `, for the ${all.length === 3 ? "second" : `${all.length - 1}th`} time` : ""}`,
+        head: i ? `Asked again in the same words, and answered${hasTime(a.at) ? ` on ${dateOf(a.at, now)}` : ""}` : `${from} asked, and they answered${all.length > 2 ? `, for the ${nth(all.length - 1)} time` : ""}`,
         text: i ? a.answer : `${a.question}\n${a.answer}`,
       }));
     });
-  const dayAndHour = (t: number) => (Number.isFinite(t) && t > 0 ? `${dateOf(t, now)} ${hour(t)}` : "a day the log does not give");
+  // The same plan can be agreed to twice. Then it is not a newer one.
+  const plans = log.plans.filter((p, i) => !log.plans.slice(i + 1).some((q) => q.text.trim() === p.text.trim()));
+  const dayAndHour = (t: number) => (hasTime(t) ? `${dateOf(t, now)} ${hour(t)}` : "a day the log does not give");
   const elsewhereLine = (): string[] => {
     const all = input.later ?? [];
     if (!all.length) return [];
@@ -292,9 +338,9 @@ export function makeBrief(input: BriefInput): Brief {
   const decided: Section = {
     share: 11,
     write: (wanted) => {
-      const plan = log.plans.at(-1);
-      const before = log.plans.at(-2);
-      const earlier = log.plans.length - 2;
+      const plan = plans.at(-1);
+      const before = plans.at(-2);
+      const earlier = plans.length - 2;
       const elsewhere = elsewhereLine();
       const room = wanted - cost(elsewhere);
       return [
@@ -322,7 +368,7 @@ export function makeBrief(input: BriefInput): Brief {
     share: 17,
     write: (room) => {
       const rest = room - 220;
-      const old = log.summary && log.replies.filter((r) => r.at > log.summary!.at).length < 3 ? log.summary : null;
+      const old = summaryOf(log);
       return [
         "## Where it stopped",
         "",
@@ -361,19 +407,8 @@ export function makeBrief(input: BriefInput): Brief {
     },
   };
 
-  // The last run of each command says how it stands.
-  const lastRuns = new Map<string, Command>();
-  for (const r of log.runs.map(understand)) {
-    lastRuns.delete(r.key);
-    lastRuns.set(r.key, r);
-  }
-  const latest = [...lastRuns.values()].reverse();
-  const checks = latest.filter((r) => r.checks.length);
-  // All the tests passing later also settles a part of them that had failed.
-  const settled = (r: Command) => r.checks.every((c) => checks.slice(0, checks.indexOf(r)).some((later) => !wentWrong(later) && later.checks.some((l) => `${bare(c)} `.startsWith(`${bare(l)} `))));
-  const failedChecks = checks.filter((r) => wentWrong(r) && !settled(r));
-  const failures = [...failedChecks, ...latest.filter((r) => !r.checks.length && wentWrong(r))];
-  const shown = (r: Command) => `> ${oneLine(r.checks.length ? r.checks.join("; ") : r.steps.length > 1 ? `${r.steps[0]}; … ${r.steps.at(-1)}` : (r.steps[0] ?? r.command), 200)}`;
+  const { checks, failedChecks, failures } = runsOf(log);
+  const shown = (r: Command) => `> ${oneLine(nameOf(r), 200)}`;
   const tested: Section = {
     share: 10,
     write: (room) => {
@@ -381,7 +416,7 @@ export function makeBrief(input: BriefInput): Brief {
       let left = room - 200;
       let n = 0;
       for (const r of checks) {
-        const sums = said(r.output).split("\n").filter((l) => SUMMARY.test(l)).slice(-2).map((l) => `> ${oneLine(l, 140)}`);
+        const sums = sumsIn(said(r.output)).map((l) => `> ${oneLine(l, 140)}`);
         const lines = [`${at(r.at)} ${result(r, log.agent)}:`, shown(r), ...sums];
         if ((left -= lines.reduce((n, l) => n + size(l) + 1, 0)) < 0) break;
         out.push(...lines);
@@ -407,7 +442,7 @@ export function makeBrief(input: BriefInput): Brief {
         "",
         `${plural(failures.length, "command")} failed and ${failures.length === 1 ? "was" : "were"} not seen to work later. Some may not matter any more.${failures.length > some.length ? ` The ${some.length} most likely to:` : ""}`,
         ...some.flatMap((r) => {
-          const output = said(r.output).split("\n").filter((l) => l.trim()).slice(-14).join("\n");
+          const output = endOf(said(r.output)).join("\n");
           return [`${at(r.at)} ${result(r, log.agent)}:`, shown(r), ...(output ? ["The end of what it printed:", ...quoted(output, room === Infinity ? 1200 : Math.max(120, (room - 120) / some.length - 260), 1)] : ["It printed nothing."])];
         }),
       ];
@@ -479,6 +514,8 @@ export function makeBrief(input: BriefInput): Brief {
   if (log.helpers) missing.push(`what the agents it started did (${plural(log.helpers, "time")}), beyond what it wrote about them`);
   if (log.unread) missing.push(`${plural(log.unread, "line")} that could not be read`);
   if (input.unreached) missing.push(`later decisions in ${plural(input.unreached, "other session")}, which there was no time to look at`);
+  if (input.unread?.sessions) missing.push(`later decisions in ${plural(input.unread.sessions, "other session")} that could not be read`);
+  if (input.unread?.agents.length) missing.push(`whatever was decided in ${input.unread.agents.map((a) => AGENT_NAMES[a]).join(" and ")}, whose logs could not be read`);
 
   const resume = resumeCommand(log.agent, log.id);
   const lately = (input.others ?? []).filter((o) => o.id !== log.id && log.end - o.typed < 12 * 3_600_000).slice(0, 3);

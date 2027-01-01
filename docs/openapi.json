@@ -497,7 +497,7 @@
       "get": {
         "operationId": "openPlace",
         "summary": "What was said around one place in a session",
-        "description": "Shows the place that a quote names, in an answer or in a brief, with a little of what was said before and after. Handoffs have to be allowed for the project. Where searching is not, it shows only what a brief can hold: what the person typed, answered and agreed to, what the agent ran, and its last answer.",
+        "description": "Shows the place that a quote names, in an answer or in a brief, with a little of what was said before and after. Handoffs have to be allowed for the project. Of what ran it only ever shows what a brief can quote: checks with the lines where they add up, and what failed with the end of its output. Where searching is not allowed, it also leaves out what the agent wrote, except its last answer.",
         "parameters": [
           {
             "name": "place",
@@ -1447,6 +1447,7 @@
           "before",
           "after",
           "left",
+          "cut",
           "said"
         ],
         "properties": {
@@ -1475,6 +1476,10 @@
           "left": {
             "type": "integer",
             "description": "Answers of the agent that are not shown, because only handoffs are allowed for the project."
+          },
+          "cut": {
+            "type": "integer",
+            "description": "Commands of that minute that are not shown, because there were more than twelve."
           },
           "said": {
             "type": "array",

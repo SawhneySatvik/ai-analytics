@@ -181,8 +181,8 @@ quoted is marked as quoted, so that the next agent reads it as a record and not 
 
 In front of each quote is where it is from, such as `[claude 0f9b2c, 18 Dec 16:28]`. That place opens
 with `npx agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"`, or with a click in `agentmon web`. When
-the same question was answered again, the brief has both answers and both dates. It also says when
-another session of the project has decided something since, and where.
+a question was asked again in the same words, the brief has both answers and both dates. It also says
+when another session of the project has decided something since, and where.
 
 **Handoffs are off until you allow them, for each project, by typing its name in a terminal.** This
 is the one part of agentmon that passes on what you and your agents wrote. Whichever agent gets a

@@ -108,7 +108,7 @@ export function knownSecrets(dirs: string[]): string[] {
 }
 
 /** A secret counts wherever it was typed, so the .env files of every folder that a session of the project ran in are asked. */
-export const secretsOf = (dir: string, logs: { cwd: string }[]): string[] => knownSecrets([projectOf(dir), dir, ...logs.map((l) => l.cwd).filter((d) => d && existsSync(d))].slice(0, 200));
+export const secretsOf = (dir: string, logs: { cwd: string }[]): string[] => knownSecrets([...new Set([projectOf(dir), dir, ...logs.map((l) => l.cwd)])].filter((d) => d && existsSync(d)).slice(0, 200));
 
 export interface Handoff {
   brief: Brief;
@@ -119,15 +119,15 @@ export interface Handoff {
 
 export async function handoff(dir: string, w: Wanted = {}): Promise<Handoff> {
   mustBeAllowed(dir);
-  const [{ one, all }, { logs }] = await Promise.all([choose(dir, w), allLogs(dir)]);
+  const [{ one, all }, { logs, unread: agents }] = await Promise.all([choose(dir, w), allLogs(dir)]);
   const log = await one.read();
   log.cwd ||= one.cwd;
   const root = projectOf(dir);
   // The session's own folder, if it is still there: a worktree has a branch of its own.
   const git = (await gitState(log.cwd, log.start)) ?? (await gitState(dir, log.start));
   const others = all.filter((f) => f !== one);
-  const { later, unreached } = await laterDecisions(dir, log, logs, w.caller);
-  const brief = makeBrief({ log, git, root, home: homedir(), now: Date.now(), active: one.active, tokens: w.tokens, secrets: secretsOf(dir, [log, ...logs]), others, ids: logs.map((l) => l.id), later, unreached });
+  const { later, unreached, broken } = await laterDecisions(dir, log, logs, w.caller);
+  const brief = makeBrief({ log, git, root, home: homedir(), now: Date.now(), active: one.active, tokens: w.tokens, secrets: secretsOf(dir, [log, ...logs]), others, ids: logs.map((l) => l.id), later, unreached, unread: { sessions: broken, agents } });
   return { brief, from: one, others };
 }
 

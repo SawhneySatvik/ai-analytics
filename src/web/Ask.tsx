@@ -11,7 +11,7 @@ import { fmtDate, plural } from "../lib/tokenYear/words";
 import type { Source } from "../lib/types";
 import { look } from "../lib/view";
 import { codeOf } from "./address";
-import { inFolder, pieces, reaches } from "./brief";
+import { inFolder, pieces, projectAt, reaches } from "./brief";
 import { askLocal, takeQuestion, type Refused } from "./local";
 import { go, leave, To, useShown } from "./nav";
 import { CopyThis, Dialog, Icon, Mascot, Select } from "./parts";
@@ -53,6 +53,7 @@ interface PlaceIn {
   before: number;
   after: number;
   left: number;
+  cut: number;
   agent: Agent;
   session: string;
   said: (Spot & { who: Who | Did; question: string | null; text: string; exit: number | null; here: boolean })[];
@@ -109,6 +110,11 @@ function Around({ project, at, dated }: { project: string; at: string; dated?: b
       {place.left > 0 && (
         <p className="quiet">
           {plural(place.left, "other answer")} of {agentLabel(place.agent)} {place.left === 1 ? "is" : "are"} left out, because searching past sessions is off for this project.
+        </p>
+      )}
+      {place.cut > 0 && (
+        <p className="quiet">
+          {plural(place.cut, "more command")} of that minute {place.cut === 1 ? "is" : "are"} left out.
         </p>
       )}
     </>
@@ -184,7 +190,7 @@ export default function Ask() {
     return { folders: used.map((p) => [codeOf(p.projectPath), p.projectPath] as const), sessions: new Map(all.sessions().map((s) => [s.sessionId, s.projectPath])) };
   }, [snap]);
   const byCode = new Map(folders);
-  const opened = address.section === "sessions" ? sessions.get(address.open ?? "") : byCode.get((address.section === "projects" && address.open) || "");
+  const opened = (address.at && projectAt(address.at, sessions)) || (address.section === "sessions" ? sessions.get(address.open ?? "") : byCode.get((address.section === "projects" && address.open) || ""));
   const [project, setProject] = useState(opened ?? byCode.get(address.project ?? "") ?? folders[0]?.[1] ?? "");
   const [text, setText] = useState(takeQuestion);
   /** A new one each time, so that the same question can be asked again. */
