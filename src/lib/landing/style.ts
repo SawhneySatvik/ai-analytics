@@ -117,7 +117,8 @@ html:not(.js) .sky{position:static;order:1}
 html:not(.js) .first~.beat{order:2}
 html:not(.js) main canvas{display:none}
 html:not(.js) .wire{height:auto}
-html:not(.js) .window{position:static}
+html:not(.js) .window{position:static;margin-inline:auto max(20px,calc((100vw - 1320px)/2 + 48px))}
+@media (max-width:820px){html:not(.js) .window{margin-inline:20px auto}}
 html:not(.js) .end{min-height:0}
 html:not(.js) .beat{min-height:0;padding-bottom:64px}
 html:not(.js) .asked .hold{position:static;height:auto}

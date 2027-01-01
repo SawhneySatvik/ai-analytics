@@ -141,7 +141,7 @@ npx agentmon@latest year
 ```
 
 You get cards to post, in sizes for X, LinkedIn and stories. You can also
-[play an invented year](https://agentmon.satviksawhney.in/) first.
+[look at an invented year](https://agentmon.satviksawhney.in/) first.
 
 **Everything is counted and drawn on your computer, and agentmon uploads nothing.** Cards
 hold totals, dates and model names, never prompts, code or project names. If your agent runs
@@ -150,7 +150,11 @@ your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
 For a month in place of the year, run `npx agentmon@latest month`.
 
-<img src="docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
+There are nine cards:
+
+<img src="docs/cards/six.png" alt="Six of the nine cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
+
+<img src="docs/cards/three.png" alt="The other three, all of one invented year. City: every day is a building, and a monster stands over the busiest. Creature: an animal with a stripe and a tooth for each model. Record: a disc with a groove for every day." width="800">
 
 ### Put yours next to a friend's
 
@@ -194,7 +198,7 @@ was said in a session takes a key, which is in the address agentmon opens or pri
 
 Every filter, search, sort and opened row is in the address, so Back, reload and bookmarks
 work. All of that comes after the `#`, which a browser never sends anywhere, and a project
-appears there as a code and never by its folder. There are six looks, or it follows your
+appears there as a code and never by its folder. There are nine looks, or it follows your
 computer. `?` lists the keys.
 
 ### From your own programs
@@ -362,11 +366,13 @@ npm run dev           # the site on http://127.0.0.1:4477
 npm run build         # the site, as it is deployed
 npm start             # serve that build
 npm run gen:examples  # recount the invented years on the front page and redraw the cards above
+npm run gen:previews  # redraw the pictures that a link to the front page shows
+npm run gen:fonts     # cut the typefaces of the looks down to the letters that are used
 npm run gen:prices    # refresh src/lib/prices.json
 npm run lint && npm run typecheck && npm test
 ```
 
-The site is a small Next.js app: a front page, the dashboard and the pages behind shared
+The site is a small Next.js app: a front page, guides, the dashboard and the pages behind shared
 links. `/y/<year>` and `/card/<year>` are the only routes that run on a server, and they draw
 from the address alone. `vercel.json` is set up for this; point Vercel at the repo. To host it
 somewhere else, set `NEXT_PUBLIC_SITE_URL` when building, and `AGENTMON_SITE_URL` for the

@@ -63,7 +63,7 @@ npx agentmon@latest year
 ```
 
 You get cards to post, in sizes for X, LinkedIn and stories. You can also
-[play an invented year](https://agentmon.satviksawhney.in/) first.
+[look at an invented year](https://agentmon.satviksawhney.in/) first.
 
 **Everything is counted and drawn on your computer, and agentmon uploads nothing.** Cards
 hold totals, dates and model names, never prompts, code or project names. If your agent runs
@@ -72,7 +72,11 @@ your agent. The agent writes the jokes; every figure is filled in by agentmon.
 
 For a month in place of the year, run `npx agentmon@latest month`.
 
-<img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/cards/six.png" alt="The six cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
+There are nine cards:
+
+<img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/cards/six.png" alt="Six of the nine cards, from three invented people: a Poster, a Type, a Receipt, a Plot twist, a Roast and a Versus." width="800">
+
+<img src="https://raw.githubusercontent.com/SawhneySatvik/ai-analytics/main/docs/cards/three.png" alt="The other three, all of one invented year. City: every day is a building, and a monster stands over the busiest. Creature: an animal with a stripe and a tooth for each model. Record: a disc with a groove for every day." width="800">
 
 ### Put yours next to a friend's
 
