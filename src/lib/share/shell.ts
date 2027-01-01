@@ -164,6 +164,9 @@ ${SWITCHER}
 /** The links at the end of a page, and what has to be said about it. */
 export const foot = (...lines: string[]) => `<footer class="in foot"><nav aria-label="More"><a href="/">agentmon</a><a href="/guides">Guides</a><a href="/spend">Dashboard</a><a href="${GITHUB_REPO}">Source</a></nav>${lines.map((l) => `<p>${l}</p>`).join("")}</footer>`;
 
+/** A headline breaks where it is told to, so that it is as high in one typeface as in another. */
+export const lines = (...l: string[]) => l.map((t) => `<span>${t}</span>`).join(" ");
+
 /** A command to take along. */
 export const command = (text: string, id = "") => `<span class="cmd"><code${id && ` id="${id}"`}>${esc(text)}</code><button class="js-only" type="button" data-copy>Copy</button></span>`;
 

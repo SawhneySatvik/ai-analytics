@@ -9,7 +9,7 @@ import { GITHUB_REPO } from "../links";
 import { unpack, type PackedYear } from "../picture/year";
 import { PREVIEWS, type Preview } from "../previews";
 import { howToRead } from "../share/picture";
-import { command, document, foot, MARK, type Page } from "../share/shell";
+import { command, document, foot, lines, MARK, type Page } from "../share/shell";
 import { SITE_URL } from "../site";
 import { lookOf, LOOKS, type LookId } from "../themes";
 import pictures from "./pictures.json";
@@ -23,9 +23,6 @@ const year = unpack(ana);
 
 /** Nothing in it can end the script it is in. */
 const json = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
-
-/** A headline breaks where it is told to, so that it is as high in one typeface as in another. */
-const lines = (...l: string[]) => l.map((t) => `<span>${t}</span>`).join(" ");
 
 /** An agent's name in the headline is a control. Under it is an ordinary select, so keys and phones work as they always do. */
 const pick = (end: "from" | "to", chosen: string) =>
@@ -89,7 +86,7 @@ const ASK_NOTES = `<section class="in asking" aria-label="Asking your own sessio
 ${command('npx agentmon ask "why did we drop redis"')}
 <div>
 <p>It looks through this project’s sessions of Claude Code, Codex and OpenCode that are still on your computer, and gives you the exact words with the agent, the day and the session. It also says what it searched: “${esc(first.searched)}”</p>
-<p>It is off until you allow it for a project, because what an agent finds goes to the company behind its model. A folder you open on this page is only counted. Its text is not searched here, only by the command.</p>
+<p>It is off until you allow it for a project, because what an agent finds goes to the company behind its model. A folder you open on this page is only counted. Its text is not searched here, only by the command. <a href="/guides/ask">How to ask</a></p>
 </div>
 </section>`;
 
@@ -140,7 +137,7 @@ ${sheet()}
 <p class="soft">Both replies were written for this page.</p>
 <div class="two how">
 <div>${command("npx agentmon handoff on")}<p>Handing over is off until you allow it, for each project, by typing its name in a terminal. Keys and passwords are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.</p></div>
-<div>${command("npx agentmon handoff --to codex", "to-command")}<p>Writes the brief from the log on your computer and starts <span data-to>${nameOf("codex")}</span> with it. No model writes it. The next agent sends it to the company behind its model. <a href="/guides">How each pair works</a></p></div>
+<div>${command("npx agentmon handoff --to codex", "to-command")}<p>Writes the brief from the log on your computer and starts <span data-to>${nameOf("codex")}</span> with it. No model writes it. The next agent sends it to the company behind its model. <a href="/guides/switch">What is different for each pair</a></p></div>
 </div>
 </section>`;
 
@@ -162,7 +159,7 @@ const SERVE = `<section class="serve" id="test-address" aria-labelledby="serve-t
 <div class="in">
 <div class="words"><h2 id="serve-title">${lines("Test your AI app", "with the agents", "you have.")}</h2>
 <p class="lead">agentmon gives your app an address on your own computer that speaks like OpenAI’s API. Codex or OpenCode answers.</p>
-<p>It is for your own testing, and text only. Only the address is on your computer: prompts go to the company behind the model and count against your plan. The key is in <code>~/.agentmon/serve-token</code>.</p></div>
+<p>It is for your own testing, and text only. Only the address is on your computer: prompts go to the company behind the model and count against your plan. The key is in <code>~/.agentmon/serve-token</code>. <a href="/guides/test-address">What it answers, and what not</a></p></div>
 <div class="term"><pre tabindex="0" aria-label="Code"><code>${CODE}</code></pre><button class="button js-only" type="button" data-run>Run it</button></div>
 </div>
 <div class="wire"><canvas aria-hidden="true"></canvas><i class="light" aria-hidden="true"></i><div class="window"><p data-answer>${esc(EXAMPLE_ANSWER)}</p><small>An example, not a recording</small></div></div>

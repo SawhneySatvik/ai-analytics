@@ -11,30 +11,15 @@ import { join } from "node:path";
 
 import type { Agent } from "../src/lib/handoff/session";
 import type { Said, SaidBrief } from "../src/lib/landing/said";
-import { writeClaude, writeCodex, writeOpenCode, type Step, type Talk } from "../test/support/sessions";
+import { writeClaude, writeCodex, writeOpenCode, type Talk } from "../test/support/sessions";
+import { DECIDED, half, HALF_AT, id, on, talkOf } from "../test/support/shop";
 
 const NOW = new Date(2026, 11, 31, 12).getTime();
-const on = (month: number, day: number, hour: number, minute = 0) => new Date(2026, month - 1, day, hour, minute).getTime();
-const id = (head: string) => `${head}-4f1e-4222-8333-44445555${head.slice(0, 4)}`;
-/** Nobody's key. Put together here so that no tool takes this file for a leak. */
-const KEY = ["sk", "ant", "api03", "q7Zk2XvT9mLp4RsWc8NyB3hJd6FgA5Ue1QxKoVtPiCzMrHwSbYnEaGlDuO0fjIq7Zk2XvT9mLp4Rs"].join("-");
 export const QUESTIONS = ["Why did we drop Redis?", "Which time zone do we store orders in?", "Who may cancel a paid order?"];
 
 type Write = (home: string, t: Talk) => string;
 const WRITE = { claude: writeClaude, codex: writeCodex, opencode: writeOpenCode } satisfies Partial<Record<Agent, Write>>;
 type Writable = keyof typeof WRITE;
-
-/** The session that is handed over: one piece of work, half done. */
-const half = (cwd: string): Step[] => [
-  { ask: "Add a discount code field to the checkout. Codes come from the coupons table." },
-  { question: "Should an expired code show an error, or be ignored?", answer: "Show an error" },
-  { todos: [["Add the field", "completed"], ["Fix the rounding", "completed"], ["Show an error for an expired code", "pending"]] },
-  { edit: join(cwd, "src/checkout.ts") },
-  { edit: join(cwd, "src/discount.ts"), how: "added" },
-  { ask: `Round half up, not half to even. The key for the test shop is ${KEY}` },
-  { run: "npm test", exit: 1, out: "FAIL test/checkout.test.ts\nexpired code: expected an error\nTests  1 failed | 12 passed (13)" },
-  { say: "Rounding is half up now. One test still fails: an expired code is accepted." },
-];
 
 /** The quoted lines under one heading of a brief. */
 const under = (brief: string, heading: string) => (brief.split(`\n## ${heading}\n`)[1] ?? "").split("\n## ")[0].split("\n").filter((l) => l.startsWith("> ")).map((l) => l.slice(2));
@@ -71,31 +56,7 @@ export async function askInvented(): Promise<Said> {
     };
 
     const shop = project("lemonade-shop");
-    const talk = (agent: Writable, head: string, at: number, title: string, steps: Step[]) => WRITE[agent](home, { id: id(head), cwd: shop, at, title, steps });
-    talk("codex", "7f3a21c4", on(10, 14, 16, 18), "Slow login after a deploy", [
-      { ask: "The login page is slow right after we deploy. Find out why." },
-      { say: "Every deploy empties Redis, so the first visitors wait while it fills again. Only logins are kept in it." },
-      { ask: "Then let's drop Redis. It is cold after every deploy, and Postgres is fast enough for 300 logins a day." },
-      { say: "Logins are in Postgres now. The page takes 90 ms after a deploy." },
-    ]);
-    talk("claude", "b21c9f0e", on(11, 20, 10, 2), "Limit guesses at coupon codes", [
-      { ask: "People are guessing coupon codes. Add a limit." },
-      { question: "Should the limit be kept in Redis or in Postgres?", answer: "Postgres. Redis has been gone since October, don't bring it back." },
-      { say: "Ten tries an hour for each address." },
-    ]);
-    talk("claude", "3c5e08aa", on(5, 25, 11, 40), "Orders on the wrong day", [
-      { ask: "Two orders show up on the wrong day. Store every order in UTC, and use the shop's time zone only to show it." },
-      { say: "Both are fixed, and the old orders are converted." },
-    ]);
-    talk("opencode", "d90b17e2", on(7, 16, 9, 12), "Opening hours", [
-      { ask: "Show the opening hours in the visitor's own time zone. Orders stay in UTC, as they are." },
-      { say: "The hours follow the visitor now. Nothing about orders has changed." },
-    ]);
-    talk("claude", "51fe6c0d", on(9, 30, 14, 5), "Cancel an order", [
-      { ask: "Add a button to cancel an order." },
-      { question: "Who may cancel an order that is already paid?", answer: "Only the shop owner. A customer writes to us first, because of the refund." },
-      { say: "The button is there for the owner." },
-    ]);
+    for (const told of DECIDED) WRITE[told[0]](home, talkOf(shop, told));
 
     const asked = [];
     for (const question of QUESTIONS) {
@@ -110,7 +71,7 @@ export async function askInvented(): Promise<Said> {
     const briefs = {} as Said["briefs"];
     for (const agent of Object.keys(WRITE) as Writable[]) {
       const dir = project(`checkout-${agent}`);
-      WRITE[agent](home, { id: id("0f9b2c1e"), cwd: dir, at: on(12, 17, 15, 30), title: "Discount codes", steps: half(dir) });
+      WRITE[agent](home, { id: id("0f9b2c1e"), cwd: dir, at: HALF_AT, title: "Discount codes", steps: half(dir) });
       briefs[agent] = linesOf((await handoff(dir)).brief.text);
     }
 

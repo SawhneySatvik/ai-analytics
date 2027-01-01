@@ -21,13 +21,15 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 export interface Figure {
   /** hero stands on the lower edge of its box; fill has the box to itself. */
   stage: "hero" | "fill";
+  /** Days that stand out. */
+  glow?: readonly number[];
   /** What it shows, for who cannot see it. */
   label: string;
   /** The address of a still one. */
   still: { src: string; w: number; h: number };
 }
 export const yearFigure = (y: PictureYear, f: Figure) =>
-  `<figure class="year-pic ${f.stage}"><canvas role="img" aria-label="${esc(f.label)}"></canvas><script type="application/json" data-year="${f.stage}">${json(pack(y))}</script><noscript><img src="${esc(f.still.src)}" width="${f.still.w}" height="${f.still.h}" alt="${esc(f.label)}"></noscript></figure>`;
+  `<figure class="year-pic ${f.stage}"><canvas role="img" aria-label="${esc(f.label)}"></canvas><script type="application/json" data-year="${f.stage}"${f.glow ? ` data-glow="${f.glow.join(" ")}"` : ""}>${json(pack(y))}</script><noscript><img src="${esc(f.still.src)}" width="${f.still.w}" height="${f.still.h}" alt="${esc(f.label)}"></noscript></figure>`;
 
 /**
  * How to read the picture. There are three kinds, and which one is there is up to the look,
