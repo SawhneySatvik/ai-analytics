@@ -91,6 +91,17 @@ port, until you press Ctrl-C. Only this computer can reach it, it answers no oth
 only reads. While it runs, other accounts on the same computer can open it too. Filters, searches
 and opened rows are in the address, so Back, reload and bookmarks work.
 
+## Hand a session to another agent
+
+```bash
+npx agentmon@latest handoff              # a brief of the session you last typed in here
+npx agentmon@latest handoff --to codex   # the same, and start Codex with it
+```
+
+Or say "pick up what Claude did here" to an agent that has the MCP server. The brief holds what you asked for, what was decided, files changed, commands and tests with how they ended, what failed, what is unfinished and git as it is now, in about 2,000 tokens. No model writes it. It reads sessions of Claude Code, Codex and OpenCode; the reader for Grok Build has not been tried on a real session.
+
+**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** The agent that gets a brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI. Keys, tokens, passwords and the values in your `.env` files are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.
+
 ## Options
 
 ```
@@ -100,6 +111,7 @@ agentmon month [options]    the same for a month
 agentmon web [options]      the dashboard in your browser; --port, --no-open
 agentmon doctor             what the numbers cover, and what they leave out
 agentmon ledger             the record that outlives your logs: read, daily, on, off, delete
+agentmon handoff            a brief of a session, for another agent to carry on; list, on, off
 agentmon mcp                figures for your coding agent, over MCP
 
   --from <when>     all, an age like 7d, 24h or 6w, or a date like 2026-11-18
@@ -143,6 +155,8 @@ The ledger holds token counts, times, project folders, session titles, and the n
 ## Privacy
 
 Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards or to the agent that asked. It writes the cards you ask for and its own record in `~/.agentmon`. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
+
+What an agent is told becomes part of its conversation and goes to the company behind its model. Answers about usage hold totals, dates and model names. A handoff holds text from your session, which is why it is off until you allow it for that project.
 
 ## Author
 

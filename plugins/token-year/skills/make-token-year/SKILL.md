@@ -113,7 +113,7 @@ the Versus card first, say who won and by which rounds, and give them the link.
 
 ## What goes where
 
-agentmon sends nothing anywhere. What it prints is now part of your conversation, so it
+agentmon sends nothing anywhere. What `year` prints is now part of your conversation, so it
 goes to your model provider: totals, dates and model names. Not prompts, code, session
 titles or project names. A link holds what `--share` listed, inside the link itself:
 anyone who has it can read it, and opening it passes it through the site's host. Say so

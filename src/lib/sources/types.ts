@@ -131,7 +131,7 @@ export interface Line {
   text(): string;
 }
 
-export interface FileParser {
+export interface FileParser<T = ParsedFile> {
   line(l: Line): void;
-  finish(): ParsedFile;
+  finish(): T;
 }

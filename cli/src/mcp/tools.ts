@@ -1,12 +1,14 @@
-// What an agent may ask. Every answer is totals, dates and model names. Project
-// names, and those of skills, MCP servers and subagents, are given only for one
-// question and only when asked for; prompts, code and session titles are never read out.
+// What an agent may ask. The questions about usage are answered with totals, dates and
+// model names. Project names, and those of skills, MCP servers and subagents, are given
+// only for one of them and only when asked for. Prompts, code and session titles are read
+// out by the two tools for handoffs alone, in projects where the person has allowed that.
 //
 // The logs, and the code that reads them, load on the first question, so a client
 // that only wants the list gets it at once.
 
 import type { Period } from "@core/tokenYear/period";
 import { UsageError } from "../args.js";
+import { HANDOFF_TOOLS } from "./handoffTools.js";
 import { ToolError, type Schema, type Tool } from "./protocol.js";
 
 const PERIOD: Schema = { type: "string", description: "A year (2026), a month (2026-12) or the last days (last-30d)." };
@@ -174,4 +176,5 @@ export const TOOLS: readonly Tool[] = [
     },
     (core, a) => core.compareText(core.buildTokenYear(core.snap, period(core, a.from, undefined, "from")), core.buildTokenYear(core.snap, period(core, a.to, undefined, "to"))),
   ),
+  ...HANDOFF_TOOLS,
 ];

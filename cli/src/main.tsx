@@ -23,6 +23,7 @@ const COMMANDS: Record<string, { help: string; load: () => Promise<(argv: string
   web: { help: "the dashboard in your browser", load: async () => (await import("./commands/web.js")).web },
   doctor: { help: "what the numbers cover, and what they leave out", load: async () => (await import("./commands/doctor.js")).doctor },
   ledger: { help: "the record that outlives your logs: on, off, delete", load: async () => (await import("./commands/ledger.js")).ledger },
+  handoff: { help: "lets another coding agent carry on where one stopped", load: async () => (await import("./commands/handoff.js")).handoff },
   mcp: { help: "lets your coding agent ask about your usage", load: async () => (await import("./commands/mcp.js")).mcp },
 };
 
@@ -42,7 +43,7 @@ Keys
   Ctrl-K     jump to any screen, project, session or model
   /  search   o  sort   f  only this   x  clear   ?  all keys   q  quit
 
-Reads ~/.claude, ~/.codex and OpenCode. Nothing leaves your machine.
+Reads ~/.claude, ~/.codex and OpenCode. agentmon sends nothing anywhere.
 
 ${CREDIT_LINE}
 ${STAR_LINE}
