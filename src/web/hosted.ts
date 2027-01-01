@@ -113,6 +113,9 @@ async function count(job: Job, from: From, stopped: () => boolean, others: FileS
   if (stopped()) return;
   const now = Object.keys(told.parts) as ReadableSource[];
   if (!now.length) return void found(explain(told, where));
+  // The last days are still on their way up. Let them arrive before the page changes, and before anything is kept.
+  if (current().state === "connect" && !matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise((r) => setTimeout(r, ARRIVE_MS));
+  if (stopped()) return;
   // Files are handed over once, so an agent's earlier ones cannot be counted again with these.
   const replaced = told.again ? [] : now.filter((s) => parts[s]);
   wires = { ...wires, ...told.parts };
@@ -121,9 +124,6 @@ async function count(job: Job, from: From, stopped: () => boolean, others: FileS
     folders = [...(replaced.length ? [] : others), ...job.handles];
     void keep(FOLDERS, folders);
   }
-  // The last days are still on their way up. Let them arrive before the page changes.
-  if (current().state === "connect" && !matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise((r) => setTimeout(r, ARRIVE_MS));
-  if (stopped()) return;
   const readAt = Date.now();
   show(folders.length ? "folder" : from, joinSnapshots(Object.values(parts)), readAt);
   if (replaced.length && !job.handles) found({ said: `These replace the ${replaced.map(sourceLabel).join(" and ")} logs that were counted before.`, next: "To count both together, open their folders instead.", quiet: true });

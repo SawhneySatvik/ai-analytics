@@ -44,6 +44,17 @@ describe("whose year is shown", () => {
     expect([page.who(), page.year()]).toEqual(["own", mine]);
   });
 
+  it("is the one that was chosen while a folder was being added up", async () => {
+    await page.showYear("own", mine);
+    await page.showYear("kai");
+    await page.showYear("own", half, true);
+    await page.showYear("mia");
+    await page.backTo(mine);
+    expect([page.who(), page.hasOwn()]).toEqual(["mia", true]);
+    await page.showYear("own");
+    expect(page.year()).toBe(mine);
+  });
+
   it("is not touched when somebody else's is shown and mine is forgotten", async () => {
     await page.showYear("own", mine);
     await page.showYear("kai");

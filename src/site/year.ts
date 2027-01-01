@@ -46,6 +46,8 @@ export function dropOwn(): void {
 export function backTo(own: PictureYear): Promise<void> {
   known.set("own", own);
   reading = false;
+  // Somebody else was chosen in the meantime.
+  if (now !== "own") return Promise.resolve();
   return before === "own" ? showYear("own", own) : showYear(before);
 }
 

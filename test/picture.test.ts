@@ -141,6 +141,13 @@ it("puts a bar for every day under an animal that is on a page of its own", () =
   }
 });
 
+it("stands as on a wide page where only a scrollbar makes the paper narrow", () => {
+  for (const { id } of LOOKS) {
+    const x = (w: number, narrow?: boolean) => drawPicture(new SvgPen(), id, invented.ana, w, 900, { stage: "hero", zoom: 1, focus: 145, glow: [145], anchor: [0.72, 0.96], walker: null, narrow }).at(145).x / w;
+    expect(Math.abs(x(806, false) - x(821)), id).toBeLessThan(0.01);
+  }
+});
+
 it("brings the day that was asked for to the same place in every look, and the next one after it", () => {
   for (const { id } of LOOKS) for (const focus of [40, 120, 300]) {
     const at = (from: readonly [number, number] | undefined) => drawPicture(new SvgPen(), id, invented.ana, 1280, 720, { stage: "hero", zoom: 1, focus, from, glow: [focus], anchor: [0.72, 0.96], walker: null }).at(focus).x;

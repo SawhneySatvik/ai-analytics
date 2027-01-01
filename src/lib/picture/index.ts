@@ -12,6 +12,8 @@ import { busiest, type PictureYear } from "./year";
 export interface Scene {
   /** hero: under and beside a headline. fill: all there is on its paper. */
   stage?: "hero" | "fill";
+  /** Whether it is laid out as on a phone. Left out, the width of the paper decides. */
+  narrow?: boolean;
   /** On a narrow page, close enough to see buildings, and only the days around `focus`. A hero always is. */
   near?: boolean;
   /** Something passes over it from the left to a window at the upper right, so the creature stands aside and the roll stays low. */
@@ -74,7 +76,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 function camera(p: Plan, w: number, h: number, s: Scene, focus: number): { x: number; y: number; k: number } {
   const e = extent(p);
   const hero = s.stage === "hero";
-  const narrow = (hero || s.near) && w <= NARROW;
+  const narrow = (hero || s.near) && (s.narrow ?? w <= NARROW);
   const pad = hero || s.months !== false ? 34 : 14;
   // On a phone a whole year would be too small to see, so the paper pans to the day instead.
   const most = hero ? 2.3 : 3;
@@ -111,7 +113,7 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
   const focus = s.focus ?? (typeof s.walker === "number" ? s.walker : top);
   const zoom = s.zoom ?? 0;
   const hero = s.stage === "hero" || s.wire;
-  const narrow = w <= NARROW;
+  const narrow = s.narrow ?? w <= NARROW;
   /** The day in view, also on the way from one to the next. */
   const going = lerp(s.from?.[0] ?? focus, focus, s.from?.[1] ?? 1);
   const p = planFor(y);
@@ -198,7 +200,7 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
   const shrink = walking ? lerp(hero ? 0.62 : 1, 0.45, zoom) : 1;
   const bw = hero ? (narrow ? w : w * 0.56) : w;
   // Close up, something is said over the day that was asked for, and it stands aside and looks at it.
-  const beside = lerp(clamp(pad + (day + 0.5) * step - bw / 2, -bw * 0.3, w - bw * 0.7), (narrow ? 0.2 : 0.52) * w - bw / 2, zoom);
+  const beside = lerp(clamp(pad + (day + 0.5) * step - bw / 2, -bw * 0.3, w - bw * 0.7), (narrow ? 0.2 * w : Math.min(0.52 * w, (s.anchor?.[0] ?? 0.7) * w - 256)) - bw / 2, zoom);
   const x = hero && walking ? beside : hero && !narrow ? w * 0.42 : 0;
   let under = 0;
   if (strip) for (let i = -4; i <= 4; i++) under = Math.max(under, walking && !zoom && !s.wire ? high((x + bw / 2 - pad) / step + i) : 0);

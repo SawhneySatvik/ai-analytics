@@ -110,7 +110,7 @@ const BODY: Record<GuideId, { example: string; parts: string[]; picture?: string
         `This lists the sessions of the project, and ${c("--session")} with the start of an id takes that one. ${c("npx agentmon handoff --from codex")} takes the last one of Codex. Only to read the brief, type ${c("npx agentmon handoff")}, and no agent starts.`,
       ),
       TOOLS("Then open the other agent in the same folder and say: “Pick up what Claude did here.”"),
-      part("Where the text goes", "The brief is made on your computer. agentmon sends it nowhere and keeps no copy. The agent that gets it sends it to the company behind its model: OpenAI for Codex, Anthropic for Claude Code, and for OpenCode whichever one it is set to. So text from a Claude Code session can reach OpenAI. Before agentmon starts an agent, you see the whole brief and are asked. An agent that you tell to pick up the work gets it at once."),
+      part("Where the text goes", "The brief is made on your computer. agentmon sends it nowhere and keeps no copy. The agent that gets it sends it to the company behind its model: OpenAI for Codex, Anthropic for Claude Code, Google for Antigravity, and for OpenCode whichever one it is set to. So text from a Claude Code session can reach OpenAI. Before agentmon starts an agent, you see the whole brief and are asked. An agent that you tell to pick up the work gets it at once."),
       part("Turn it off", command("npx agentmon handoff off"), "This ends it for the project you are in, and searching its past sessions too."),
     ],
   },

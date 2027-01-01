@@ -39,7 +39,9 @@ export function show(canvas: HTMLCanvasElement, first: PictureYear, start: Scene
     stale = false;
     g.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     g.clearRect(0, 0, w, h);
-    last = drawPicture(g, look ?? worn(), year, w, h, scene);
+    // A scrollbar can take so much of a wide window that its paper is as narrow as a phone's page, which the page is not.
+    const wide = innerWidth > 820 && w > 800;
+    last = drawPicture(g, look ?? worn(), year, w, h, wide ? { narrow: false, ...scene } : scene);
     shown.after(last);
   };
   const soon = () => {
