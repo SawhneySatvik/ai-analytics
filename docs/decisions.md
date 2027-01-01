@@ -731,8 +731,10 @@ could hand over a session of a project that nobody had allowed. Now each log say
 **A quote that cannot be checked is a claim.** So each has its source in front of it, in the form that
 `agentmon ask --open` takes: agent, the start of the session's id, day and time. What has no time of its
 own, such as a to-do list, names the session alone. The place opens with the two things said before and
-after it, and with what ran in that very minute, since a brief quotes commands too. It takes about 90 more
-tokens, and they come from the longest quotes.
+after it, and with what ran in that very minute, since a brief quotes commands too. A source takes about
+seven tokens: 94 in a brief of 830 with 14 of them, and 390 of 1,923 in one made of 52 short quotes, the
+most in any test. They come from the longest quotes. The year is only printed for a day more than 300 days
+ago, since "14 Oct" can only be the last one.
 
 **Nothing is called replaced.** A log shows that the same question was asked and answered again, word for
 word, or that another plan was agreed later. So the brief gives both, with both dates, and leaves it to the
