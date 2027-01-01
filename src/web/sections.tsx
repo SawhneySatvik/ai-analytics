@@ -363,6 +363,9 @@ function ProjectPage({ r }: { r: ProjectRecord }) {
             <To className="button" to={{ over: "ask" }}>
               Ask past sessions
             </To>
+            <To className="button" to={{ over: "repeats" }}>
+              What you keep typing
+            </To>
           </p>
         )}
       </header>

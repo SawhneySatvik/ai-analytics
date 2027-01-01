@@ -23,6 +23,7 @@ const Year = lazy(() => import("./Year"));
 const Connect = HOSTED ? lazy(() => import("./Connect")) : () => null;
 // It asks the command for the text of a session, which the site has no way to.
 const Ask = HOSTED ? () => null : lazy(() => import("./Ask"));
+const Repeats = HOSTED ? () => null : lazy(() => import("./Repeats"));
 const Handoff = HOSTED ? () => null : lazy(() => import("./Handoff"));
 const More = HOSTED ? lazy(() => import("./More")) : () => null;
 const hosted = HOSTED ? () => import("./hosted") : null;
@@ -368,6 +369,11 @@ export function App() {
       {over === "ask" && (
         <Suspense>
           <Ask />
+        </Suspense>
+      )}
+      {over === "repeats" && (
+        <Suspense>
+          <Repeats />
         </Suspense>
       )}
     </ShownContext>

@@ -805,6 +805,39 @@ remembers addresses, and agentmon says that it keeps no question.
 **What is not searched is said.** Commands, files and reasoning are left out because what they hold was
 not said by anybody, and because they are where most of the secrets are.
 
+## What is typed again and again
+
+**The same words in the same order.** That is the whole rule, and it can be checked by anybody who reads the
+wordings under a line. Put aside are capitals, punctuation, a plural s, and words that change nothing such
+as please, always and the. "Don't", "do not" and "never" become one word, which stays, so "use pnpm" and
+"don't use pnpm" cannot meet. After a "not" the small words stay too: "don't push now" is not "don't
+push". Comparing meanings would find more, and would sometimes put a rule next to its opposite.
+
+**Three sessions, not three times.** Somebody who says it three times in one hour had one bad hour. Both
+numbers are shown.
+
+**Only what a person typed.** Answers, slash commands, code, log lines, questions, short replies, and words
+that point at the screen such as "fix this" are left out. So are messages over 1,500 characters and long
+ones that come again letter by letter, since those were pasted. How many is said. Sessions that a script
+started (`claude -p`, `codex exec`) are not read for it.
+
+**A copy counts once.** A resumed or forked session begins with the lines of the one before it. What two
+sessions have in common from their first line on is counted in the older one.
+
+**It looks at the files first.** Telling somebody to write down what is written down already would be wrong
+and annoying. Each agent reads other files, in another order, so the list knows which agent reads which, from
+the documentation of each. A sentence counts when it has all the words in a row and no "not" before them.
+
+**agentmon writes to none of them.** They are the person's, often shared with a team, and a wrong line in
+one changes how every agent works from then on. So there is a line to copy, and no option to add it.
+
+**No tool for agents.** An agent that reads the list would act on it, and the point is that a person decides.
+
+**Left out: a card.** "You said 'use pnpm' 41 times this year" would be the first card with a person's own
+words on it. Whether enough people have such a line can only be seen in real sessions. Only projects with
+the permission may be read, no project on the computer where this was written had it, and nobody's permission
+was going to be assumed for a card. So it was not counted and not made.
+
 ## The local API
 
 **One server.** `/api/v1` is answered by the server behind `agentmon web`. A second program would have

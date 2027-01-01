@@ -105,6 +105,7 @@ curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4
 | `/api/v1/handoff/:id` | a brief, for projects where you allowed handoffs |
 | `/api/v1/ask` | what was said in past sessions, for projects where you allowed searching; `q`, `project`, `agent`, `from` |
 | `/api/v1/ask/:place` | what was said around one place that an answer names; `project` |
+| `/api/v1/repeats` | instructions typed in three or more sessions, for the same projects; `project`, `from` |
 | `/api/v1/events` | a stream that says which sessions were written to |
 
 [`docs/openapi.json`](docs/openapi.json) describes it all, and the server hands it out at
@@ -160,6 +161,33 @@ The logs are read each time: agentmon keeps no index, no question and no answer.
 
 A log tells which project it is from by the folder it ran in. So sessions of a git worktree outside the
 project's folder are found while the worktree exists, and not after it has been deleted.
+
+## What you keep typing
+
+```bash
+npx agentmon@latest repeats
+```
+
+```
+1. In 16 sessions, 16 times, 2 Sept to 5 Dec: 12 of Claude Code, 4 of Codex.
+> Use pnpm, not npm.
+  12 times, last in [claude 28fa0c, 2 Dec 12:36]
+> please use pnpm not npm
+  4 times, last in [codex 29fa0c, 5 Dec 13:37]
+A line to copy into CLAUDE.md and AGENTS.md:
+- Use pnpm, not npm
+```
+
+It lists the instructions that you typed in three or more sessions, with your own words, the dates and the
+agents, and a line to copy so that you need not say it again. **agentmon never writes to `CLAUDE.md` or
+`AGENTS.md`.** Where the line seems to be there already, it says so, and which of your agents do not read
+that file. `--all` takes every project that allows it together, `--since` and `--json` work as above, and
+`agentmon web` has the list on a project's page.
+
+Two are the same when they have the same words in the same order, once capitals, punctuation, a plural s
+and words like "please" are put aside. So "use pnpm" and "don't use pnpm" never meet, and some that you
+would put together stay apart. Commands, pasted text, questions, short replies and what scripts or other
+agents sent are left out, and a resumed session counts once. It has the same permission as searching.
 
 ## Hand a session to another agent
 
@@ -278,8 +306,8 @@ works: change `baseURL`, the key and the model's name.
   dollar total; it is never counted as $0.
 
 - **Handoffs** (`src/lib/handoff/`) read one session again, from its own log, when a brief is asked
-  for, and **asking** (`src/lib/ask/`) reads every session of the project. Nothing from either goes into
-  the ledger.
+  for. **Asking** (`src/lib/ask/`) and **repeats** (`src/lib/repeats/`) read every session of the project.
+  Nothing from any of them goes into the ledger.
 - **Answers for apps** (`cli/src/serve/`) come from the agents' own programs. What they used is in
   `~/.agentmon/serve`, one line for each request, and shows up as "agentmon serve" and nowhere else:
   the agents are told to save no session.

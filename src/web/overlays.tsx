@@ -31,7 +31,7 @@ function placesIn(snap: Snapshot, readAgain: (() => void) | null): Places<Go> {
       place("Page", "What the numbers cover", { over: "coverage" }, "health, prices, the ledger"),
       place("Page", "Keys", { over: "keys" }, "help"),
       place("Page", "A link to your year", { section: "year", over: "link" }, "share"),
-      ...(HOSTED ? [] : [place("Page", "Ask past sessions", { over: "ask" }, "search what was said")]),
+      ...(HOSTED ? [] : [place("Page", "Ask past sessions", { over: "ask" }, "search what was said"), place("Page", "What you keep typing", { over: "repeats" }, "repeated instructions")]),
       ...(readAgain ? [place("Action", "Read the logs again", readAgain, "refresh")] : []),
       place("Action", "Clear the filters", { ...NO_FILTERS }),
     ],

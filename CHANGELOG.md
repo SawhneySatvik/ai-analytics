@@ -45,6 +45,10 @@ agentmon reads local logs and uploads nothing.
   `ask_sessions`, in `agentmon web` and at `/api/v1/ask`.
 - Searching has a permission of its own. `agentmon handoff on` asks about it together with handoffs, and
   you can choose handoffs alone. A permission from before means handoffs only.
+- **`agentmon repeats`: the instructions you type again and again.** It lists what you typed in three or
+  more sessions, with your words, the dates and the agents, and a line to copy into `CLAUDE.md` or
+  `AGENTS.md`. It never writes to those files, and says when the line seems to be there already. Also in
+  `agentmon web` on a project's page and at `/api/v1/repeats`. It has the same permission as searching.
 - **Every quote in a brief says where it is from,** such as `[claude 0f9b2c, 18 Dec 16:28]`, and that place
   opens with `agentmon ask --open` or a click. A question that was asked again in the same words stands
   there with both answers and dates, a plan with the one that came after it, and one line says when
