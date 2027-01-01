@@ -100,14 +100,14 @@ export function oneOf<T extends string>(option: string, value: string | undefine
 
 const UNIT: Record<string, number> = { h: 3_600_000, d: 86_400_000, w: 7 * 86_400_000 };
 
-/** `all`, an age such as `36h`, `45d` or `6w`, or a date such as `2026-11-18`. */
-export function parseSince(value: string | undefined, now = Date.now()): number | undefined {
+/** `all`, an age such as `36h`, `45d` or `6w`, or a year, month or day such as `2026-11-18`. */
+export function parseSince(value: string | undefined, now = Date.now(), option = "from"): number | undefined {
   if (value == null || value.toLowerCase() === "all") return undefined;
   const age = value.toLowerCase().match(/^(\d+)([hdw])$/);
   if (age && Number(age[1]) > 0) return now - Number(age[1]) * UNIT[age[2]];
-  const from = /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseBoundary(value, false) : undefined;
+  const from = /^\d{4}(?:-\d{2}){0,2}$/.test(value) ? parseBoundary(`${value}-01-01`.slice(0, 10), false) : undefined;
   if (from != null && Number.isFinite(from)) return from;
-  throw new UsageError(`--from cannot be "${value}". Use all, an age like 7d, 24h or 6w, or a date like 2026-11-18.`);
+  throw new UsageError(`--${option} cannot be "${value}". Use all, an age like 7d, 24h or 6w, or a date like 2026-11-18.`);
 }
 
 /** The options block of a help page, aligned. */

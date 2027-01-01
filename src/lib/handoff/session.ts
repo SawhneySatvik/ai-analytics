@@ -54,8 +54,8 @@ export interface SessionLog {
   replies: Said[];
   /** questions the agent put to them, with their answers */
   answers: { at: number; question: string; answer: string }[];
-  /** a plan they agreed to */
-  plan: Said | null;
+  /** plans they agreed to, oldest first */
+  plans: Said[];
   /** the agent's own summary of what came before, from when it ran out of room */
   summary: Said | null;
   /** how often each file was edited */
@@ -89,7 +89,7 @@ export function newSession(agent: Agent, id: string, file: string): SessionLog {
     images: 0,
     replies: [],
     answers: [],
-    plan: null,
+    plans: [],
     summary: null,
     files: new Map(),
     runs: [],
@@ -103,6 +103,9 @@ export function newSession(agent: Agent, id: string, file: string): SessionLog {
 }
 
 export type SessionReader = FileParser<SessionLog>;
+
+/** `all`, or only what the person and the agent said to each other, which is a small part of a log and quick to read. */
+export type Depth = "all" | "talk";
 
 export type Json = Record<string, unknown>;
 export const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);

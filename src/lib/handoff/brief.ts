@@ -241,13 +241,14 @@ export function makeBrief(input: BriefInput): Brief {
   const decided: Section = {
     share: 9,
     write: (room) => {
+      const plan = log.plans.at(-1);
       const items = log.answers.map((a) => ({ head: `${from} asked, and they answered, ${when(a.at)}:`, text: `${said(a.question)}\n${said(a.answer)}` }));
       return [
         "## What was decided",
         "",
-        ...(log.plan ? [`They agreed to this plan, ${when(log.plan.at)}:`, ...quoted(said(log.plan.text), items.length ? room * 0.5 : room - 90, 0)] : []),
-        ...(items.length ? newest(items, log.plan ? room * 0.4 : room - 40, 500, (n) => `(${plural(n, "earlier answer")} left out here)`) : []),
-        ...(log.plan || items.length ? [] : ["The log marks no decision: no plan was agreed and no question answered. Anything decided along the way is only in the messages."]),
+        ...(plan ? [`They agreed to this plan, ${when(plan.at)}:`, ...quoted(said(plan.text), items.length ? room * 0.5 : room - 90, 0)] : []),
+        ...(items.length ? newest(items, plan ? room * 0.4 : room - 40, 500, (n) => `(${plural(n, "earlier answer")} left out here)`) : []),
+        ...(plan || items.length ? [] : ["The log marks no decision: no plan was agreed and no question answered. Anything decided along the way is only in the messages."]),
       ];
     },
   };

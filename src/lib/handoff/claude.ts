@@ -5,7 +5,7 @@
 // is kept only if the prompt it answers is on the branch that is still alive.
 
 import type { Line } from "../sources/types";
-import { clock, list, newSession, obj, parseJson, str, tail, textOf, touch, type Json, type Run, type SessionLog, type SessionReader, type Todo } from "./session";
+import { clock, list, newSession, obj, parseJson, str, tail, textOf, touch, type Depth, type Json, type Run, type SessionLog, type SessionReader, type Todo } from "./session";
 
 /** Text Claude Code puts into the person's turn on their behalf. */
 const NOT_TYPED = /^(<(local-command-|bash-|task-notification|system-reminder>\s*$)|\[Request interrupted|\[Image: )/;
@@ -14,7 +14,12 @@ const REMINDER = /<system-reminder>[\s\S]*?(?:<\/system-reminder>|$)/g;
 const EDITS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const TODO_STATE: Record<string, Todo["state"]> = { completed: "done", in_progress: "doing" };
 
-const isSkipped = (l: Line) => !l.has('"uuid":"') && !l.has('"type":"custom-title"') && !l.has('"type":"ai-title"') && !l.has('"type":"summary"');
+/** Tools whose answer is something the person decided. */
+const ASKS = ["AskUserQuestion", "ExitPlanMode"];
+/** Characters in which a line has said whose it is and what it hangs off. */
+const START = 500;
+
+const isSkipped = (l: Line) => l.whole() && !l.has('"uuid":"') && !l.has('"type":"custom-title"') && !l.has('"type":"ai-title"') && !l.has('"type":"summary"');
 
 /** `/review the parser` is logged as tags. */
 function typed(text: string): string {
@@ -26,23 +31,31 @@ function typed(text: string): string {
 
 export class ClaudeSession implements SessionReader {
   private log: SessionLog;
-  private parent = new Map<string, string | null>();
-  /** the prompt each entry answers */
-  private owner = new Map<string, string | null>();
-  private last: string | null = null;
+  /** the prompt each entry answers, by its place in `prompts`; -1 before the first */
+  private owner = new Map<string, number>();
+  /** for each prompt, the one before it on its branch */
+  private prompts: number[] = [];
+  /** the prompt that the last entry answers; null before there is one */
+  private last: number | null = null;
   private titleRank = 0;
   /** what to do with each entry once it is known which branch is alive */
-  private steps: { uuid: string; act: () => void }[] = [];
+  private steps: { owner: number; act: () => void }[] = [];
   private open = new Map<string, { name: string; input: Json; at: number }>();
+  /** questions to the person that are still without an answer, by the id of the call */
+  private awaited = new Set<string>();
   private tasks = new Map<string, Todo>();
   private waiting: string[] = [];
 
-  constructor(id: string, file: string) {
+  constructor(
+    id: string,
+    file: string,
+    private depth: Depth = "all",
+  ) {
     this.log = newSession("claude", id, file);
   }
 
   line(l: Line): void {
-    if (isSkipped(l)) return;
+    if (this.depth === "talk" ? this.passBy(l) : isSkipped(l)) return;
     const o = parseJson(l.text());
     if (!o) {
       this.log.unread++;
@@ -53,18 +66,43 @@ export class ClaudeSession implements SessionReader {
     if (o.type === "summary") return this.title(o.summary, 1);
 
     const uuid = str(o.uuid);
-    if (!uuid || this.parent.has(uuid)) return; // resumed sessions repeat lines
-    const from = str(o.parentUuid) ?? str(o.logicalParentUuid);
-    this.parent.set(uuid, from);
+    if (!uuid || this.owner.has(uuid)) return; // resumed sessions repeat lines
     const prompt = o.isSidechain ? null : this.prompt(o);
-    this.owner.set(uuid, prompt ? uuid : from ? (this.owner.get(from) ?? null) : null);
-    if (o.isSidechain) {
-      this.log.helper ||= !this.last;
-      return;
+    const owner = this.place(uuid, str(o.parentUuid) ?? str(o.logicalParentUuid), !!prompt, !!o.isSidechain, o.type === "user" || o.type === "assistant");
+    if (o.isSidechain) return;
+    for (const b of this.depth === "talk" ? list(obj(o.message).content) : []) {
+      if (b.type === "tool_use" && ASKS.includes(str(b.name) ?? "")) this.awaited.add(str(b.id) ?? "");
+      if (b.type === "tool_result") this.awaited.delete(str(b.tool_use_id) ?? "");
     }
     const at = Date.parse(str(o.timestamp) ?? "");
-    if (o.type === "user" || o.type === "assistant") this.last = uuid;
-    this.steps.push({ uuid, act: () => this.act(o, at, prompt) });
+    this.steps.push({ owner, act: () => this.act(o, at, prompt) });
+  }
+
+  /** Hangs an entry into the tree, and says which prompt it answers. */
+  private place(uuid: string, from: string | null | undefined, isPrompt: boolean, aside: boolean, isTurn: boolean): number {
+    const before = (from ? this.owner.get(from) : undefined) ?? -1;
+    const owner = isPrompt ? this.prompts.push(before) - 1 : before;
+    this.owner.set(uuid, owner);
+    if (aside) this.log.helper ||= this.last === null;
+    else if (isTurn) this.last = owner;
+    return owner;
+  }
+
+  /** True for a line in which nothing was said. It keeps its place in the tree, and is not decoded. */
+  private passBy(l: Line): boolean {
+    if (!l.whole()) return false;
+    const uuid = l.after('"uuid":"');
+    if (uuid === undefined) return true;
+    // Looking through a long line takes time, and most of this stands before its text.
+    const start = l.start(START);
+    const answers = start.includes('"tool_result"') || l.has('"tool_result"');
+    const aside = /"isSidechain":(\w+)/.exec(start)?.[1] === "true" || (!start.includes('"isSidechain":') && l.has('"isSidechain":true'));
+    const says = answers ? [...this.awaited].some((id) => l.has(id)) : (l.has('"type":"user"') || l.has('"queued_command"') || l.has('"type":"text"') || ASKS.some((name) => l.has(`"name":"${name}"`)));
+    if (says && !aside) return false;
+    const from = /^\{[^{[]*?"parentUuid":"([^"\\]*)"/.exec(start)?.[1] ?? l.after('"parentUuid":"');
+    if (!uuid || from === null || (from === undefined && l.has('"logicalParentUuid":"'))) return false;
+    if (!this.owner.has(uuid)) this.place(uuid, from, false, aside, answers || l.has('"type":"assistant"'));
+    return true;
   }
 
   private title(v: unknown, rank: number): void {
@@ -181,7 +219,7 @@ export class ClaudeSession implements SessionReader {
     }
     if (name === "ExitPlanMode" && !failed) {
       const plan = str(more.plan) ?? str(input.plan);
-      if (plan) log.plan = { at, text: plan };
+      if (plan) log.plans.push({ at, text: plan });
       return;
     }
     if (name === "TaskCreate") {
@@ -211,14 +249,11 @@ export class ClaudeSession implements SessionReader {
   }
 
   finish(): SessionLog {
-    const alive = new Set<string>();
-    for (let at = this.last; at && !alive.has(at); at = this.parent.get(at) ?? null) alive.add(at);
-    for (const { uuid, act } of this.steps) {
-      const owner = this.owner.get(uuid);
-      if (!owner || alive.has(owner)) act();
-    }
+    const alive = new Set([-1]);
+    for (let at = this.last ?? -1; !alive.has(at); at = this.prompts[at]) alive.add(at);
+    for (const { owner, act } of this.steps) if (alive.has(owner)) act();
     const last = this.waiting.at(-1);
-    this.log.waitingOn = last ? this.open.get(last)!.name : null;
+    this.log.waitingOn = (last && this.open.get(last)?.name) ?? null;
     if (this.log.waitingOn && /^(AskUserQuestion|ExitPlanMode)$/.test(this.log.waitingOn)) this.log.ending = "asked";
     return this.log;
   }

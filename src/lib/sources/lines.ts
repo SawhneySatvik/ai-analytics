@@ -25,7 +25,7 @@ interface NodeBuffer {
 }
 const NodeBuf = (globalThis as { Buffer?: NodeBuffer }).Buffer;
 
-type Searchable = Uint8Array & { includes(v: unknown): boolean };
+type Searchable = Uint8Array & { includes(v: unknown): boolean; indexOf(v: unknown, from?: number): number; latin1Slice(from: number, to: number): string };
 const isNodeBuffer = (b: Uint8Array): b is Searchable => !!NodeBuf?.isBuffer(b);
 
 class ByteLine implements Line {
@@ -37,6 +37,24 @@ class ByteLine implements Line {
   }
   text(): string {
     return (this.decoded ??= decoder.decode(this.bytes));
+  }
+  whole(): boolean {
+    return this.bytes[this.bytes.length - 1] === CLOSE_BRACE;
+  }
+  start(length: number): string {
+    return isNodeBuffer(this.bytes) ? this.bytes.latin1Slice(0, Math.min(length, this.bytes.length)) : this.text().slice(0, length);
+  }
+  after(needle: string): string | null | undefined {
+    // Both search native code. A piece cut out of the whole text would keep all of it in memory.
+    const all = isNodeBuffer(this.bytes) ? this.bytes : this.text();
+    const find = typeof all === "string" ? needle : bytesOf(needle);
+    const at = (all as string).indexOf(find as string);
+    if (at < 0) return undefined;
+    const from = at + find.length;
+    if ((all as string).indexOf(find as string, from) >= 0) return null;
+    const to = (all as string).indexOf('"', from);
+    if (to < 0) return null;
+    return typeof all === "string" ? all.slice(from, to) : all.latin1Slice(from, to);
   }
 }
 

@@ -1,5 +1,6 @@
-// A person's permission to pass text from one agent's sessions to another, project by
-// project. Off until they give it.
+// A person's permission to read out text from a project's sessions, project by project.
+// Off until they give it. There are two of them: to hand a session over, and to search
+// all of them, which reaches much further back and is never implied by the first.
 //
 // Nothing here can be reached by an option or a tool call: `allow` is only called by
 // the command that asks a person in their own terminal. It is a promise about what
@@ -14,20 +15,35 @@ import { projectOf } from "./project";
 
 export const CONSENT_FILE = path.join(AGENTMON_HOME, "handoff.json");
 
+/** handoff: a brief of one session. ask: looking through all of them. */
+export type Permission = "handoff" | "ask";
+
+/** When the person said yes to each. */
+type Given = Partial<Record<Permission, string>>;
+
 interface Consents {
-  version: 1;
-  /** project folder → when the person said yes */
-  projects: Record<string, { since: string }>;
+  version: 2;
+  /** by project folder */
+  projects: Record<string, Given>;
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
 function read(): Consents {
+  const out: Consents = { version: 2, projects: {} };
   try {
-    const v = JSON.parse(readFileSync(CONSENT_FILE, "utf8")) as Partial<Consents>;
-    if (v.version === 1 && v.projects && typeof v.projects === "object" && !Array.isArray(v.projects)) return { version: 1, projects: v.projects };
+    const v = JSON.parse(readFileSync(CONSENT_FILE, "utf8")) as unknown;
+    if (!isObject(v) || !isObject(v.projects)) return out;
+    for (const [project, said] of Object.entries(v.projects)) {
+      if (!isObject(said)) continue;
+      // The first version only knew handoffs, so that is all its yes can mean.
+      const { handoff, ask } = v.version === 1 ? { handoff: said.since, ask: undefined } : v.version === 2 ? said : {};
+      if (typeof handoff === "string") out.projects[project] = { handoff, ...(typeof ask === "string" ? { ask } : {}) };
+    }
   } catch {
     /* no file, or one that cannot be read: nobody has said yes */
   }
-  return { version: 1, projects: {} };
+  return out;
 }
 
 function write(c: Consents): void {
@@ -39,21 +55,25 @@ function write(c: Consents): void {
 }
 
 /** When the person allowed it for the project this folder is in, or null. */
-export function allowedSince(dir: string): string | null {
+export function allowedSince(dir: string, what: Permission = "handoff"): string | null {
   const { projects } = read();
   const project = projectOf(dir);
-  return Object.hasOwn(projects, project) && typeof projects[project]?.since === "string" ? projects[project].since : null;
+  return Object.hasOwn(projects, project) ? (projects[project][what] ?? null) : null;
 }
 
-export function allow(dir: string, now = new Date()): string {
+/** Searching comes with handoffs, and handoffs can be allowed alone. A yes from before keeps its date. */
+export function allow(dir: string, what: Permission = "handoff", now = new Date()): string {
   const c = read();
   const project = projectOf(dir);
-  c.projects[project] = { since: now.toISOString() };
+  const before = Object.hasOwn(c.projects, project) ? c.projects[project] : {};
+  const at = now.toISOString();
+  const ask = before.ask ?? (what === "ask" ? at : undefined);
+  c.projects[project] = { handoff: before.handoff ?? at, ...(ask ? { ask } : {}) };
   write(c);
   return project;
 }
 
-/** True if there was a permission to take back. */
+/** Takes back both. True if there was a permission to take back. */
 export function withdraw(dir: string): boolean {
   const c = read();
   const project = projectOf(dir);
@@ -63,4 +83,7 @@ export function withdraw(dir: string): boolean {
   return true;
 }
 
-export const allowedProjects = (): string[] => Object.keys(read().projects).sort();
+export const allowedProjects = (what: Permission = "handoff"): string[] => {
+  const { projects } = read();
+  return Object.keys(projects).filter((p) => projects[p][what]).sort();
+};
