@@ -21,7 +21,7 @@ const config: NextConfig = {
       { source: "/", destination: `/welcome/${PREVIEWS[0]}` },
     ],
     afterFiles: [],
-    fallback: [],
+    fallback: [{ source: "/:path*", destination: "/lost" }],
   }),
   // Addresses from before there were five sections.
   redirects: async () => [...Object.entries(MOVED).map(([from, to]) => ({ source: `/${from}`, destination: `/${to}`, permanent: true })), { source: "/welcome", destination: "/", permanent: true }],

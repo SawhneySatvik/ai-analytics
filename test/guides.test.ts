@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { guidePage, GUIDES } from "@/lib/guides/page";
 import { landingPage } from "@/lib/landing/page";
+import { lostPage } from "@/lib/share/lost";
+import config from "../next.config";
 
 const pages = [null, ...GUIDES.map((g) => g.id)].map((id) => [id ?? "the list", guidePage(id).html] as const);
 const words = (html: string) => html.slice(html.indexOf("<main")).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/\s+/g, " ");
@@ -43,4 +45,14 @@ it("every guide says what goes where, and how to end it", () => {
 it("can be reached from every page", () => {
   expect(landingPage().html).toContain('href="/guides"');
   for (const [, html] of pages) expect(html).toContain('href="/guides"');
+});
+
+it("an address that leads nowhere says so, is not listed anywhere, and offers ways on", async () => {
+  const { status, html } = lostPage();
+  expect(status).toBe(404);
+  expect(html).toContain("noindex");
+  expect(html.match(/<h1/g)).toHaveLength(1);
+  for (const to of ["/", "/guides", "/year"]) expect(html).toContain(`href="${to}"`);
+  // Only after every real page and file was tried.
+  expect(await config.rewrites!()).toMatchObject({ afterFiles: [], fallback: [{ source: "/:path*", destination: "/lost" }] });
 });

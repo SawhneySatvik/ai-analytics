@@ -1,0 +1,70 @@
+// One year, nine pictures: whoever's it is and wherever it came from, every look can draw
+// it, and every day somebody worked is in it.
+
+import { describe, expect, it } from "vitest";
+
+import { decodeYear, encodeYear } from "@/lib/cards/code";
+import pictures from "@/lib/landing/pictures.json";
+import { drawPicture, planFor } from "@/lib/picture";
+import { pictureOfShared } from "@/lib/picture/from";
+import { SvgPen } from "@/lib/picture/pen";
+import { drawRoll } from "@/lib/picture/roll";
+import { pack, unpack, type PackedYear, type PictureYear } from "@/lib/picture/year";
+import { LOOKS } from "@/lib/themes";
+import { someone } from "./support/people";
+
+const invented = Object.fromEntries(Object.entries(pictures as unknown as Record<string, PackedYear>).map(([id, p]) => [id, unpack(p)])) as Record<"ana" | "mia" | "kai", PictureYear>;
+const linked = [1, 2, 3].map((n) => pictureOfShared(decodeYear(encodeYear(someone(n))!)!));
+const sent = (y: PictureYear) => unpack(JSON.parse(JSON.stringify(pack(y))) as PackedYear);
+const oneDay: PictureYear = { ...invented.mia, days: [invented.mia.days.find(Boolean)!], active: 1 };
+const nothing: PictureYear = { ...invented.mia, days: Array(365).fill(null), models: [], tokens: 0, most: 0, active: 0 };
+
+/** Everything drawn, as the boxes that were filled and with what. */
+function rolled(y: PictureYear) {
+  const boxes: { x: number; fill: string }[] = [];
+  let fill = "";
+  const g = { set fillStyle(c: string) { fill = c; }, get fillStyle() { return fill; }, fillRect: (x: number) => boxes.push({ x, fill }) } as unknown as SvgPen;
+  drawRoll(g, { year: y, x: 0, y: 0, w: 1440, h: 400, paper: "paper", hole: "hole", mark: "mark", rest: "rest", months: false });
+  return boxes.filter((b) => b.fill !== "paper");
+}
+
+describe("a year sent along with a page", () => {
+  it("knows afterwards what it knew before, and no more", () => {
+    for (const y of [...Object.values(invented), ...linked]) {
+      const got = sent(y);
+      expect(got.days.map((d) => d?.hours)).toEqual(y.days.map((d) => d?.hours));
+      expect([got.start, got.active, got.most]).toEqual([y.start, y.active, y.most]);
+      // A link holds shares of the whole, and adding them up again rounds.
+      expect(got.tokens / y.tokens).toBeCloseTo(1, 9);
+    }
+    // A link does not say at which hours.
+    expect(linked.every((y) => y.days.every((d) => d?.hours === undefined))).toBe(true);
+  });
+
+  it("has a hole in the roll for every day of work, also in a year from a link", () => {
+    for (const y of [invented.ana, invented.mia, ...linked].map(sent)) expect(new Set(rolled(y).map((b) => b.x)).size).toBe(y.active);
+  });
+});
+
+describe.each(LOOKS.map((l) => l.id))("%s", (look) => {
+  it("draws any year on any paper, with numbers and nothing else", () => {
+    for (const y of [invented.ana, invented.mia, invented.kai, sent(linked[0]), oneDay, nothing])
+      for (const [w, h] of [[1440, 900], [390, 844], [320, 200]])
+        for (const scene of [{}, { stage: "fill" as const }, { city: true, zoom: 1, focus: 3, glow: [0], dim: 0.7 }, { grow: 0.4, lines: 0.5, settle: 0.5 }]) {
+          const g = new SvgPen();
+          const { at, k } = drawPicture(g, look, y, w, h, scene);
+          const out = g.done();
+          expect(out, `${w}x${h} ${JSON.stringify(scene)}`).not.toMatch(/NaN|undefined|Infinity/);
+          expect([at(0).x, at(0).y, k].every(Number.isFinite)).toBe(true);
+        }
+  });
+});
+
+it("gives every day of work a building, as tall as its part of the busiest", () => {
+  for (const y of [invented.ana, invented.mia, invented.kai, linked[1]]) {
+    const { buildings } = planFor(y);
+    expect(buildings).toHaveLength(y.active);
+    const byWork = [...buildings].sort((a, b) => y.days[a.day]!.t - y.days[b.day]!.t);
+    for (let i = 1; i < byWork.length; i++) expect(byWork[i].h).toBeGreaterThanOrEqual(byWork[i - 1].h);
+  }
+});

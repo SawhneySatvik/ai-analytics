@@ -46,6 +46,7 @@ export const firstRow = (y: PictureYear): number => (dateAt(y, 0).getDay() + 6) 
 
 // ── sent with a page ─────────────────────────────────────────────────────────
 
+/** -1 for hours that nobody knows. */
 type PackedDay = 0 | [t: number, late: number, hours: number, ...by: number[]];
 export interface PackedYear {
   start: string;
@@ -57,13 +58,13 @@ export interface PackedYear {
 const STEP = 1e5;
 export const pack = (y: PictureYear): PackedYear => ({
   start: y.start,
-  days: y.days.map((d) => (d ? [Math.round(d.t), Math.round(d.late * 100), d.hours ?? 0, ...(d.by ?? []).map((t) => Math.round(t / STEP))] : 0)),
+  days: y.days.map((d) => (d ? [Math.round(d.t), Math.round(d.late * 100), d.hours ?? -1, ...(d.by ?? []).map((t) => Math.round(t / STEP))] : 0)),
   models: y.models.map((m) => [m.name, m.tokens, m.price && Math.round(m.price * 100) / 100]),
   agents: y.agents,
 });
 export function unpack(p: PackedYear): PictureYear {
   const tokens = p.models.reduce((n, m) => n + m[1], 0);
-  const days = p.days.map((d) => (d ? { t: d[0], late: d[1] / 100, hours: d[2], by: d.slice(3).map((n) => n * STEP) } : null));
+  const days = p.days.map((d) => (d ? { t: d[0], late: d[1] / 100, hours: d[2] < 0 ? undefined : d[2], by: d.slice(3).map((n) => n * STEP) } : null));
   return {
     start: p.start,
     days,

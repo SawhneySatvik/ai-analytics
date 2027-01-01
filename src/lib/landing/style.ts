@@ -10,7 +10,7 @@ export const LANDING_STYLE = `${PICTURE_STYLE}
 html{scroll-padding-top:0}
 html.js .no-js{display:none}
 main h1{--h:clamp(24px,8.4vw,92px)}
-main h1>span,main h2>span{display:block;white-space:nowrap}
+main h1>span,main h2>span{white-space:nowrap}
 .lead{font-size:clamp(18px,1.45vw,21px);line-height:1.5;max-width:36em}
 .do{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
 .text{min-height:44px;padding:0;border:0;background:none;font-weight:600;text-decoration:underline;text-underline-offset:.18em;text-decoration-thickness:1.5px}

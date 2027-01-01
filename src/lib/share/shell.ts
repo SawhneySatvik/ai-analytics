@@ -48,6 +48,7 @@ body{margin:0;min-height:100svh;background:var(--bg);color:var(--fg);font:450 18
 ::selection{background:var(--fg);color:var(--bg)}
 .in{width:100%;max-width:1320px;margin-inline:auto;padding-inline:max(clamp(20px,4vw,48px),env(safe-area-inset-left)) max(clamp(20px,4vw,48px),env(safe-area-inset-right))}
 h1,h2{--h:clamp(38px,5vw,74px);margin:0;font:var(--head-weight) calc(var(--h)*var(--head-size))/calc(var(--h)*1.05) var(--head);letter-spacing:var(--head-track);overflow-wrap:break-word}
+h1>span,h2>span,h2 a>span{display:block}
 h3{margin:0;font-size:20px;line-height:1.35;font-weight:640;letter-spacing:-.01em}
 p,ol,ul,dl,dd,figure{margin:0;padding:0}
 p{text-wrap:pretty}

@@ -143,8 +143,8 @@ main:focus,
 }
 .opening h1,
 .empty h1 {
-  font-size: 1.5rem;
-  line-height: 1.2;
+  font: var(--head-weight) calc(1.5rem * var(--head-size)) / 1.2 var(--head);
+  letter-spacing: var(--head-track);
 }
 progress {
   appearance: none;
@@ -1158,8 +1158,8 @@ table {
   margin-bottom: 16px;
 }
 .year-top h1 {
-  font-size: 1.375rem;
-  line-height: 1.2;
+  font: var(--head-weight) calc(1.5rem * var(--head-size)) / 1.2 var(--head);
+  letter-spacing: var(--head-track);
 }
 .studio {
   display: grid;
@@ -1478,8 +1478,8 @@ table {
   height: 56px;
 }
 .connect h1 {
-  font-size: clamp(2.25rem, 4.4vw, 3.75rem);
-  line-height: 1.04;
+  font: var(--head-weight) calc(clamp(2.25rem, 4.4vw, 3.75rem) * var(--head-size)) / 1.08 var(--head);
+  letter-spacing: var(--head-track);
   text-wrap: balance;
 }
 .connect .ask {

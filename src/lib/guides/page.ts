@@ -180,7 +180,6 @@ const answer = await client.chat.completions.create({
 
 const STYLE = `${PICTURE_STYLE}
 .guide h1{--h:clamp(38px,5.6vw,84px)}
-main h1>span,main h2 a>span{display:block}
 .guide h2{--h:clamp(25px,2.3vw,33px);text-wrap:balance}
 .guide .lead{max-width:38ch;margin:clamp(14px,2.2vh,24px) 0 clamp(18px,3vh,30px);font-size:clamp(19px,1.55vw,23px);line-height:1.4}
 .guide .year-pic{height:clamp(240px,42svh,460px);pointer-events:none}
