@@ -10,7 +10,7 @@ import type { Agent } from "../handoff/session";
 import { dayOf, hourOf, placeOf, readReference, shortId, sourceOf } from "../handoff/source";
 import { gistOf, Ranking, type Who } from "./rank";
 import { cleaned, cleanerFor, sessionsIn, type Reading, type Searched } from "./read";
-import { talkOf, type Utterance } from "./talk";
+import { deedsOf, talkOf, type Deed, type Did, type Utterance } from "./talk";
 import { readQuestion } from "./words";
 
 export type { Searched };
@@ -132,9 +132,11 @@ export async function ask(dir: string, question: string, w: Asked = {}): Promise
 const AROUND = 2;
 
 export interface Said extends Source {
-  who: Who;
+  who: Who | Did;
   text: string;
   question: string | null;
+  /** for a command: its exit code, if the log has one */
+  exit: number | null;
   /** this is the place that was asked for */
   here: boolean;
 }
@@ -144,17 +146,21 @@ export interface Place {
   session: string;
   project: string;
   said: Said[];
-  /** how much more the session holds before and after */
+  /** how much more was said in the session before and after */
   before: number;
   after: number;
   /** answers of the agent that are not shown, because only handoffs are allowed here */
   left: number;
 }
 
+/** The end of what a command printed: that is where it says how it went. */
+const lastLines = (text: string, room: number) => (text.length <= room ? text : `[…] ${text.slice(-room).replace(/^[\udc00-\udfff]/, "").replace(/^[^\n]*\n(?=[\s\S])/, "")}`);
+
 /**
- * What was said around one place. With the permission for handoffs alone that is what a
- * brief of the session can hold, however long it is: everything but what the agent wrote
- * along the way. For that, searching has to be allowed.
+ * What was said around one place, and what was done in that very minute. With the
+ * permission for handoffs alone that is what a brief of the session can hold, however long
+ * it is: everything but what the agent wrote along the way. For that, searching has to be
+ * allowed.
  */
 export async function openPlace(dir: string, reference: string, w: { now?: number } = {}): Promise<Place> {
   mustBeAllowed(dir, "handoff");
@@ -163,35 +169,50 @@ export async function openPlace(dir: string, reference: string, w: { now?: numbe
   const { logs } = await allLogs(dir);
   const named = logs.filter((l) => l.id.startsWith(ref.id) || l.id.startsWith(`ses_${ref.id}`));
   if (!named.length) throw new HandoffError("unknown", `No session of this project starts with ${ref.id.slice(0, 60)}. Its log may have been deleted.`);
-  const isHere = (u: Utterance) => u.at > 0 && hourOf(u.at) === ref.hour && (!ref.day || dayOf(u.at).endsWith(ref.day));
-  const read = await Promise.all(named.slice(0, 12).map(async (log) => ({ log, talk: await log.read("talk").then(talkOf, () => []) })));
-  const fits = read.filter((r, i) => (ref.hour ? r.talk.some(isHere) : r.talk.length) && !read.slice(0, i).some((x) => x.log.agent === r.log.agent && x.log.id === r.log.id && (!ref.hour || x.talk.some(isHere)))); // of two logs with one id, the newer
-  if (!fits.length) throw new HandoffError("unknown", ref.hour ? `Nothing was said at ${ref.day ? `${ref.day} ` : ""}${ref.hour} in that session.` : "Nobody said anything in that session, or its log cannot be read.");
+  const isThen = (at: number) => at > 0 && hourOf(at) === ref.hour && (!ref.day || dayOf(at).endsWith(ref.day));
+  const isHere = (u: Utterance | Deed) => isThen(u.at);
+  const fits: { log: SessionFile; said: Utterance[]; done: Deed[] }[] = [];
+  // One after the other: a session can be large, and the id nearly always says which one it is.
+  for (const log of named.slice(0, 12)) {
+    if (fits.some((f) => f.log.agent === log.agent && f.log.id === log.id)) continue; // of two logs with one id, the newer
+    const s = await log.read("all").catch(() => null);
+    if (!s) continue;
+    const said = talkOf(s);
+    const done = ref.hour ? deedsOf(s).filter(isHere) : [];
+    if (ref.hour ? done.length || said.some(isHere) : said.length) fits.push({ log, said, done });
+  }
+  if (!fits.length) throw new HandoffError("unknown", ref.hour ? `Nothing was said or run at ${ref.day ? `${ref.day} ` : ""}${ref.hour} in that session.` : "Nobody said anything in that session, or its log cannot be read.");
   if (fits.length > 1) throw new HandoffError("unknown", `${fits.length} sessions fit that. Give more of the id: ${fits.map((f) => f.log.id).join(", ")}.`);
-  const [{ log, talk: all }] = fits;
-  const lastReply = all.findLast((u) => u.who === "agent");
-  const talk = allowedSince(dir, "ask") ? all : all.filter((u) => u.who !== "agent" || u === lastReply);
-  if (ref.hour && !talk.some(isHere)) mustBeAllowed(dir, "ask");
+  const [{ log, said, done }] = fits;
+  const lastReply = said.findLast((u) => u.who === "agent");
+  const shown = allowedSince(dir, "ask") ? said : said.filter((u) => u.who !== "agent" || u === lastReply);
+  const all = [...shown, ...done].sort((a, b) => a.at - b.at);
+  if (ref.hour && !all.some(isHere)) mustBeAllowed(dir, "ask");
   const now = w.now ?? Date.now();
   const clean = cleanerFor(dir, logs);
   const short = shortId(log.id, logs.map((l) => l.id));
-  const first = Math.max(0, talk.findIndex(isHere));
-  const last = ref.hour ? talk.findLastIndex((u) => isHere(u) && dayOf(u.at) === dayOf(talk[first].at)) : first;
+  const first = Math.max(0, all.findIndex(isHere));
+  const last = ref.hour ? all.findLastIndex((u) => isHere(u) && dayOf(u.at) === dayOf(all[first].at)) : first;
   const from = Math.max(0, first - AROUND);
-  const to = Math.min(talk.length, last + 1 + AROUND);
-  const times = all.map((u) => u.at);
+  const to = Math.min(all.length, last + 1 + AROUND);
+  const times = [...said, ...done].map((u) => u.at);
   return {
     agent: log.agent,
     session: log.id,
     project: projectOf(dir),
     before: from,
-    after: talk.length - to,
-    left: all.length - talk.length,
-    said: talk.slice(from, to).map((raw, i) => {
-      const u = cleaned(raw, clean);
+    after: all.length - to,
+    left: said.length - shown.length,
+    said: all.slice(from, to).map((u, i) => {
       const here = ref.hour !== null && from + i >= first && from + i <= last;
       const room = here ? 4000 : 600;
-      return { agent: log.agent, session: log.id, at: u.at, source: sourceOf(log.agent, short, u.at, now), open: placeOf(short, u.at, times), who: u.who, here, question: u.question && around(u.question, 0, 0, room), text: around(u.text, 0, 0, room) };
+      const where = { agent: log.agent, session: log.id, at: u.at, source: sourceOf(log.agent, short, u.at, now), open: placeOf(short, u.at, times), who: u.who, here };
+      if ("output" in u) {
+        const printed = clean(u.output).trim();
+        return { ...where, question: null, exit: u.exit, text: `${around(clean(u.text), 0, 0, u.who === "command" ? 600 : room)}${printed ? `\n${lastLines(printed, 1200)}` : ""}` };
+      }
+      const { question, text } = cleaned(u, clean);
+      return { ...where, exit: null, question: question && around(question, 0, 0, room), text: around(text, 0, 0, room) };
     }),
   };
 }

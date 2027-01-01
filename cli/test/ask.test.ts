@@ -44,6 +44,18 @@ describe("the command", () => {
     expect(open.out).toContain("npx agentmon handoff --session 7f3a21c4-1111-4222-8333-444455556666");
   });
 
+  it("opens every place that a brief names, as it is printed there, with handoffs allowed alone", () => {
+    writeClaude(home, WORK(shop, NOON));
+    allow({ handoff: "2026-12-30T00:00:00.000Z" });
+    const brief = run(home, ["handoff"], { cwd: shop });
+    expect(brief.code).toBe(0);
+    const places = [...new Set(brief.out.match(/^\[claude [^\]]+\]/gm))];
+    expect(places.length).toBeGreaterThan(6);
+    for (const place of places) expect(here("--open", place), place).toMatchObject({ code: 0, err: "" });
+    const command = /npx agentmon ask --open "([^"]+)"/.exec(brief.out)![1];
+    expect(here("--open", command).out).toContain("the place you asked for:\n> Add a discount code field");
+  });
+
   it("prints JSON with the same in it", () => {
     writeCodex(home, redis());
     allow();

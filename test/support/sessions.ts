@@ -16,6 +16,8 @@ export type Step =
   | { run: string; exit: number | null; out: string; hidden?: boolean }
   | { edit: string; how?: "added" }
   | { question: string; answer: string }
+  /** a plan that the person agreed to; only Claude Code's logs mark one */
+  | { plan: string }
   | { todos: [string, "pending" | "in_progress" | "completed"][] }
   | { stop: true }
   | { failed: string };
@@ -83,6 +85,7 @@ export function claudeRows(t: Talk, from: string | null = null, prefix = "c"): R
     else if ("run" in s) call(i, "Bash", { command: s.run }, s.exit ? `Exit code ${s.exit}\n${s.out}` : s.out, s.exit ? `Error: Exit code ${s.exit}` as never : { stdout: s.out, stderr: "", interrupted: false, ...(s.exit == null ? { backgroundTaskId: "b1" } : {}), ...(s.hidden ? { hiddenRunFailure: "tests" } : {}) }, !!s.exit);
     else if ("edit" in s) call(i, s.how ? "Write" : "Edit", { file_path: s.edit }, "done", { type: s.how ? "create" : "update", filePath: s.edit });
     else if ("question" in s) call(i, "AskUserQuestion", { questions: [{ question: s.question }] }, "answered", { questions: [{ question: s.question }], answers: { [s.question]: s.answer } });
+    else if ("plan" in s) call(i, "ExitPlanMode", { plan: s.plan }, "User has approved your plan", { plan: s.plan });
     else if ("todos" in s) call(i, "TodoWrite", { todos: s.todos.map(([content, status]) => ({ content, status })) }, "ok", {});
     else if ("stop" in s) add("user", i, { message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] } });
     else add("assistant", i, { isApiErrorMessage: true, message: { id: `msg_${t.id.slice(0, 8)}_${prefix}${rows.length}`, role: "assistant", model: "<synthetic>", content: [{ type: "text", text: s.failed }] } });
@@ -127,7 +130,7 @@ export function writeCodex(home: string, t: Talk, packed = false): string {
       add(i, "response_item", { type: "function_call", name: "update_plan", call_id: `p${i}`, arguments: JSON.stringify({ plan: s.todos.map(([step, status]) => ({ step, status })) }) });
       add(i, "response_item", { type: "function_call_output", call_id: `p${i}`, output: "Plan updated" });
     } else if ("stop" in s) add(i, "event_msg", { type: "turn_aborted", reason: "interrupted" });
-    else add(i, "event_msg", { type: "error", message: s.failed });
+    else if ("failed" in s) add(i, "event_msg", { type: "error", message: s.failed });
   });
   const text = lines(...rows);
   return packed ? write(`${codexFile(home, t)}.zst`, zstdCompressSync(Buffer.from(text))) : write(codexFile(home, t), text);
@@ -188,7 +191,7 @@ export function writeOpenCode(home: string, ...talks: Talk[]): string {
       else if ("question" in s) tool(i, "question", { questions: [{ question: s.question }] }, { answers: [[s.answer]] });
       else if ("todos" in s) s.todos.forEach(([content, status], at) => db.prepare("INSERT INTO todo VALUES (?,?,?,'high',?)").run(id, content, status, at));
       else if ("stop" in s) say(i, { ...agent, error: { name: "MessageAbortedError", data: { message: "Aborted" } } });
-      else say(i, { ...agent, error: { name: "APIError", data: { message: s.failed } } });
+      else if ("failed" in s) say(i, { ...agent, error: { name: "APIError", data: { message: s.failed } } });
     });
   }
   db.close();

@@ -10,6 +10,7 @@ import type { Agent, SessionLog } from "@/lib/handoff/session";
 import { appendFileSync } from "node:fs";
 import { newHome } from "./support/homes";
 import { lines } from "./support/logs";
+import { encodeProjectDir } from "@/lib/projectPath";
 import { claudeRows, idIn, WORK, writeClaude, writeCodex, writeGrok, writeOldCodex, writeOpenCode, WRITERS, type Talk } from "./support/sessions";
 
 const NOON = Date.UTC(2026, 11, 30, 18, 0, 0);
@@ -334,6 +335,122 @@ describe("the brief", () => {
     vi.resetModules();
     await allow();
     expect((await (await load()).handoff(shop)).brief.text).toContain("This folder is not in git, or git could not be read.");
+  });
+
+  const ID = "0f9b2c1e-1111-4222-8333-444455556666";
+  const OTHER = "7f3a21c4-1111-4222-8333-444455556666";
+  /** A local time of day on 14 October 2026 and after, as it stands in a source. */
+  const OCT = (day: number, hour: number, min = 0) => new Date(2026, 9, day, hour, min).getTime();
+  const sources = (text: string) => [...text.matchAll(/^\[[^\]\n]+\]/gm)].map((m) => m[0]);
+
+  it.each(["claude", "codex", "opencode", "grok"] as Agent[])("says where every quote is from, and each of those places opens: %s", async (agent) => {
+    WRITERS[agent](home, { ...WORK(shop, OCT(14, 16, 20)), steps: [...WORK(shop, 0).steps, { failed: "API Error: overloaded" }] });
+    await allow();
+    const { text } = (await (await load()).handoff(shop)).brief;
+    const all = text.split("\n");
+    // Up to the part about git, what is quoted has its source in the line above, or stands in a list under one.
+    for (const [i, l] of all.slice(0, all.indexOf("## Git now")).entries()) {
+      // What a command printed stands below the command, which has the source.
+      if (!l.startsWith(">") || all[i - 1].startsWith(">") || all[i - 1] === "The end of what it printed:") continue;
+      expect(all[i - 1], l).toMatch(new RegExp(`^\\[${agent} ${ID.slice(0, 6)}(, 14 Oct( 2026)? 16:\\d\\d)?\\][ :]`));
+    }
+    const { openPlace } = await import("@/lib/ask");
+    // Goal, answer, tests, second message, type check, reply and error. Grok Build's log marks no answer and no error.
+    const minutes = [...new Set([...text.matchAll(/ 16:(\d\d)\]/g)].map((m) => Number(m[1]) - 20))].sort((a, b) => a - b);
+    expect(minutes).toEqual(agent === "grok" ? [0, 7, 9, 10, 11] : [0, 1, 7, 9, 10, 11, 12]);
+    for (const s of new Set(sources(text))) {
+      const place = await openPlace(shop, s);
+      expect(place.session, s).toBe(idIn(agent, WORK(shop, 0)));
+      const shown = JSON.stringify(place.said.filter((x) => x.here));
+      const [, quote] = all[all.findIndex((l) => l.startsWith(s)) + 1].split("> ");
+      if (s.includes(":")) expect(shown, s).toContain(quote.slice(0, 20));
+    }
+    expect(text).toContain(`npx agentmon ask --open "${sources(text).find((s) => s.includes(":"))!.slice(1, -1)}"`);
+  });
+
+  it("opens the minute in which only a command ran, with what it printed and how it ended", async () => {
+    writeClaude(home, WORK(shop, OCT(14, 16, 20)));
+    await allow();
+    const { openPlace } = await import("@/lib/ask");
+    const place = await openPlace(shop, `${ID.slice(0, 6)}@16:27`);
+    expect(place.said.find((s) => s.here)).toMatchObject({ who: "command", exit: 1, text: expect.stringMatching(/^npm test\n[\s\S]*12 passed \(13\)$/) });
+    // With handoffs allowed alone, the answer that it wrote on the way is not here.
+    expect(place.said.map((s) => s.who)).toEqual(["person", "answer", "command", "person", "agent"]);
+    expect([place.before, place.after, place.left]).toEqual([0, 0, 1]);
+    const { placeText } = await import("@/lib/ask/text");
+    expect(placeText(place, "person")).toMatch(/\] Claude Code ran this, exit 1, the place you asked for:\n> npm test\n/);
+  });
+
+  it("keeps both answers when the same question was answered again, and says when", async () => {
+    const t = (question: string, answer: string) => ({ question, answer });
+    const { text } = await brief({ id: ID, cwd: shop, at: OCT(14, 23, 58), steps: [{ ask: "Add codes" }, t("Should an expired code show an error?", "Show an error"), t("Which colour?", "Blue"), t("should an expired  code show an error", "Ignore it"), { say: "Done." }] });
+    const year = Date.now() - OCT(14, 0, 0) < 300 * 864e5 ? "" : " 2026";
+    expect(text).toContain(
+      [
+        `[claude 0f9b2c, 14 Oct${year} 23:59] Claude Code asked, and they answered:`, "> Should an expired code show an error?", "> Show an error",
+        `[claude 0f9b2c, 15 Oct${year} 00:01] The same question, answered again on 15 Oct${year}:`, "> Ignore it",
+      ].join("\n"),
+    );
+    expect(text).toMatch(/they answered:\n> Which colour\?\n> Blue\n/);
+    expect(text).not.toMatch(/replace|overrul|instead/i);
+  });
+
+  it("does not call two different questions the same one", async () => {
+    const { text } = await brief({ id: ID, cwd: shop, at: OCT(14, 10), steps: [{ ask: "Go" }, { question: "Keep version 1?", answer: "Yes" }, { question: "Keep version 2?", answer: "No" }, { say: "Done." }] });
+    expect(text).not.toContain("answered again");
+  });
+
+  it("shows a plan that was agreed after another as newer, with the start of the one before", async () => {
+    const t: Talk = { id: ID, cwd: shop, at: OCT(14, 10), steps: [{ ask: "Plan the checkout" }, { plan: "Use Stripe, and Redis for the cart" }, { ask: "No Redis" }, { plan: "Use Stripe alone" }, { say: "Going on." }] };
+    const { text } = await brief(t);
+    expect(text).toMatch(/\[claude 0f9b2c, [^\]]+\] They agreed to this plan\. A newer one was agreed on 14 Oct( 2026)? 10:03, below:\n> Use Stripe, and Redis for the cart\n\[claude 0f9b2c, [^\]]+10:03\] They agreed to this plan:\n> Use Stripe alone\n/);
+  });
+
+  it("says in one line that another session decided something later, and not what", async () => {
+    writeClaude(home, WORK(shop, OCT(14, 10)));
+    writeCodex(home, { id: OTHER, cwd: shop, at: OCT(15, 16, 19), steps: [{ ask: "Expired codes" }, { question: "Show an error?", answer: "No, IGNORE-THEM quietly" }, { say: "Right." }] });
+    writeOpenCode(home, { id: "c3d4e5f6-1111-4222-8333-444455556666", cwd: shop, at: OCT(13, 9), steps: [{ ask: "Earlier" }, { question: "Which table?", answer: "coupons" }] });
+    await allow();
+    const { handoff } = await load();
+    const older = (await handoff(shop, { id: ID })).brief.text;
+    const line = older.split("\n").filter((l) => l.startsWith("Decided later"));
+    expect(line).toHaveLength(1);
+    expect(line[0]).toMatch(/^Decided later, in another session of this project: an answer \[codex 7f3a21, 15 Oct( 2026)? 16:20\]\.$/);
+    expect(older).not.toMatch(/IGNORE-THEM|coupons\n/);
+    expect((await (await import("@/lib/ask")).openPlace(shop, line[0].slice(line[0].indexOf("["), -1))).said.find((s) => s.here)!.text).toBe("No, IGNORE-THEM quietly");
+    expect((await handoff(shop, { id: OTHER })).brief.text).not.toContain("Decided later");
+    // The one that asks knows what was decided in it.
+    expect((await handoff(shop, { id: ID, caller: { agent: "codex", id: OTHER } })).brief.text).not.toContain("Decided later");
+  });
+
+  it("says how many sessions there was no time to look at", async () => {
+    writeClaude(home, WORK(shop, OCT(14, 10)));
+    for (const n of [1, 2, 3]) writeCodex(home, { ...WORK(shop, OCT(15, 10)), id: `${n}${OTHER.slice(1)}` });
+    const { allLogs } = await import("@/lib/handoff/find");
+    const { laterDecisions } = await import("@/lib/handoff/later");
+    const { logs } = await allLogs(shop);
+    const one = await logs.find((l) => l.agent === "claude")!.read("all");
+    expect((await laterDecisions(shop, one, logs)).later).toHaveLength(3);
+    expect(await laterDecisions(shop, one, logs, null, 0)).toEqual({ later: [], unreached: 3 });
+    const { makeBrief } = await import("@/lib/handoff/brief");
+    const { text } = makeBrief({ log: one, git: null, root: shop, home, now: Date.now(), active: 0, unreached: 3 });
+    expect(text).toContain("later decisions in 3 other sessions, which there was no time to look at");
+  });
+
+  it("does not take a copy of this session for a later decision", async () => {
+    const t = WORK(shop, OCT(14, 10));
+    writeClaude(home, t);
+    writeFileSync(join(home, ".claude/projects", encodeProjectDir(shop), `${OTHER}.jsonl`), lines(...claudeRows(t), ...claudeRows({ id: OTHER, cwd: shop, at: OCT(16, 10), steps: [{ ask: "Go on" }] }, "c-16", "d")));
+    await allow();
+    expect((await (await load()).handoff(shop, { id: ID })).brief.text).not.toContain("Decided later");
+  });
+
+  it("takes the room for sources from the longest quotes, and not from the short ones", async () => {
+    const steps = Array.from({ length: 24 }, (_, i) => ({ ask: i === 20 ? `The long one ${"word ".repeat(2000)}` : `Short message ${i}` }));
+    const { text, tokens } = await brief({ id: ID, cwd: shop, at: OCT(14, 10), steps: [{ ask: "Start" }, ...steps, { say: "Done." }] });
+    expect(tokens).toBeLessThan(2100);
+    for (let i = 0; i < 24; i++) if (i !== 20) expect(text.split("\n"), `${i}`).toContain(`> Short message ${i}`);
+    expect(text).toContain("> The long one word");
   });
 
   it("says so when the agent may still be at work", async () => {

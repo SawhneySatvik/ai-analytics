@@ -178,7 +178,7 @@ const answersOf = (r: Answers) => ({
     unread: r.searched.unread,
   },
 });
-const placeIn = (p: Place) => ({ agent: p.agent, session: p.session, project: p.project, before: p.before, after: p.after, left: p.left, said: p.said.map((s) => ({ ...spot(s), who: s.who, question: s.question, text: s.text, here: s.here })) });
+const placeIn = (p: Place) => ({ agent: p.agent, session: p.session, project: p.project, before: p.before, after: p.after, left: p.left, said: p.said.map((s) => ({ ...spot(s), who: s.who, question: s.question, text: s.text, exit: s.exit, here: s.here })) });
 
 /** Questions are not written down anywhere, and neither are the answers. */
 async function said(place: string, query: URLSearchParams) {

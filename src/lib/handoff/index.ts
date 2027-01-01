@@ -1,13 +1,14 @@
 // The one way to another session's text. The permission is checked here, so that the
 // command, the MCP tools and the local API cannot differ about it.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
 import { makeBrief, plain, resumeCommand, type Brief } from "./brief";
 import { allowedSince, type Permission } from "./consent";
-import { findSessions, withoutCaller, type Caller, type Found } from "./find";
+import { allLogs, findSessions, withoutCaller, type Caller, type Found } from "./find";
+import { laterDecisions } from "./later";
 import { gitState } from "./git";
 import { projectOf } from "./project";
 import { envValues, removeSecrets, secretEnv } from "./secrets";
@@ -106,6 +107,9 @@ export function knownSecrets(dirs: string[]): string[] {
   return [...out].sort((a, b) => b.length - a.length);
 }
 
+/** A secret counts wherever it was typed, so the .env files of every folder that a session of the project ran in are asked. */
+export const secretsOf = (dir: string, logs: { cwd: string }[]): string[] => knownSecrets([projectOf(dir), dir, ...logs.map((l) => l.cwd).filter((d) => d && existsSync(d))].slice(0, 200));
+
 export interface Handoff {
   brief: Brief;
   from: Found;
@@ -115,14 +119,15 @@ export interface Handoff {
 
 export async function handoff(dir: string, w: Wanted = {}): Promise<Handoff> {
   mustBeAllowed(dir);
-  const { one, all } = await choose(dir, w);
+  const [{ one, all }, { logs }] = await Promise.all([choose(dir, w), allLogs(dir)]);
   const log = await one.read();
   log.cwd ||= one.cwd;
   const root = projectOf(dir);
   // The session's own folder, if it is still there: a worktree has a branch of its own.
   const git = (await gitState(log.cwd, log.start)) ?? (await gitState(dir, log.start));
   const others = all.filter((f) => f !== one);
-  const brief = makeBrief({ log, git, root, home: homedir(), now: Date.now(), active: one.active, tokens: w.tokens, secrets: knownSecrets([root, log.cwd]), others });
+  const { later, unreached } = await laterDecisions(dir, log, logs, w.caller);
+  const brief = makeBrief({ log, git, root, home: homedir(), now: Date.now(), active: one.active, tokens: w.tokens, secrets: secretsOf(dir, [log, ...logs]), others, ids: logs.map((l) => l.id), later, unreached });
   return { brief, from: one, others };
 }
 

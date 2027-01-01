@@ -179,6 +179,11 @@ is unfinished, git as it is now, and where the whole session is. No model writes
 nothing to set up or to save, and what the log does not hold is listed as missing. Everything
 quoted is marked as quoted, so that the next agent reads it as a record and not as orders.
 
+In front of each quote is where it is from, such as `[claude 0f9b2c, 18 Dec 16:28]`. That place opens
+with `npx agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"`, or with a click in `agentmon web`. When
+the same question was answered again, the brief has both answers and both dates. It also says when
+another session of the project has decided something since, and where.
+
 **Handoffs are off until you allow them, for each project, by typing its name in a terminal.** This
 is the one part of agentmon that passes on what you and your agents wrote. Whichever agent gets a
 brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI.

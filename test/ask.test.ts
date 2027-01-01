@@ -521,6 +521,8 @@ describe("secrets", () => {
     const r = await ask("console opens");
     expect(quotes(r)).toEqual(["The console opens with [removed: value from .env]"]);
     expect(JSON.stringify(await (await load()).openPlace(shop, r.answers[0].open))).not.toContain("plainword7");
+    const { brief } = await (await import("@/lib/handoff")).handoff(shop, { id: id(1) });
+    expect(brief.text).toContain("The console opens with [removed: value from .env]");
   });
 
   it("leave nothing of ours to find in their place", async () => {
@@ -624,7 +626,7 @@ describe("one place", () => {
     }
     await expect(openPlace(shop, "last week")).rejects.toThrow("A place looks like 7f3a21@16:20");
     await expect(openPlace(shop, "ffffff@16:22")).rejects.toThrow("No session of this project starts with ffffff");
-    await expect(openPlace(shop, `${short}@03:00`)).rejects.toThrow("Nothing was said at 03:00 in that session");
+    await expect(openPlace(shop, `${short}@03:00`)).rejects.toThrow("Nothing was said or run at 03:00 in that session");
   });
 
   it("gets a longer id when two begin alike, and a day when a minute came twice", async () => {

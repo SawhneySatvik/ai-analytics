@@ -11,7 +11,7 @@ const AGENTS = Object.keys(AGENT_NAMES) as Agent[];
 const OPTIONS: Options = {
   from: { value: "<agent>", help: `only sessions of this agent: ${AGENTS.join(", ")}` },
   since: { value: "<when>", help: "only what was said since 2026, 2026-10, 2026-10-14, or in the last 30d" },
-  open: { value: "<place>", help: "show a place that an answer or a brief names, such as 7f3a21@16:20" },
+  open: { value: "<place>", help: "show a place that an answer or a brief names: 7f3a21@16:20, or as it is printed there" },
   json: { help: "print the answers as JSON" },
   help: { short: "h", help: "show this help" },
 };

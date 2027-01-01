@@ -8,6 +8,7 @@ import { projectDisplayName } from "../projectPath";
 import { plural } from "../tokenYear/words";
 import type { Answer, Answers, Place, Searched } from "./index";
 import type { Who } from "./rank";
+import type { Did } from "./talk";
 
 /** About how much the answers may take. */
 export const ROOM = 1500;
@@ -16,10 +17,11 @@ export const OPEN = "npx agentmon ask --open";
 type Reader = "person" | "agent";
 
 /** Who said it, to the person who said it or to an agent that reads it. */
-export function saidBy(who: Who, agent: Agent, reader: Reader): string {
+export function saidBy(who: Who | Did, agent: Agent, reader: Reader, exit: number | null = null): string {
   const name = AGENT_NAMES[agent];
   const [you, them] = reader === "person" ? ["You", "you"] : ["The person", "them"];
-  return { person: `${you} wrote to ${name}`, answer: `${name} asked, and ${reader === "person" ? "you" : "the person"} answered`, plan: `${you} agreed to this plan of ${name}`, agent: `${name} wrote to ${them}` }[who];
+  return { person: `${you} wrote to ${name}`, answer: `${name} asked, and ${reader === "person" ? "you" : "the person"} answered`, plan: `${you} agreed to this plan of ${name}`, agent: `${name} wrote to ${them}`,
+    command: `${name} ran this, ${exit == null ? "no exit code in the log" : `exit ${exit}`}`, summary: `${name} ran out of room and summed up the work so far for itself`, error: `${name} stopped on this error` }[who];
 }
 
 const quoted = (text: string) => text.split("\n").map((l) => (l ? `> ${l}` : ">"));
@@ -79,7 +81,7 @@ export function answersText(r: Answers, reader: Reader, now = Date.now()): strin
 }
 
 export function placeText(p: Place, reader: Reader): string {
-  const lines = p.said.flatMap((s) => [`${s.source} ${saidBy(s.who, s.agent, reader)}${s.here ? ", the place you asked for" : ""}:`, ...(s.question ? quoted(s.question) : []), ...quoted(s.text), ""]);
+  const lines = p.said.flatMap((s) => [`${s.source} ${saidBy(s.who, s.agent, reader, s.exit)}${s.here ? ", the place you asked for" : ""}:`, ...(s.question ? quoted(s.question) : []), ...quoted(s.text), ""]);
   const out = [p.before && `${p.before} before this`, p.after && `${p.after} after it`].filter(Boolean);
   const name = AGENT_NAMES[p.agent];
   const left = p.left && `${plural(p.left, "other answer")} of ${name} ${p.left === 1 ? "is" : "are"} left out, because searching past sessions is off for this project.`;

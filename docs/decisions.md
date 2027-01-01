@@ -728,6 +728,20 @@ On Windows an agent installed as a `.cmd` file is not started, since a shell wou
 a dash, so `web-shop` and `web/shop` are one folder. One session used to speak for all of them, which
 could hand over a session of a project that nobody had allowed. Now each log says where it ran.
 
+**A quote that cannot be checked is a claim.** So each has its source in front of it, in the form that
+`agentmon ask --open` takes: agent, the start of the session's id, day and time. What has no time of its
+own, such as a to-do list, names the session alone. The place opens with the two things said before and
+after it, and with what ran in that very minute, since a brief quotes commands too. It takes about 90 more
+tokens, and they come from the longest quotes.
+
+**Nothing is called replaced.** A log shows that the same question was asked and answered again, word for
+word, or that another plan was agreed later. So the brief gives both, with both dates, and leaves it to the
+reader what that means. Two questions that differ in one word are two questions.
+
+**Another session's decision is only pointed at.** The brief was allowed for one session. So it says that an
+answer or a plan came later, in which session and when, and not what it was. Newer sessions are looked at
+for two seconds at most, and the brief says how many there was no time for.
+
 ## Asking past sessions
 
 **It reads the logs each time, and keeps nothing.** An index would be faster and would be a copy of
@@ -759,7 +773,7 @@ about 50 ms per megabyte of conversation, and the times above include it. An ans
 the question before it, because "Database password:" is what says that the next word is one.
 
 **Opening a place shows no more than its permission covers.** With handoffs allowed alone it shows what a
-brief can hold: what the person typed, answered and agreed to, and the agent's last answer. What the agent
+brief can hold: what the person typed, answered and agreed to, what the agent ran, and its last answer. What it
 wrote along the way needs the permission for searching. A place could otherwise be opened minute by minute
 until the whole session was out.
 

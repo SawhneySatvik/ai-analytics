@@ -1,12 +1,9 @@
 // Reads what was said in the sessions of a project, newest first, for as long as there is
 // time. Whoever asks for it has made sure that the person allows it.
 
-import { existsSync } from "node:fs";
-
-import { knownSecrets } from "../handoff";
+import { secretsOf } from "../handoff";
 import { plain } from "../handoff/brief";
 import { allLogs, askedBy, type Caller, type SessionFile } from "../handoff/find";
-import { projectOf } from "../handoff/project";
 import { cleanAnswer, removeSecrets } from "../handoff/secrets";
 import type { Agent, SessionLog } from "../handoff/session";
 import { talkOf, type Utterance } from "./talk";
@@ -50,12 +47,9 @@ export interface Read {
   talk: Utterance[];
 }
 
-/**
- * Takes out secrets, and whatever could draw outside its line. A secret counts wherever
- * it was typed, so the .env files of every folder that a session ran in are asked.
- */
+/** Takes out secrets, and whatever could draw outside its line. */
 export function cleanerFor(dir: string, logs: SessionFile[]): (text: string) => string {
-  const secrets = knownSecrets([projectOf(dir), dir, ...new Set(logs.map((l) => l.cwd))].filter((d) => d && existsSync(d)).slice(0, 200));
+  const secrets = secretsOf(dir, logs);
   return (text) => removeSecrets(plain(text), secrets).text;
 }
 

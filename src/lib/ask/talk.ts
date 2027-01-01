@@ -3,6 +3,9 @@
 import type { SessionLog } from "../handoff/session";
 import type { Who } from "./rank";
 
+/** What a brief quotes besides: a command, the agent's own summary, and what stopped it. It is never searched. */
+export type Did = "command" | "summary" | "error";
+
 export interface Utterance {
   who: Who;
   at: number;
@@ -22,3 +25,20 @@ export function talkOf(log: SessionLog): Utterance[] {
   ];
   return all.sort((a, b) => a.at - b.at);
 }
+
+export interface Deed {
+  who: Did;
+  at: number;
+  /** the command, with the end of what it printed after it */
+  text: string;
+  output: string;
+  /** null for a command whose exit code is not in the log */
+  exit: number | null;
+}
+
+/** What the agent did, as far as a brief quotes it. */
+export const deedsOf = (log: SessionLog): Deed[] => [
+  ...log.runs.map((r) => ({ who: "command" as const, at: r.at, text: r.command, output: r.output, exit: r.exit })),
+  ...(log.summary ? [{ who: "summary" as const, at: log.summary.at, text: log.summary.text, output: "", exit: null }] : []),
+  ...(log.error ? [{ who: "error" as const, at: log.error.at, text: log.error.text, output: "", exit: null }] : []),
+];
