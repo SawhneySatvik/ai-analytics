@@ -10,7 +10,7 @@ import { setEdge } from "../web/looks";
 import { startPage } from "./page";
 import { besideFirst, build, calm, edgeOf, show, under, type Shown } from "./picture";
 import { howToRead } from "../lib/share/picture";
-import { example, hasOwn, onYear, showYear, who, year, type Who } from "./year";
+import { example, hasOwn, onOwn, onYear, showYear, who, year, type Who } from "./year";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const $$ = <T extends HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
@@ -86,6 +86,11 @@ const walk = (i: number) => {
 };
 day.addEventListener("input", () => walk(day.valueAsNumber));
 
+onOwn(() => {
+  for (const e of $$("[data-more-of],[data-forget],[data-own]")) e.hidden = !hasOwn();
+  for (const e of $$(".yours [data-open],[data-promise]")) e.hidden = hasOwn();
+});
+
 let first = true;
 const stops = new Map<Shown, () => void>();
 onYear((y, id, rising) => {
@@ -95,8 +100,6 @@ onYear((y, id, rising) => {
   $("[data-table-of]").textContent = OWNER[id];
   $("#sky").setAttribute("aria-label", `${OWNER[id]}, day by day: ${sumOf(y)}`);
   if (!first) $("[data-how]").innerHTML = howToRead(y);
-  for (const e of $$("[data-more-of],[data-forget],[data-own]")) e.hidden = !hasOwn();
-  for (const e of $$(".yours [data-open],[data-promise]")) e.hidden = hasOwn();
   at = busiest(y);
   settle();
   if (!first) $("[data-rows]").innerHTML = modelRows(y);

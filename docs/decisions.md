@@ -957,8 +957,14 @@ the same room, so that nothing jumps when the real one comes.
 in the corner, and on most screens that is there only while somebody goes back up. Opening it by key puts the
 keyboard on the look that is worn, and it does not fold while it is in use.
 
-**An animal's stripes are all as high as each other.** For a while the site drew them by how much each model
-was used, and a card could not, since a link does not say. So one person had two animals. Now there is one.
+**An animal is made only from what a link says too.** The site knows each model's part, every hour and every
+token, and a link does not. For a while the site used all of that, so one person had two animals. Now its
+stripes are all as high as each other, and its eyes and antennae come from days in 31 steps. One
+difference stays: a card counts models whose names are not public as one.
+
+**An answer never stands on the question.** In the looks without a city the camera had nothing to move, so
+the answer about a day in May covered the buttons. There the days now move as a city does: the one that was
+asked for comes to where there are no words.
 
 **Dashboards stay calm.** There a look arrives with the same edge in 250 ms, and Hatch and Tune keep the ordinary charts. An
 animal is a picture of a year and no help in finding an expensive Tuesday.

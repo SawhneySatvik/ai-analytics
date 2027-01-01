@@ -87,8 +87,8 @@ logos, no testimonials, no small capitals above headings.
 Model, Dark and City lead. Plain, Blueprint, Night, Print, Hatch and Tune are one press further. All are in
 `src/lib/themes.ts`, and a page knows nothing of any one of them.
 
-- **A look changes color, type, corners, what the city is built of and the picture.** It never changes where
-  something is, a word on a control, or a number. Only the sentence that says how to read the picture goes
+- **A look changes color, type, corners, what the city is built of and the picture.** It never changes the
+  order, the layout, a word on a control, or a number. Only the sentence that says how to read the picture goes
   with it: a day is a building, a bar or a column. So every page is made once and is right nine times.
 - Model is white card on grey with one red building; Dark is the same street at night; City has a monster.
   Plain is ink on white, Blueprint is lines, Night is blue with a moon, Print is two inks that miss each

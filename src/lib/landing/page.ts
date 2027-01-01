@@ -138,7 +138,7 @@ ${sheet()}
 <p class="soft">Example replies, written for this page.</p>
 <div class="two how">
 <div>${command("npx agentmon handoff on")}<p>Turns it on for this project. It asks you, in a terminal, and never an agent. agentmon takes out the keys and passwords it recognizes. It can miss one, so read a brief before you pass it on.</p></div>
-<div>${command("npx agentmon handoff --to codex", "to-command")}<p>Writes the brief from the log on your computer and starts <span data-to>${nameOf("codex")}</span> with it. No model writes it: it is quotes and facts from that log. The next agent sends it to the company behind its model. <a href="/guides/switch">What changes between agents</a></p></div>
+<div>${command("npx agentmon handoff --to codex", "to-command")}<p>Writes the brief from the log on your computer and starts <span data-to>${nameOf("codex")}</span> with it. No model writes it: it is quotes and facts from that log and from git. The next agent sends it to the company behind its model. <a href="/guides/switch">What changes between agents</a></p></div>
 </div>
 </section>`;
 
@@ -198,11 +198,11 @@ const QA: [q: string, a: string][] = [
   ["What does it read?", "The session logs that Claude Code, Codex and OpenCode already write on your computer, and the daily count that Claude Code keeps. For a handoff it also reads git, and for a handoff or a search your project’s <code>.env</code> files, only to take their values out of the text. To find rules you have written down already, it reads <code>CLAUDE.md</code> and <code>AGENTS.md</code>. It never reads a login. On this site, your browser reads only the folder you open."],
   [
     "What leaves my computer?",
-    `agentmon uploads nothing, and there is no account and no analytics. Text leaves only through an agent, when you ask for it: a brief goes to the company behind the agent that gets it, what an agent finds in your sessions goes to the company behind its model, and so does a prompt you send to the test address. A link to your year holds its totals, and whoever opens it passes them through this site’s host. <a href="${GITHUB_REPO}">The source is public.</a>`,
+    `agentmon uploads nothing, and there is no account and no analytics. Text leaves only through an agent. In a project where you allowed it, an agent that has agentmon’s tools can take a brief or search your sessions without asking you again, and what it reads goes to the company behind its model. So does a prompt you send to the test address. A link to your year holds its totals, and whoever opens it passes them through this site’s host. <a href="${GITHUB_REPO}">The source is public.</a>`,
   ],
   ["Which agents does it work with?", "Claude Code, Codex and OpenCode, in every direction. A browser cannot open OpenCode’s database, so for that you need the command."],
   ["What is in a handoff?", "About 2,000 tokens, made from the log: what you asked for in your words, what was decided, which files changed, how the tests ended, what failed and what is left. Each quote says where it is from, and you can open that place. What the log does not hold is listed as missing."],
-  ["Does it remember things about me?", "No. It looks things up in your sessions when you ask, and keeps nothing of what it found. It does keep counts, with the titles of sessions, so that your totals survive when an agent deletes its old logs."],
+  ["Does it remember things about me?", "No. It looks things up in your sessions when you or an agent ask, and keeps nothing of what it found. It does keep counts, with the titles of sessions, so that your totals survive when an agent deletes its old logs."],
   ["What does it cost?", "Nothing. It is open source and has no model of its own. A brief or an answer that an agent reads counts against your plan like anything else you give it."],
   ["How do I remove it?", "<code>npx</code> installs nothing that runs by itself. What agentmon keeps is in the folder <code>~/.agentmon</code>: delete it, and its settings and counts are gone. If you added the MCP server, remove it with <code>claude mcp remove agentmon</code> or <code>codex mcp remove agentmon</code>. What this site counted is in your browser until you press “Forget it”."],
 ];
@@ -213,7 +213,7 @@ const QUESTIONS = `<section class="quest" id="questions" aria-labelledby="questi
 
 const END = `<section class="end" aria-labelledby="end-title">
 <div class="in say"><h2 id="end-title">${lines("It stays on", "your computer.")}</h2>
-<p class="lead">agentmon reads your logs where they are, uploads nothing and needs no account. An agent sends what it reads to the company behind its model, so it gets a brief or an answer only when you ask.</p>
+<p class="lead">agentmon reads your logs where they are, uploads nothing and needs no account. An agent sends what it reads to the company behind its model, so it gets a brief or an answer only in a project where you allowed it.</p>
 <div class="do">${command("npx agentmon")}${openFolder()}</div></div>
 <canvas aria-hidden="true"></canvas>
 </section>`;

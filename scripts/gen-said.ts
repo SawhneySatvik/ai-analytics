@@ -56,6 +56,8 @@ export async function askInvented(): Promise<Said> {
 
     const shop = project("lemonade-shop");
     for (const told of DECIDED) WRITE[told[0]](home, talkOf(shop, told));
+    // The session that is handed over further down the page is one of this project too, as in the guides.
+    writeClaude(home, { id: id("0f9b2c1e"), cwd: shop, at: HALF_AT, title: "Discount codes", steps: half(shop) });
 
     const asked = [];
     for (const question of QUESTIONS) {

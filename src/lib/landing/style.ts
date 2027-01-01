@@ -101,6 +101,8 @@ main h2{--h:clamp(24px,9.1vw,46px)}
 .set i{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .yours .lead,.asked .soft{font-size:17px}
 .asked .say{padding-top:28px}
+/* The longest question stays on one line, whole, on the narrowest phone. */
+.typed{padding-inline:12px;font-size:clamp(14px,4.1vw,18px)}
 /* The question being asked is in the box above, which shows its focus too. */
 .asked .questions button{padding-inline:12px}
 .asked .questions [aria-pressed=true]{position:absolute;min-height:0;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
@@ -268,7 +270,8 @@ html.js table:not(.all) [data-rest]{display:none}
 /* 8: three posters, in three styles of their own */
 .post{padding-top:clamp(72px,13vh,150px);overflow:clip}
 /* Two of the posters have the colours of these looks, and would melt into the page. */
-[data-theme=hatch] .post,[data-theme=tune] .post{margin-top:clamp(48px,8vh,96px);padding-bottom:clamp(48px,8vh,96px);background:var(--panel)}
+/* On paper of its own, in the same place as in the other looks. */
+[data-theme=hatch] .post,[data-theme=tune] .post{--above:clamp(28px,5vh,58px);margin-top:var(--above);padding-top:calc(clamp(72px,13vh,150px) - var(--above));padding-bottom:clamp(72px,13vh,150px);background:var(--panel)}
 [data-theme=hatch] .post+.quest,[data-theme=tune] .post+.quest{margin-top:0}
 .post .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:26px;align-items:end}
 .post .words{display:contents}

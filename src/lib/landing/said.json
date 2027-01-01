@@ -20,7 +20,7 @@
      "quote": "Postgres. Redis has been gone since October, don't bring it back."
     }
    ],
-   "searched": "Searched 5 sessions from 25 May to 20 Nov: 3 of Claude Code, 1 of Codex, 1 of OpenCode."
+   "searched": "Searched 6 sessions from 25 May to 17 Dec: 4 of Claude Code, 1 of Codex, 1 of OpenCode."
   },
   {
    "question": "Which time zone do we store orders in?",
@@ -42,7 +42,7 @@
      "quote": "Show the opening hours in the visitor's own time zone. Orders stay in UTC, as they are."
     }
    ],
-   "searched": "Searched 5 sessions from 25 May to 20 Nov: 3 of Claude Code, 1 of Codex, 1 of OpenCode."
+   "searched": "Searched 6 sessions from 25 May to 17 Dec: 4 of Claude Code, 1 of Codex, 1 of OpenCode."
   },
   {
    "question": "Who may cancel a paid order?",
@@ -56,7 +56,7 @@
      "quote": "Only the shop owner. A customer writes to us first, because of the refund."
     }
    ],
-   "searched": "Searched 5 sessions from 25 May to 20 Nov: 3 of Claude Code, 1 of Codex, 1 of OpenCode."
+   "searched": "Searched 6 sessions from 25 May to 17 Dec: 4 of Claude Code, 1 of Codex, 1 of OpenCode."
   }
  ],
  "briefs": {

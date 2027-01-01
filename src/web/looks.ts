@@ -263,7 +263,7 @@ function fold(): void {
   document.querySelector("[data-unfold]")!.addEventListener("click", () => {
     opened = scrollY;
     set();
-    (bar.querySelector<HTMLElement>("[aria-pressed=true]") ?? bar.querySelector<HTMLElement>("[data-on]") ?? bar.querySelector("button")!).focus({ preventScroll: true });
+    (bar.querySelector<HTMLElement>("[aria-pressed=true]") ?? bar.querySelector<HTMLElement>("[data-on]") ?? bar.querySelector<HTMLElement>(`[data-wear="${worn()}"]`)!).focus({ preventScroll: true });
   });
   set();
 }

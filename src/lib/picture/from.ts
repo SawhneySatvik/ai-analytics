@@ -15,9 +15,9 @@ export function pictureOf(snap: Snapshot, period: Period = defaultPeriod()): Pic
   const dates = dateRange(period.from, period.to);
   const at = new Map(dates.map((d, i) => [d, i]));
   const models = new Map<string, { id: number; name: string; tokens: number; price: number; priced: boolean }>();
-  const days: ({ t: number; late: number; hours: number; by: Map<number, number> } | null)[] = dates.map(() => null);
+  const days: ({ t: number; known: number; late: number; hours: number; by: Map<number, number> } | null)[] = dates.map(() => null);
   const agents = new Set<string>();
-  const dayOf = (i: number) => (days[i] ??= { t: 0, late: 0, hours: 0, by: new Map() });
+  const dayOf = (i: number) => (days[i] ??= { t: 0, known: 0, late: 0, hours: 0, by: new Map() });
   const modelOf = (name: string) => {
     let m = models.get(name);
     if (!m) models.set(name, (m = { id: models.size, name, tokens: 0, price: 0, priced: false }));
@@ -37,6 +37,7 @@ export function pictureOf(snap: Snapshot, period: Period = defaultPeriod()): Pic
     const hour = new Date(m.ts).getHours();
     const [day, model] = add(i, m.modelLabel, t);
     day.hours |= 1 << hour;
+    day.known += t;
     if (isLate(hour)) day.late += t;
     model.price += m.cost;
     model.priced ||= m.priced;
@@ -56,7 +57,8 @@ export function pictureOf(snap: Snapshot, period: Period = defaultPeriod()): Pic
   const tokens = sorted.reduce((n, m) => n + m.tokens, 0);
   return {
     start: period.from,
-    days: days.map((d) => d && { t: d.t, late: d.late / d.t, hours: d.hours, by: sorted.map((m) => d.by.get(m.id) ?? 0) }),
+    // As on the cards: of what has an hour, and nothing where most of the day has none.
+    days: days.map((d) => d && { t: d.t, late: d.known * 2 < d.t ? 0 : d.late / d.known, hours: d.hours, by: sorted.map((m) => d.by.get(m.id) ?? 0) }),
     models: sorted.map((m) => ({ name: m.name, tokens: m.tokens, share: m.tokens / (tokens || 1), price: m.priced ? m.price : null })),
     agents: agents.size,
     tokens,

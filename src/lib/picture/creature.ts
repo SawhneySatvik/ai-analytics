@@ -3,6 +3,8 @@
 // a stripe for each model, a leg for each day of an ordinary week, and antennae as high
 // as the busiest day stands over an ordinary one.
 
+import { TOP_LEVEL } from "../cards/lettering";
+import { dayLevel } from "../cards/shared";
 import { clamp, type Pen } from "./pen";
 import type { PictureYear } from "./year";
 
@@ -23,18 +25,22 @@ export interface Traits {
 }
 
 const EPS = 1e-9;
+/**
+ * Worked out from what a link says too: three digits of the total, a day in steps, whether
+ * most of it was late, and how many models there were. Anything finer would be another animal here than on a card.
+ */
 export function traitsOf(y: PictureYear): Traits {
-  const used = y.days.flatMap((d) => (d ? [d.t] : [])).sort((a, b) => a - b);
+  const step = (t: number) => dayLevel(t, y.most || 1);
+  const used = y.days.flatMap((d) => (d ? [step(d.t)] : [])).sort((a, b) => a - b);
   const first = y.days.findIndex(Boolean);
   const total = used.reduce((a, b) => a + b, 0) || 1;
   return {
-    size: Math.log10(Math.max(1, y.tokens)),
-    night: y.days.reduce((n, d) => n + (d ? d.t * d.late : 0), 0) / total,
+    size: Math.log10(Math.max(1, Number(y.tokens.toPrecision(3)))),
+    night: y.days.reduce((n, d) => n + (d && d.late > 0.5 ? step(d.t) : 0), 0) / total,
     eyes: clamp(y.agents, 1, 3),
     teeth: clamp(y.models.length, 1, SKIN.length),
     legs: clamp(Math.round(y.active / Math.max(1, (y.days.length - first) / 7)), 1, 7),
-    peak: clamp(Math.round((y.most || 1) / (used[used.length >> 1] || 1)), 2, 7),
-    // All as high as each other, since a link does not say how much each was used. So it is the same animal on a card, in a link and here.
+    peak: clamp(Math.round(TOP_LEVEL / (used[used.length >> 1] || TOP_LEVEL)), 2, 7),
     stripes: y.models.length ? y.models.map(() => 1 / y.models.length) : [1],
   };
 }

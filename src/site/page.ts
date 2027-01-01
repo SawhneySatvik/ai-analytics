@@ -35,6 +35,6 @@ export function startPage(): void {
     // A year from a link does not say at which hours, so that edge stays somebody else's.
     if (year.days.some((d) => d?.hours)) setEdge(edgeOf(year));
     const glow = data.dataset.glow?.split(" ").map(Number);
-    build(show(canvas, year, { stage, grow: 0, ...(glow && { glow, dim: 0.7, walker: glow[0] }) }));
+    build(show(canvas, year, { stage, days: true, grow: 0, ...(glow && { glow, dim: 0.7, walker: glow[0] }) }));
   }
 }

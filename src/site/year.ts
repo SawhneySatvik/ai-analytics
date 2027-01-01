@@ -24,15 +24,25 @@ export function onYear(draw: Draw): void {
   draw(year(), now, false);
 }
 
+let offer = (): void => {};
+/** Called when the visitor's own year comes or goes, also while another one is shown and stays. */
+export function onOwn(f: () => void): void {
+  offer = f;
+  f();
+}
+
 /** It was forgotten, or reading it came to nothing. */
 export function dropOwn(): void {
   known.delete("own");
+  offer();
   if (now === "own") void showYear("ana");
-  else for (const draw of draws) draw(year(), now, false);
 }
 
 export async function showYear(id: Who, own?: PictureYear, rising = false): Promise<void> {
-  if (own) known.set(id, own);
+  if (own) {
+    known.set(id, own);
+    offer();
+  }
   if (!known.has(id)) {
     const all = (await import("../lib/landing/pictures.json")).default as unknown as Record<string, PackedYear>;
     for (const k of ["mia", "kai"] as const) known.set(k, unpack(all[k]));

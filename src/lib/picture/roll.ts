@@ -59,11 +59,12 @@ export function drawRoll(g: Pen, v: RollView): void {
     for (let q = 0; q < ROWS; q++) g.fillRect(v.x, v.y + 20 + q * row, v.w, Math.max(1, row - 1.6));
   }
   y.days.forEach((d, i) => {
-    const x = x0 + i * step;
+    // In a year of one day a hole is still a hole, and it is under the needle.
+    const w = Math.min(Math.max(1.5, step * 0.84), 40);
+    const x = x0 + i * step + Math.max(0, step * 0.42 - w / 2);
     if (!d || i / 7 > (v.weeks ?? 99) || x < v.x - step || x > v.x + v.w) return;
     const counts = model >= 0 ? (d.by?.[model] ?? 0) > 0 : !glow.size || glow.has(i);
     g.fillStyle = !counts ? v.rest : glow.has(i) || (i === Math.round(at ?? -1) && model < 0 && !glow.size) ? v.mark : v.hole;
-    const w = Math.max(1.5, step * 0.84);
     if (d.hours !== undefined) {
       for (let q = 0; q < ROWS; q++) if (d.hours & (1 << q)) g.fillRect(x, v.y + 20 + (ROWS - 1 - q) * row, w, Math.max(1, row - 1.6));
     } else {

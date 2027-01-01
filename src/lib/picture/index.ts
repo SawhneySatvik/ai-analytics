@@ -31,6 +31,8 @@ export interface Scene {
   glow?: readonly number[];
   dim?: number;
   model?: number;
+  /** Under an animal that has the paper to itself: its days, as bars in the ground. They are there too where a model can be chosen. */
+  days?: boolean;
   /** The day the mascot stands on, or null for no mascot. Left out, it is the busiest. */
   walker?: number | null;
   months?: boolean;
@@ -64,6 +66,8 @@ export function planFor(y: PictureYear): Plan {
 }
 
 const NARROW = 820;
+/** How wide the bar of a day is. In a year of one day it is still a bar. */
+const barOf = (step: number) => Math.min(Math.max(1.2, step * 0.8), 18);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The camera: where the first lot is and how large a unit is, before and after coming closer. */
@@ -108,6 +112,8 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
   const zoom = s.zoom ?? 0;
   const hero = s.stage === "hero" || s.wire;
   const narrow = w <= NARROW;
+  /** The day in view, also on the way from one to the next. */
+  const going = lerp(s.from?.[0] ?? focus, focus, s.from?.[1] ?? 1);
   const p = planFor(y);
 
   if (look.picture === "city") {
@@ -132,28 +138,30 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
     const close = 1 + zoom * (narrow ? 4 : 2.2);
     const pad = hero ? 30 : Math.min(16, w * 0.04);
     const center = s.anchor?.[0];
-    const at = zoom > 0 ? focus : s.walker === null ? null : typeof s.walker === "number" ? s.walker : top * out(s.settle ?? 1);
+    const at = zoom > 0 ? going : s.walker === null ? null : typeof s.walker === "number" ? s.walker : top * out(s.settle ?? 1);
     if (foot) {
       g.fillStyle = colors.panel;
       g.fillRect(0, h - 1, w, foot + 1);
     }
     drawRoll(g, { year: y, ...box, paper: colors.panel, hole: colors.bg, rest: m.side, track: m.dark ?? undefined, mark: colors.fg, weeks, model: s.model, glow: s.glow, at, zoom: close, center, months: s.months, pad });
     const step = ((w - 2 * pad) / y.days.length) * close;
-    const x0 = rollStart(w, pad, step, close, focus, center);
+    const x0 = rollStart(w, pad, step, close, going, center);
     return { k: 1, at: (day) => ({ x: x0 + day * step + step / 2, y: box.y + 18 }) };
   }
 
-  // Where a model can be chosen, the days are in the ground under it, so that none is behind it.
-  if (!hero && s.model !== undefined) {
+  // On a paper of its own the days are in the ground under it, so that none is behind it.
+  if (!hero && (s.days || s.model !== undefined)) {
+    const model = s.model ?? -1;
     const ground = Math.max(foot, 76);
     const step = (w - 16) / y.days.length;
     g.fillStyle = m.grid;
     g.fillRect(0, paper - ground, w, ground);
     y.days.forEach((d, i) => {
       if (!d || i / 7 > weeks) return;
-      g.fillStyle = s.model! < 0 ? colors.rest : d.by?.[s.model!] ? colors.spot : m.side;
+      g.fillStyle = model < 0 ? colors.rest : d.by?.[model] ? colors.spot : m.side;
       const t = Math.max(3, (d.t / (y.most || 1)) * (ground - 16));
-      g.fillRect(8 + i * step, paper - 8 - t, Math.max(1.2, step * 0.8), t);
+      const wide = barOf(step);
+      g.fillRect(8 + (i + 0.5) * step - wide / 2, paper - 8 - t, wide, t);
     });
     const size = 0.94 * (paper - ground);
     drawCreature(g, { year: y, x: 0, y: paper - ground - size, w, h: size, cap: 40, model: s.model, rise: out(clamp((s.grow ?? 1) * 1.6)), blink: s.blink, look: s.eyes });
@@ -163,7 +171,10 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
   // The creature stands on its year: a bar for every day, on the lower edge of the paper.
   const strip = hero ? lerp(narrow ? 40 : s.wire ? h * 0.3 : clamp(h * 0.09, 46, 84), h * 0.3, zoom) : 0;
   const pad = hero ? (narrow ? 8 : 24) : 0;
-  const step = (w - 2 * pad) / y.days.length;
+  // On a wide page the day that was asked for goes to where there are no words, as in a city.
+  const aside = narrow || !hero || s.wire ? 0 : zoom;
+  const step = ((w - 2 * pad) / y.days.length) * (1 + aside * 1.2);
+  const x0 = pad + aside * ((s.anchor?.[0] ?? 0.7) * w - pad - (going + 0.5) * step);
   const glow = new Set(s.glow);
   const walking = typeof s.walker === "number" || zoom > 0 || !!s.wire;
   const day = s.wire ? y.days.length * 0.14 : typeof s.walker === "number" && !zoom ? s.walker : focus;
@@ -178,8 +189,8 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
       g.fillStyle = glow.has(i) || (walking && !s.wire && !glow.size && i === Math.round(day)) ? colors.spot : glow.size ? m.side : colors.rest;
       const t = high(i);
       // A day that was asked for is as wide as it takes to be seen.
-      const wide = glow.has(i) ? Math.max(step * 0.8, 7 * zoom) : Math.max(1.2, step * 0.8);
-      g.fillRect(pad + (i + 0.5) * step - wide / 2, h - t, wide, t);
+      const wide = glow.has(i) ? Math.max(barOf(step), 7 * zoom) : barOf(step);
+      g.fillRect(x0 + (i + 0.5) * step - wide / 2, h - t, wide, t);
     });
   }
   const grown = clamp((s.grow ?? 1) * 1.6);
@@ -196,7 +207,7 @@ export function drawPicture(g: Pen, id: LookId, y: PictureYear, w: number, paper
   const half = size * 0.6 + 6;
   const stand = half * 2 < w ? clamp(x, half - bw / 2, w - half - bw / 2) : x;
   drawCreature(g, { year: y, x: stand, y: h - size - (walking ? under : 0), w: bw, h: size, cap: hero ? 60 : 40, model: s.model, rise: out(grown), blink: s.blink ?? (settle < 1 ? Math.sin(Math.PI * clamp(settle * 1.4 - 0.3)) : 0), look: s.eyes ?? (zoom ? [zoom, -zoom] : undefined) });
-  return { k: 1, at: (i) => ({ x: pad + (i + 0.5) * step, y: h - high(i) }) };
+  return { k: 1, at: (i) => ({ x: x0 + (i + 0.5) * step, y: h - high(i) }) };
 }
 
 export { busiest, type PictureYear } from "./year";
