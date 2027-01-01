@@ -1,0 +1,148 @@
+// Scene 3: a question is typed, the camera goes to the day that holds the answer, and its
+// building opens to show the exact words. What is asked and answered comes out of
+// agentmon itself, run on Ana's invented sessions (src/lib/landing/said.json).
+
+import gsap from "gsap";
+
+import { said, type SaidAnswer } from "../lib/landing/said";
+import { dayIndex } from "../lib/landing/words";
+import { calm, show, under, type Shown } from "./picture";
+import { example, year } from "./year";
+
+const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+
+export function asking(behind: Shown) {
+  const hold = $(".asked .hold");
+  const card = $("[data-said]");
+  const typed = $("[data-typed]");
+  const next = $<HTMLButtonElement>("[data-next]");
+  const say = $(".asked .say");
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-question]")];
+  const sky = calm.matches ? show($<HTMLCanvasElement>(".asked .own"), example, { stage: "hero", foot: 78 }) : behind;
+  let here = false;
+  let q = 0;
+  let n = 0;
+  let going: gsap.core.Timeline | null = null;
+  const day = (a: SaidAnswer) => dayIndex(example, a.date);
+  const answer = () => said.asked[q].answers[n];
+
+  /** The card stands on the building, wherever the camera has put it. */
+  const place = () => {
+    if (!here) return;
+    const at = sky.at(day(answer()));
+    const [w, h] = [card.offsetWidth, card.offsetHeight];
+    const wide = innerWidth > 820;
+    const highest = wide ? 20 : say.offsetTop + say.offsetHeight + 8;
+    const left = Math.max(16, Math.min(hold.clientWidth - w - 16, at.x - w * (wide ? 0.42 : 0.5)));
+    const top = Math.max(highest, at.y - h - (wide ? 40 : 18));
+    card.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
+    card.style.setProperty("--stem", `${Math.round(Math.max(18, Math.min(w - 18, at.x - left)))}px`);
+    card.style.setProperty("--drop", `${Math.max(0, Math.round(at.y - top - h))}px`);
+  };
+  const after = sky.after;
+  sky.after = (d) => (after(d), place());
+
+  const write = () => {
+    const a = answer();
+    const all = said.asked[q].answers.length;
+    $("[data-who]").textContent = a.who;
+    $("[data-of]").textContent = a.question ? `“${a.question}”` : "";
+    $("[data-of]").hidden = !a.question;
+    $("[data-quote]").textContent = a.quote;
+    $("[data-source]").textContent = a.source;
+    next.textContent = `Next answer (${n + 1} of ${all})`;
+    next.hidden = all < 2;
+  };
+  const mark = () => buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === q)));
+  const anchor = () => [innerWidth > 820 ? 0.72 : 0.5, 0.96] as const;
+
+  /** Go to an answer: from the whole city, or from the building before it. */
+  function visit(t: gsap.core.Timeline, from?: number): void {
+    const to = day(answer());
+    const glow = said.asked[q].answers.map(day);
+    const cam = { zoom: sky.scene().zoom ?? 0, dim: sky.scene().dim ?? 0, go: 0 };
+    sky.set({ walker: null, top: under(say), glow, anchor: anchor(), focus: to, from: from === undefined ? undefined : [from, 0] });
+    t.to(cam, {
+      zoom: 1,
+      dim: 1,
+      go: 1,
+      duration: 0.95,
+      ease: "power3.inOut",
+      onUpdate: () => sky.set({ zoom: cam.zoom, dim: cam.dim, from: from === undefined ? undefined : [from, cam.go] }),
+    });
+    t.add(() => {
+      write();
+      card.classList.add("open");
+      place();
+      const stem = card.style.getPropertyValue("--stem");
+      gsap.fromTo(card, { clipPath: `inset(100% calc(100% - ${stem} - 12px) 0px calc(${stem} - 12px))` }, { clipPath: "inset(0px 0px 0px 0px)", duration: 0.5, ease: "power4.out", onComplete: () => gsap.set(card, { clearProps: "clipPath" }) });
+    }, "-=0.12");
+  }
+  const close = () => card.classList.remove("open");
+
+  function ask(i: number): void {
+    going?.kill();
+    [q, n] = [i, 0];
+    mark();
+    close();
+    const text = said.asked[q].question;
+    if (calm.matches) return finished();
+    typed.textContent = "";
+    typed.classList.add("on");
+    const at = { n: 0 };
+    going = gsap.timeline();
+    going.to(at, { n: text.length, duration: text.length * 0.028, ease: "none", onUpdate: () => void (typed.textContent = text.slice(0, Math.round(at.n))) }, 0.15);
+    going.add(() => typed.classList.remove("on"), "+=0.1");
+    visit(going);
+  }
+
+  /** As it stands at the end, at once. */
+  function finished(): void {
+    here = true;
+    typed.textContent = said.asked[q].question;
+    sky.set({ walker: null, top: under(say), glow: said.asked[q].answers.map(day), anchor: anchor(), focus: day(answer()), zoom: 1, dim: 1 });
+    write();
+    card.classList.add("open");
+    place();
+  }
+
+  buttons.forEach((b, i) => b.addEventListener("click", () => ask(i)));
+  next.addEventListener("click", () => {
+    const from = day(answer());
+    n = (n + 1) % said.asked[q].answers.length;
+    if (calm.matches) return finished();
+    going?.kill();
+    close();
+    going = gsap.timeline();
+    visit(going, from);
+  });
+
+  return {
+    finished,
+    enter(): void {
+      if (here) return;
+      here = true;
+      if (year() !== example) sky.year(example);
+      sky.set({ grow: 1, settle: 1, lines: 1 });
+      ask(q);
+    },
+    leave(): void {
+      if (!here) return;
+      here = false;
+      going?.kill();
+      close();
+      const cam = { zoom: sky.scene().zoom ?? 0, dim: sky.scene().dim ?? 0 };
+      going = gsap.timeline().to(cam, {
+        zoom: 0,
+        dim: 0,
+        duration: 0.6,
+        ease: "power3.inOut",
+        onUpdate: () => sky.set({ zoom: cam.zoom, dim: cam.dim }),
+        onComplete: () => {
+          sky.set({ glow: undefined, walker: undefined, focus: undefined, from: undefined, top: under($(".yours .say")) });
+          if (year() !== example) sky.year(year());
+        },
+      });
+    },
+  };
+}

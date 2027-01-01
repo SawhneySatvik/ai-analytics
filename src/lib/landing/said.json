@@ -1,0 +1,136 @@
+{
+ "asked": [
+  {
+   "question": "Why did we drop Redis?",
+   "answers": [
+    {
+     "agent": "codex",
+     "source": "[codex 7f3a21, 14 Oct 16:20]",
+     "date": "2026-10-14",
+     "who": "You wrote to Codex",
+     "question": null,
+     "quote": "Then let's drop Redis. It is cold after every deploy, and Postgres is fast enough for 300 logins a day."
+    },
+    {
+     "agent": "claude",
+     "source": "[claude b21c9f, 20 Nov 10:03]",
+     "date": "2026-11-20",
+     "who": "Claude Code asked, and you answered",
+     "question": "Should the limit be kept in Redis or in Postgres?",
+     "quote": "Postgres. Redis has been gone since October, don't bring it back."
+    }
+   ],
+   "searched": "Searched 5 sessions from 25 May to 20 Nov: 3 of Claude Code, 1 of Codex, 1 of OpenCode."
+  },
+  {
+   "question": "Which time zone do we store orders in?",
+   "answers": [
+    {
+     "agent": "claude",
+     "source": "[claude 3c5e08, 25 May 11:40]",
+     "date": "2026-05-25",
+     "who": "You wrote to Claude Code",
+     "question": null,
+     "quote": "Two orders show up on the wrong day. Store every order in UTC, and use the shop's time zone only to show it."
+    },
+    {
+     "agent": "opencode",
+     "source": "[opencode d90b17, 16 Jul 09:12]",
+     "date": "2026-07-16",
+     "who": "You wrote to OpenCode",
+     "question": null,
+     "quote": "Show the opening hours in the visitor's own time zone. Orders stay in UTC, as they are."
+    }
+   ],
+   "searched": "Searched 5 sessions from 25 May to 20 Nov: 3 of Claude Code, 1 of Codex, 1 of OpenCode."
+  },
+  {
+   "question": "Who may cancel a paid order?",
+   "answers": [
+    {
+     "agent": "claude",
+     "source": "[claude 51fe6c, 30 Sept 14:06]",
+     "date": "2026-09-30",
+     "who": "Claude Code asked, and you answered",
+     "question": "Who may cancel an order that is already paid?",
+     "quote": "Only the shop owner. A customer writes to us first, because of the refund."
+    }
+   ],
+   "searched": "Searched 5 sessions from 25 May to 20 Nov: 3 of Claude Code, 1 of Codex, 1 of OpenCode."
+  }
+ ],
+ "briefs": {
+  "claude": {
+   "asked": "Add a discount code field to the checkout. Codes come from the coupons table.",
+   "from": "[claude 0f9b2c, 17 Dec 15:30]",
+   "then": "Round half up, not half to even. The key for the test shop is [removed: Anthropic key]",
+   "decided": [
+    "Should an expired code show an error, or be ignored?",
+    "Show an error"
+   ],
+   "changed": [
+    "src/discount.ts (added)",
+    "src/checkout.ts (edited)"
+   ],
+   "ran": [
+    "npm test",
+    "Tests 1 failed | 12 passed (13)"
+   ],
+   "left": "[to do] Show an error for an expired code"
+  },
+  "codex": {
+   "asked": "Add a discount code field to the checkout. Codes come from the coupons table.",
+   "from": "[codex 0f9b2c, 17 Dec 15:30]",
+   "then": "Round half up, not half to even. The key for the test shop is [removed: Anthropic key]",
+   "decided": [
+    "Should an expired code show an error, or be ignored?",
+    "Show an error"
+   ],
+   "changed": [
+    "src/discount.ts (added)",
+    "src/checkout.ts (edited)"
+   ],
+   "ran": [
+    "npm test",
+    "Tests 1 failed | 12 passed (13)"
+   ],
+   "left": "[to do] Show an error for an expired code"
+  },
+  "opencode": {
+   "asked": "Add a discount code field to the checkout. Codes come from the coupons table.",
+   "from": "[opencode 0f9b2c, 17 Dec 15:30]",
+   "then": "Round half up, not half to even. The key for the test shop is [removed: Anthropic key]",
+   "decided": [
+    "Should an expired code show an error, or be ignored?",
+    "Show an error"
+   ],
+   "changed": [
+    "src/discount.ts (added)",
+    "src/checkout.ts (edited)"
+   ],
+   "ran": [
+    "npm test",
+    "Tests 1 failed | 12 passed (13)"
+   ],
+   "left": "[to do] Show an error for an expired code"
+  }
+ },
+ "repeat": {
+  "typed": [
+   {
+    "text": "use pnpm, not npm",
+    "source": "[codex 29fb1d, 21 Oct 13:37]"
+   },
+   {
+    "text": "Please use pnpm here, not npm!",
+    "source": "[claude 2afc2e, 11 Nov 10:04]"
+   },
+   {
+    "text": "Use pnpm here, not npm.",
+    "source": "[claude 28fa0c, 5 Oct 09:20]"
+   }
+  ],
+  "line": "Use pnpm, not npm",
+  "says": "A line to copy into CLAUDE.md and AGENTS.md:"
+ }
+}

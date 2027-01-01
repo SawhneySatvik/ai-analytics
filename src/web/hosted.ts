@@ -5,14 +5,14 @@
 // Every try ends in something to see: numbers, how far it has got, or a sentence that
 // says what was found (lib/browser/finding.ts).
 
-import { collectEntries, collectUpload, handedOver, type Collected } from "../lib/browser/collect";
+import { collectEntries, collectUpload, type Collected, type handedOver } from "../lib/browser/collect";
 import { CLOSED, explain, namesOf, STOPPED, type Finding } from "../lib/browser/finding";
 import { forgetAll, keep, kept, mayRead } from "../lib/browser/idb";
 import { sourceLabel } from "../lib/models";
 import { joinSnapshots, onlySource } from "../lib/snapshot";
 import type { Snapshot } from "../lib/types";
 import { fromWire, toWire, type Wire } from "../lib/wire";
-import { current, set, type Data, type Reading } from "./data";
+import { current, set, type Data, type Reading } from "./state";
 import { where } from "./places";
 import type { Job, ReadableSource, Told } from "./reader";
 
@@ -175,8 +175,8 @@ export function readFiles(files: File[] | FileList): Promise<void> {
   });
 }
 
-export function readDropped(dt: DataTransfer): Promise<void> {
-  const { entries, files, handles } = handedOver(dt);
+/** What was dropped, as `handedOver` took it while the drop was still going on. */
+export function readDropped({ entries, files, handles }: ReturnType<typeof handedOver>): Promise<void> {
   const names = entries.length ? entries.map((e) => e.name) : files.map((f) => f.name);
   return work(namesOf(names) || "that", async (stopped) => {
     const known = await handles;

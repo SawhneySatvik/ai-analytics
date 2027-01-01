@@ -22,8 +22,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "gen:examples": "tsx scripts/gen-examples.ts",
+    "gen:pictures": "tsx scripts/gen-pictures.ts",
+    "gen:previews": "tsx scripts/gen-previews.ts",
+    "gen:said": "tsx scripts/gen-said.ts",
     "gen:prices": "node scripts/gen-prices.mjs",
-    "gen:type": "node scripts/gen-type.mjs"
+    "gen:type": "node scripts/gen-type.mjs",
+    "gen:fonts": "node scripts/gen-fonts.mjs"
   },
   "dependencies": {
     "next": "^16.5.3",
@@ -31,7 +35,15 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/anybody": "^6.0.2",
+    "@fontsource-variable/big-shoulders": "^6.0.4",
+    "@fontsource-variable/geologica": "^6.0.3",
+    "@fontsource-variable/hanken-grotesk": "^6.0.2",
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/onest": "^6.0.2",
+    "@fontsource/bagel-fat-one": "^6.0.1",
     "@fontsource/bricolage-grotesque": "^6.0.3",
+    "@fontsource/dela-gothic-one": "^6.0.1",
     "@fontsource/martian-mono": "^6.0.3",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
@@ -40,6 +52,8 @@
     "eslint": "^10.17.0",
     "eslint-config-next": "^16.5.3",
     "fontkit": "^2.0.4",
+    "gsap": "3.15.1",
+    "subset-font": "^2.10.0",
     "tsx": "^4.23.18",
     "typescript": "^5.7.3",
     "vitest": "^5.1.2"

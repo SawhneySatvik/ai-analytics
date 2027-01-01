@@ -20,7 +20,7 @@ const HTML = `<!doctype html>
 <style>${THEME_CSS}</style>
 <script>${THEME_SCRIPT}</script>
 <link rel="stylesheet" href="/app/app.css">
-<link rel="preload" href="/fonts/bricolage-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
 <script type="module" src="/app/app.js"></script>
 </head>
 <body>

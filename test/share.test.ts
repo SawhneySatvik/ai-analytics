@@ -5,7 +5,9 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { rng } from "../scripts/synth";
-import { encodeYear, MAX_CODE } from "@/lib/cards/code";
+import { decodeYear, encodeYear, MAX_CODE } from "@/lib/cards/code";
+import { pictureOfShared } from "@/lib/picture/from";
+import { pack, type PackedYear } from "@/lib/picture/year";
 import { linkContents } from "@/lib/share/contents";
 import { linkImage } from "@/lib/share/image";
 import { readLink, yearLink } from "@/lib/share/link";
@@ -24,7 +26,8 @@ describe("a shared page", () => {
   const two = sharePage([a, b]);
 
   it("asks for one thing, and the line it copies answers this very link", () => {
-    expect(one.html.match(/<button/g)).toHaveLength(2); // the second, for phones, sends the page to a computer
+    const main = one.html.slice(one.html.indexOf("<main"), one.html.indexOf("</main>"));
+    expect(main.match(/<button/g)).toHaveLength(2); // the second, for phones, sends the page to a computer
     expect(one.html).toContain("Put yours next to mine");
     expect(copied(one.html)).toContain(`npx -y agentmon@latest year --vs '${SITE_URL}/y/${a}'`);
     // On a match, the next person answers whoever made it.
@@ -43,7 +46,7 @@ describe("a shared page", () => {
     }
   });
 
-  it("runs only its own two scripts and loads nothing from elsewhere", () => {
+  it("runs only its own scripts and loads nothing from elsewhere", () => {
     for (const { html, headers } of [one, two, sharePage(["x"])]) {
       const policy = headers["content-security-policy"];
       const used = scripts(html);
@@ -52,10 +55,12 @@ describe("a shared page", () => {
       expect(policy).toContain(createHash("sha256").update(html.match(/<style>([\s\S]*?)<\/style>/)![1]).digest("base64"));
       expect(policy).toMatch(/^default-src 'none'/);
       expect(html).not.toMatch(/ on[a-z]+=| style=|<iframe|<form|javascript:/i);
-      expect(html).not.toMatch(/ src=|<link[^>]* href="(?:https?:)?\/\//);
+      for (const [, src] of html.matchAll(/ src="([^"]*)"/g)) expect(src).toMatch(/^\/(app\/looks\.js$|card\/)/);
+      expect(html).not.toMatch(/<link[^>]* href="(?:https?:)?\/\//);
+      expect(policy).not.toMatch(/unsafe|https?:|\*|connect-src|blob:/);
       // One way off the page, to the source code, and it does not carry the address along.
       const away = [...html.matchAll(/<a href="(https?:[^"]*)"/g)].map((m) => m[1]);
-      expect(away).toEqual([GITHUB_REPO]);
+      expect(new Set(away)).toEqual(new Set([GITHUB_REPO]));
       expect(headers["referrer-policy"]).toBe("no-referrer");
     }
   });
@@ -65,14 +70,20 @@ describe("a shared page", () => {
     expect(one.html.length).toBeLessThan(160_000);
   });
 
-  it("starts from the same drawing it ends with, so nothing jumps", () => {
-    for (const { html } of [one, two]) {
-      const paths = [...html.matchAll(/<path d="([^"]*)" data-from="([^"]*)"/g)];
-      expect(paths.length).toBeGreaterThan(2);
-      for (const [, to, from] of paths) {
-        const shape = (d: string) => d.replace(/-?[\d.]+/g, "n");
-        expect(shape(from)).toBe(shape(to));
+  it("draws the days that are in the link, and nothing else about anyone", () => {
+    for (const [{ html }, codes] of [[one, [a]], [two, [a, b]]] as const) {
+      const packed = [...html.matchAll(/<script type="application\/json" data-year="\w+">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]) as PackedYear);
+      const first = (y: { start: string }, z: { start: string }) => y.start.localeCompare(z.start);
+      const shown = packed.sort(first);
+      const inLink = codes.map((c) => JSON.parse(JSON.stringify(pack(pictureOfShared(decodeYear(c)!)))) as PackedYear).sort(first);
+      expect(packed).toHaveLength(codes.length);
+      for (const [i, s] of inLink.entries()) {
+        expect(shown[i]).toEqual(s);
+        // A link has no names of models, so neither has its picture.
+        expect(s.models.every(([name]) => name === "")).toBe(true);
       }
+      // For who has no script: the card that the link unfurls as.
+      expect(html).toMatch(/<noscript><img src="\/card\//);
     }
   });
 });

@@ -4,7 +4,7 @@
 // terminal's PNG, a browser and a link preview, with no font to find or install.
 // Run again only when a face, weight or character set changes: npm run gen:type
 //
-// Both faces are under the SIL Open Font License; the licences sit beside the
+// All faces are under the SIL Open Font License; the licences sit beside the
 // output and ship with it.
 
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,6 +24,10 @@ const FACES = [
   { name: "bold", package: "bricolage-grotesque", weight: 700, chars: LATIN, kern: true },
   { name: "text", package: "bricolage-grotesque", weight: 500, chars: LATIN, kern: true },
   { name: "mono", package: "martian-mono", weight: 400, chars: ASCII, kern: false },
+  // The headlines of the three posters, out of the site's own files (gen-fonts.mjs), where weight and width are settled.
+  { name: "dela", file: "dela", chars: [...ASCII, "’"], kern: true },
+  { name: "bagel", file: "bagel", chars: [...ASCII, "’"], kern: true },
+  { name: "anybody", file: "anybody", chars: [...ASCII, "’"], kern: true },
 ];
 
 /** Relative, integer path data that can be appended after any `M x y`. */
@@ -59,7 +63,8 @@ function outline(path) {
 }
 
 for (const face of FACES) {
-  const font = fontkit.create(readFileSync(join(pkg(face.package), "files", `${face.package}-latin-${face.weight}-normal.woff2`)));
+  const file = face.file ? join(root, "public", "fonts", `${face.file}.woff2`) : join(pkg(face.package), "files", `${face.package}-latin-${face.weight}-normal.woff2`);
+  const font = fontkit.create(readFileSync(file));
   const glyphs = {};
   for (const c of new Set(face.chars)) {
     const cp = c.codePointAt(0);
@@ -87,3 +92,4 @@ for (const face of FACES) {
 }
 copyFileSync(join(pkg("bricolage-grotesque"), "LICENSE"), join(out, "OFL-Bricolage-Grotesque.txt"));
 copyFileSync(join(pkg("martian-mono"), "LICENSE"), join(out, "OFL-Martian-Mono.txt"));
+for (const name of ["Dela-Gothic-One", "Bagel-Fat-One", "Anybody"]) copyFileSync(join(root, "public", "fonts", `OFL-${name}.txt`), join(out, `OFL-${name}.txt`));

@@ -1,7 +1,10 @@
 // Text as outlines. Measuring, fitting and wrapping use the same widths that are
 // drawn, so what fits here fits everywhere.
 
+import anybody from "./type/anybody.json";
+import bagel from "./type/bagel.json";
 import bold from "./type/bold.json";
+import dela from "./type/dela.json";
 import mono from "./type/mono.json";
 import text from "./type/text.json";
 
@@ -14,8 +17,8 @@ interface FaceData {
   glyphs: Record<string, [number, string]>;
 }
 
-const FACES = { bold, text, mono } as unknown as Record<Face, FaceData>;
-export type Face = "bold" | "text" | "mono";
+const FACES = { bold, text, mono, dela, bagel, anybody } as unknown as Record<Face, FaceData>;
+export type Face = "bold" | "text" | "mono" | "dela" | "bagel" | "anybody";
 
 export interface TextStyle {
   face: Face;

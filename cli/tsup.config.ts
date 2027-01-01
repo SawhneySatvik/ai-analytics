@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "tsup";
@@ -23,7 +23,7 @@ export default defineConfig({
   banner: { js: "#!/usr/bin/env node" },
   external: ["react", "react/*", "ink", "ink/*", "@resvg/resvg-wasm"],
   // The pages of `agentmon web`. The licence of everything that is copied into a bundle
-  // travels with it: the two open fonts the card lettering is drawn from, what measures
+  // travels with it: the open fonts of the pages and of the card lettering, what measures
   // the width of text, and what draws the pages.
   async onSuccess() {
     await buildWeb({ outdir: path.join(__dirname, "dist/web"), hosted: false });
@@ -31,6 +31,8 @@ export default defineConfig({
     for (const font of ["Bricolage-Grotesque", "Martian-Mono"]) {
       copyFileSync(path.resolve(__dirname, `../src/lib/cards/type/OFL-${font}.txt`), path.join(__dirname, `dist/licenses/OFL-${font}.txt`));
     }
+    const fonts = path.resolve(__dirname, "../public/fonts");
+    for (const text of readdirSync(fonts).filter((f) => f.endsWith(".txt"))) copyFileSync(path.join(fonts, text), path.join(__dirname, "dist/licenses", text));
     for (const name of ["string-width", "strip-ansi", "ansi-regex", "get-east-asian-width"]) {
       copyFileSync(path.join(__dirname, "node_modules", name, "license"), path.join(__dirname, `dist/licenses/MIT-${name}.txt`));
     }

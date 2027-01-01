@@ -1,0 +1,34 @@
+// Whose year the front page shows. Ana's comes with the page, the two other invented ones
+// when they are asked for, and the visitor's own once they have opened a folder.
+
+import { unpack, type PackedYear, type PictureYear } from "../lib/picture/year";
+
+export type Who = "ana" | "mia" | "kai" | "own";
+
+const ana = unpack(JSON.parse(document.getElementById("ana")!.textContent) as PackedYear);
+const known = new Map<Who, PictureYear>([["ana", ana]]);
+let now: Who = "ana";
+
+export const example = ana;
+export const who = () => now;
+export const year = () => known.get(now)!;
+
+/** `rising` while a folder is still being read, when the same year comes again a little fuller. */
+type Draw = (y: PictureYear, who: Who, rising: boolean) => void;
+const draws = new Set<Draw>();
+/** Called at once, and again whenever the year is another one. */
+export function onYear(draw: Draw): void {
+  draws.add(draw);
+  draw(year(), now, false);
+}
+
+export async function showYear(id: Who, own?: PictureYear, rising = false): Promise<void> {
+  if (own) known.set(id, own);
+  if (!known.has(id)) {
+    const all = (await import("../lib/landing/pictures.json")).default as unknown as Record<string, PackedYear>;
+    for (const k of ["mia", "kai"] as const) known.set(k, unpack(all[k]));
+  }
+  if (now === id && !own) return;
+  now = id;
+  for (const draw of draws) draw(year(), now, rising);
+}

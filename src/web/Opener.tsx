@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { handedOver } from "../lib/browser/collect";
 import { CLOSED } from "../lib/browser/finding";
 import { fmtBytes, fmtNum } from "../lib/format";
 import { sourceLabel } from "../lib/models";
@@ -163,7 +164,7 @@ export function DropAnywhere() {
     const drop = (e: DragEvent) => {
       e.preventDefault();
       setOver(false);
-      if (e.dataTransfer) void readDropped(e.dataTransfer);
+      if (e.dataTransfer) void readDropped(handedOver(e.dataTransfer));
     };
     addEventListener("dragover", on);
     addEventListener("dragleave", off);

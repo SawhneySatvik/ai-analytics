@@ -1,0 +1,74 @@
+{
+  "Onest": {
+    "file": "onest",
+    "weight": "400 700",
+    "bytes": 21664,
+    "fit": "105.4%",
+    "ascent": "92.0%",
+    "descent": "28.9%",
+    "gap": "0.0%"
+  },
+  "Hanken Grotesk": {
+    "file": "hanken",
+    "weight": "500",
+    "bytes": 10256,
+    "fit": "100.9%",
+    "ascent": "99.1%",
+    "descent": "30.0%",
+    "gap": "0.0%"
+  },
+  "Dela Gothic One": {
+    "file": "dela",
+    "weight": "400",
+    "bytes": 10644,
+    "fit": "129.3%",
+    "ascent": "89.7%",
+    "descent": "22.3%",
+    "gap": "0.0%"
+  },
+  "Geologica": {
+    "file": "geologica",
+    "weight": "300",
+    "bytes": 10400,
+    "fit": "105.5%",
+    "ascent": "92.4%",
+    "descent": "26.1%",
+    "gap": "0.0%"
+  },
+  "Instrument Sans": {
+    "file": "instrument",
+    "weight": "600",
+    "bytes": 13768,
+    "fit": "91.3%",
+    "ascent": "106.3%",
+    "descent": "27.4%",
+    "gap": "0.0%"
+  },
+  "Big Shoulders": {
+    "file": "shoulders",
+    "weight": "850",
+    "bytes": 10628,
+    "fit": "90.8%",
+    "ascent": "108.5%",
+    "descent": "23.6%",
+    "gap": "0.0%"
+  },
+  "Bagel Fat One": {
+    "file": "bagel",
+    "weight": "400",
+    "bytes": 18932,
+    "fit": "102.1%",
+    "ascent": "113.6%",
+    "descent": "28.2%",
+    "gap": "0.0%"
+  },
+  "Anybody": {
+    "file": "anybody",
+    "weight": "900",
+    "bytes": 8944,
+    "fit": "155.5%",
+    "ascent": "51.1%",
+    "descent": "15.4%",
+    "gap": "0.0%"
+  }
+}

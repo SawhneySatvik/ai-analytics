@@ -1,4 +1,5 @@
-// The front page: what it shows is counted, what it asks for works, and it stays light.
+// The front page: what it shows is counted, what it quotes is what agentmon says, what it
+// claims is true, and it can be read without a script.
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -6,78 +7,132 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { countExamples } from "../scripts/gen-examples";
+import { countPictures } from "../scripts/gen-pictures";
+import { askInvented, QUESTIONS } from "../scripts/gen-said";
 import { TEMPLATES } from "@/lib/cards";
-import { exampleCard, handleOf, PEOPLE, PICTURES, yearOf } from "@/lib/landing/people";
-import { landingImageAlt } from "@/lib/landing/image";
+import { exampleCard, handleOf, PEOPLE, yearOf } from "@/lib/landing/people";
 import { landingPage } from "@/lib/landing/page";
-import { GITHUB_REPO } from "../src/lib/links";
+import pictures from "@/lib/landing/pictures.json";
+import { PICTURES } from "@/lib/landing/posters";
+import { said } from "@/lib/landing/said";
+import { dayIndex, INVENTED } from "@/lib/landing/words";
+import { planFor } from "@/lib/picture";
+import { busiest, unpack, type PackedYear } from "@/lib/picture/year";
+import { PREVIEWS } from "@/lib/previews";
 import { SITE_URL } from "@/lib/site";
-import { PASTE_PROMPT } from "@/lib/tokenYear/prompt";
+import { LOOKS } from "@/lib/themes";
+import { GITHUB_REPO } from "../src/lib/links";
 
 const { html, headers, status } = landingPage();
-const all = (r: RegExp) => [...html.matchAll(r)].map((m) => m[1]);
+const all = (r: RegExp, from = html) => [...from.matchAll(r)].map((m) => m[1]);
+/** What someone reads, on one line. */
+const body = html.slice(html.indexOf("<main"));
+const words = body.replace(/<script[\s\S]*?<\/script>|<noscript>[\s\S]*?<\/noscript>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/\s+/g, " ");
 
-describe("the invented years", () => {
-  it("are what the invented logs add up to today", async () => {
+describe("the invented people", () => {
+  it("have the years that the invented logs add up to today", async () => {
     const counted = JSON.parse(JSON.stringify(await countExamples()));
     for (const p of PEOPLE) expect(counted[p.id], `${p.id}: run npm run gen:examples`).toEqual(yearOf(p.id));
   }, 30_000);
 
-  it("belong to nobody: every name says so, and so does every description", () => {
+  it("have pictures of those years, with the same totals as their Token Years", async () => {
+    expect(JSON.parse(JSON.stringify(await countPictures())), "run npm run gen:pictures").toEqual(pictures);
+    for (const id of ["ana", "mia"] as const) {
+      const y = unpack((pictures as unknown as Record<string, PackedYear>)[id]);
+      const { totals: { tokens, activeDays }, models } = yearOf(id);
+      expect([y.tokens, y.active, y.models.length]).toEqual([tokens, activeDays, models.length]);
+      expect(y.days.reduce((n, d) => n + (d?.t ?? 0), 0)).toBe(tokens);
+    }
+  }, 60_000);
+
+  it("say what agentmon says about their sessions, word for word", async () => {
+    expect(await askInvented(), "run npm run gen:said").toEqual(said);
+    expect(said.asked.map((q) => q.question)).toEqual(QUESTIONS);
+    // The key they typed is never on the page, only that one was taken out.
+    expect(words).toContain("removed: Anthropic key");
+    expect(html).not.toMatch(/sk-ant/);
+  }, 60_000);
+
+  it("are nobody: every name and every description says so", () => {
     for (const p of PEOPLE) {
       expect(handleOf(p.id)).toMatch(/^example_[a-z]{1,7}$/);
       for (const t of TEMPLATES) expect(exampleCard(p, t.id, "wide").alt).toMatch(/^An invented example\. /);
     }
-    expect(landingImageAlt(yearOf("ana"))).toMatch(/^An invented example\. /);
+    for (const label of ["This is Ana’s year, and Ana is invented", "the questions and the answers are invented", "Both replies were written for this page", "An example, not a recording", "Ana’s invented year", "These three are Ana’s, and Ana is invented", "everything they say on this page are invented"]) expect(words).toContain(label);
+    for (const { name } of INVENTED) expect(words).toContain(name);
   });
 
-  it("give three different types, so three differently coloured pages", () => {
-    expect(new Set(PEOPLE.map((p) => yearOf(p.id).type!.id)).size).toBe(PEOPLE.length);
+  it("have answers on days whose buildings are tall enough to stand in front of", () => {
+    const ana = unpack((pictures as unknown as Record<string, PackedYear>).ana);
+    const { buildings } = planFor(ana);
+    const top = buildings.find((b) => b.day === busiest(ana))!.h;
+    for (const { question, answers } of said.asked) for (const a of answers) {
+      const b = buildings.find((x) => x.day === dayIndex(ana, a.date));
+      expect(b && b.h / top, `${question} ${a.date}`).toBeGreaterThan(0.2);
+    }
   });
 });
 
 describe("the front page", () => {
-  it("opens with a card and the line to paste, before anything else", () => {
+  it("has ten scenes in the order they are told", () => {
     expect(status).toBe(200);
-    const at = (s: string) => html.indexOf(s);
-    expect(at("data-draw")).toBeGreaterThan(0);
-    expect(at("data-draw")).toBeLessThan(at('id="line"'));
-    expect(at('id="line"')).toBeLessThan(at("<h2"));
-    const line = html.match(/<p id="line">([\s\S]*?)<\/p>/)![1].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
-    expect(line).toBe(PASTE_PROMPT);
+    const heads = all(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/g, body).map((h) => h.replace(/<select[\s\S]*?<\/select>|<span [^>]*aria-hidden="true">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim());
+    expect(heads.slice(0, 10)).toEqual([
+      "Start in Claude Code. Finish in Codex.", "Every day you worked is a building.", "Your agents already know this. Now they can tell each other.", "Stop explaining your project twice.",
+      "Test your AI app with the agents you have.", "See where the tokens went.", "Try it on.", "Post it.", "Questions", "It stays on your computer.",
+    ]);
   });
 
-  it("can be played: every card of every person, each a picture we serve", () => {
-    for (const p of PEOPLE) for (const t of TEMPLATES) {
-      expect(all(/<figure id="([^"]+)"/g)).toContain(`${p.id}-${t.id}`);
-      expect(all(/<a href="#([^"]+)"/g)).toContain(`${p.id}-${t.id}`);
-    }
-    const asked = [...all(/<img [^>]*src="([^"]+)"/g), ...all(/srcset="([^"]+)"/g)];
-    expect(asked).toHaveLength((PEOPLE.length * TEMPLATES.length - 1) * 2);
-    for (const src of asked) expect(PICTURES.get(src.replace("/example/", ""))?.(), src).toMatch(/^<svg /);
+  it("can be read, and its commands copied, without a script", () => {
+    for (const command of ["npx agentmon", 'npx agentmon ask "why did we drop redis"', "npx agentmon handoff on", "npx agentmon handoff --to codex"]) expect(all(/<code[^>]*>([^<]*)<\/code>/g).map((c) => c.replace(/&quot;/g, '"'))).toContain(command);
+    for (const { asked } of [said]) expect(words).toContain(asked[0].answers[0].quote);
+    for (const l of LOOKS) expect(words).toContain(l.name);
+    // Whatever takes a script is taken away with it, by this one class.
+    expect(html).toContain('d.classList.add("js")');
+    expect(html).toContain("html:not(.js) .js-only{display:none}");
+    for (const src of all(/<noscript>[\s\S]*?(?:srcset|src)="([^"]+)"/g)) expect(PICTURES.has(src.replace("/example/", "")), src).toBe(true);
   });
 
-  it("loads no framework, and other cards only when they are near", () => {
-    expect(html).not.toMatch(/_next|<script [^>]*src=|<iframe|<form| on[a-z]+=| style=/);
-    expect(html.match(/<img /g)).toHaveLength(html.match(/<img loading="lazy"/g)!.length);
-    expect(html.length).toBeLessThan(200_000);
+  it("promises nothing that is not so", () => {
+    for (const no of [/subscription/i, /\blocal(ly)? (model|llm)/i, /models? (that )?(run|runs|running) (locally|on your)/i, /nothing (ever )?leaves/i, /\bmemory\b/i, /trusted by|loved by|join \d/i, /\bfastest\b|\bbest\b|#1/i, /rmmbr/i]) expect(words).not.toMatch(no);
+    expect(words).toContain("Only the address is on your computer: prompts go to the company behind the model and count against your plan.");
+    expect(words).toContain("Prices are at API list prices, not a bill.");
+    expect(words).toContain("A folder you open on this page is only counted. Its text is not searched here, only by the command.");
+    // Only these two answer at the test address unless someone turns on a third.
+    expect(words).toContain("Codex or OpenCode answers.");
   });
 
-  it("names its style and scripts in its policy", () => {
+  it("asks nobody else for anything", () => {
+    expect(html).not.toMatch(/_next|<iframe|<form (?!method="dialog")| on[a-z]+=| style=|https?:\/\/[^"]+\.(js|css|woff2?)/);
+    expect(new Set(all(/<a [^>]*href="(https?:[^"]*)"/g))).toEqual(new Set([GITHUB_REPO]));
+    for (const src of [...all(/<(?:img|script)[^>]* src="([^"]+)"/g), ...all(/srcset="([^"]+)"/g)]) expect(src).toMatch(/^\/(example|app)\//);
+    for (const src of all(/src="\/example\/([^"]+)"/g)) expect(PICTURES.get(src)?.(), src).toMatch(/^<svg /);
+    // No word of a log, and no more than a phone can take in at once.
+    expect(html.length).toBeLessThan(130_000);
+  });
+
+  it("names its style and scripts in its policy, and allows no others", () => {
     const policy = headers["content-security-policy"];
-    for (const s of [...all(/<script>([\s\S]*?)<\/script>/g), ...all(/<style>([\s\S]*?)<\/style>/g)]) {
-      expect(policy).toContain(createHash("sha256").update(s).digest("base64"));
-    }
-    expect(new Set(all(/<a href="(https?:[^"]*)"/g))).toEqual(new Set([GITHUB_REPO]));
+    for (const s of [...all(/<script>([\s\S]*?)<\/script>/g), ...all(/<style>([\s\S]*?)<\/style>/g)]) expect(policy).toContain(createHash("sha256").update(s).digest("base64"));
+    expect(policy).toMatch(/^default-src 'none'; /);
+    expect(policy).not.toMatch(/unsafe|https?:|\*|connect-src/);
+    // A folder is read in a worker of our own, and a poster is a picture made here.
+    expect(policy).toContain("img-src 'self' blob:; worker-src 'self'");
   });
 
-  it("can be found, and unfurls with a picture that exists", () => {
+  it("can be found, and unfurls in the look of its address with a picture that exists", () => {
     expect(html).not.toContain("noindex");
     expect(headers["x-robots-tag"]).toBeUndefined();
-    expect(html).toContain(`<link rel="canonical" href="${SITE_URL}/">`);
-    expect(html).toContain(`<meta property="og:image" content="${SITE_URL}/opengraph-image.png">`);
-    const png = readFileSync(join(__dirname, "..", "app", "opengraph-image.png"));
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
-    expect(png.equals(readFileSync(join(__dirname, "..", "app", "twitter-image.png")))).toBe(true);
+    const size = (file: string) => { const png = readFileSync(join(__dirname, "..", file)); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
+    for (const look of PREVIEWS) {
+      const page = landingPage(look).html;
+      expect(page).toContain(`<link rel="canonical" href="${SITE_URL}/">`);
+      expect(page).toContain(`<meta property="og:image" content="${SITE_URL}/preview/${look}.png">`);
+      expect(size(`public/preview/${look}.png`)).toEqual([1200, 630]);
+      // The rest is the same page: it takes its look from the address by itself.
+      expect(page.replaceAll(`/preview/${look}.png`, "/preview/model.png")).toBe(html);
+    }
+    // Where links that were posted before ask for it.
+    for (const file of ["opengraph-image.png", "twitter-image.png"]) expect(size(`app/${file}`)).toEqual([1200, 630]);
   });
 });

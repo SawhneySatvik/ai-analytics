@@ -1,177 +1,262 @@
-// The front page. It opens with a year you can play and the line that makes yours.
+// The front page: ten scenes, each with something that moves because it explains something.
 //
-// Three invented people, six cards each. A row of cards is an ordinary scrolling strip
-// that snaps, so a swipe, a wheel, the arrow keys and the links all work before, and
-// without, any script. Choosing a person is a radio button and a CSS rule. The Poster is
-// in the page itself and plays itself in; other cards are pictures, loaded when near.
+// All of it is here as plain HTML first, with its finished state as what is seen, so it can
+// be read and its commands copied without any script. src/site/main.ts then draws the
+// city and answers the controls, and src/site/scenes.ts, which comes later, moves it.
 
-import { SIZES, TEMPLATES, toShared } from "../cards";
-import { escapeXml as esc, mascot, MASCOT_H, MASCOT_W } from "../cards/frame";
-import { poster } from "../cards/poster";
+import { escapeXml as esc } from "../cards/frame";
 import { GITHUB_REPO } from "../links";
-import { DRAW_SCRIPT } from "../share/motion";
-import { action, colours, document, type Page } from "../share/shell";
+import { unpack, type PackedYear } from "../picture/year";
+import { PREVIEWS, type Preview } from "../previews";
+import { howToRead } from "../share/picture";
+import { command, document, foot, MARK, type Page } from "../share/shell";
 import { SITE_URL } from "../site";
-import { PASTE_PROMPT } from "../tokenYear/prompt";
-import { landingImageAlt } from "./image";
-import { exampleCard, handleOf, paletteOf, PEOPLE, pictureName, SHOWN, yearOf, type Person } from "./people";
+import { lookOf, LOOKS, type LookId } from "../themes";
+import pictures from "./pictures.json";
+import { POSTERS } from "./posters";
+import { said } from "./said";
+import { LANDING_STYLE } from "./style";
+import { AGENTS, dayText, INVENTED, modelRows, nameOf, sumOf } from "./words";
 
-const FIRST = PEOPLE[0].id;
+const ana = (pictures as unknown as Record<string, PackedYear>).ana;
+const year = unpack(ana);
 
-/** Marks the card in view, moves between cards, and stays on the same card when the person changes. */
-const STRIP_SCRIPT = `(function(){
-var calm=matchMedia("(prefers-reduced-motion: reduce)"),at=0;
-var people=Array.prototype.map.call(document.querySelectorAll(".person"),function(person){
-  var strip=person.querySelector(".strip"),links=person.querySelectorAll(".cards a");
-  var go=function(n,now){strip.scrollTo({left:n*strip.clientWidth,behavior:now||calm.matches?"auto":"smooth"})};
-  var mark=function(){
-    if(!strip.clientWidth)return;
-    at=Math.round(strip.scrollLeft/strip.clientWidth);
-    links.forEach(function(a,i){if(i===at)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current")});
-  };
-  strip.addEventListener("scroll",mark,{passive:true});
-  strip.addEventListener("click",function(){go((at+1)%links.length)});
-  links.forEach(function(a,i){a.addEventListener("click",function(e){e.preventDefault();go(i)})});
-  return {id:person.dataset.who,go:go,mark:mark};
+/** Nothing in it can end the script it is in. */
+const json = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
+
+/** A headline breaks where it is told to, so that it is as high in one typeface as in another. */
+const lines = (...l: string[]) => l.map((t) => `<span>${t}</span>`).join(" ");
+
+/** An agent's name in the headline is a control. Under it is an ordinary select, so keys and phones work as they always do. */
+const pick = (end: "from" | "to", chosen: string) =>
+  `<span class="pick"><span data-${end} aria-hidden="true">${nameOf(chosen)}</span><select class="js-only" data-pick="${end}" aria-label="${end === "from" ? "The agent you start in" : "The agent you finish in"}">${AGENTS.map((a) => `<option value="${a.id}"${a.id === chosen ? " selected" : ""}>${a.name}</option>`).join("")}</select><span class="off no-js">${nameOf(chosen)}</span></span>`;
+
+const openFolder = (kind = "") => `<a class="button${kind}" href="/spend" data-open>Open my folder</a>`;
+
+const HERO = `<section class="beat first" aria-labelledby="title">
+<div class="in say">
+<h1 id="title">${lines(`Start in ${pick("from", "claude")}.`, `Finish in ${pick("to", "codex")}.`)}</h1>
+<p class="lead">agentmon reads the sessions your coding agents already keep on your computer, so that the next one can carry on where the last one stopped.</p>
+<div class="do">${command("npx agentmon", "command")}${openFolder()}</div>
+</div>
+</section>`;
+
+const YOURS = `<section class="beat yours" id="year" aria-labelledby="year-title">
+<canvas class="own" aria-hidden="true"></canvas>
+<div class="in say">
+<h2 id="year-title">${lines("Every day", "you worked", "is a building.")}</h2>
+<div class="facts">
+<p class="lead"><span data-whose>This is Ana’s year, and Ana is invented:</span> <b data-sum>${sumOf(year)}</b>.</p>
+<p class="soft">${howToRead(year)}</p>
+</div>
+<div class="do">${openFolder(" main")}<p class="soft" data-promise>Your own days, read in this browser. Nothing is uploaded.</p><a class="button main" href="/spend" data-more-of hidden>See all of it</a><button class="button" type="button" data-forget hidden>Forget it</button></div>
+<div class="whose js-only">
+<fieldset class="set" data-people><legend class="off">Whose year</legend>${INVENTED.map((p, i) => `<label><input type="radio" name="who" value="${p.id}"${i ? "" : " checked"}><span>${p.name}<i>, ${p.about}</i></span></label>`).join("")}<label hidden data-own><input type="radio" name="who" value="own"><span>Yours</span></label></fieldset>
+</div>
+<div class="walk js-only">
+<label for="day">Walk through the year</label>
+<input id="day" type="range" min="0" max="${year.days.length - 1}" value="${year.days.length - 1}">
+<output for="day" data-day>${esc(dayText(year, year.days.length - 1))}</output>
+</div>
+<div class="reading" data-reading hidden><p role="status" data-far></p><progress max="1" aria-label="Reading your folder"></progress><button class="button" type="button" data-stop>Stop</button></div>
+</div>
+</section>`;
+
+const [first] = said.asked;
+const [answer] = first.answers;
+const ASK = `<section class="beat asked" id="ask" aria-labelledby="ask-title">
+<div class="hold">
+<canvas class="own" aria-hidden="true"></canvas>
+<div class="in say">
+<h2 id="ask-title">${lines("Your agents already", "know this. Now they", "can tell each other.")}</h2>
+<p class="typed" data-typed aria-hidden="true">${esc(first.question)}</p>
+<div class="questions js-only" role="group" aria-label="Questions">${said.asked.map((q, i) => `<button type="button" data-question="${i}" aria-pressed="${!i}">${esc(q.question)}</button>`).join("")}</div>
+<p class="soft">An example: Ana, the questions and the answers are invented.</p>
+</div>
+<figure class="said" data-said tabindex="-1">
+<div role="status">
+<figcaption data-who>${esc(answer.who)}</figcaption>
+<p class="of" data-of${answer.question ? "" : " hidden"}>${esc(answer.question ?? "")}</p>
+<blockquote data-quote>${esc(answer.quote)}</blockquote>
+<p class="source"><code data-source>${esc(answer.source)}</code></p>
+</div>
+<button class="js-only" type="button" data-next>Next answer</button>
+</figure>
+</div>
+</section>`;
+
+const ASK_NOTES = `<section class="in asking" aria-label="Asking your own sessions">
+${command('npx agentmon ask "why did we drop redis"')}
+<div>
+<p>It looks through this project’s sessions of Claude Code, Codex and OpenCode that are still on your computer, and gives you the exact words with the agent, the day and the session. It also says what it searched: “${esc(first.searched)}”</p>
+<p>It is off until you allow it for a project, because what an agent finds goes to the company behind its model. A folder you open on this page is only counted. Its text is not searched here, only by the command.</p>
+</div>
+</section>`;
+
+const { repeat } = said;
+/** A brief, as the next agent gets it. Every line is out of agentmon's own code (scripts/gen-said.ts). */
+const sheet = () => {
+  const b = said.briefs.claude;
+  const [before, secret] = b.then.split(/(?=\[removed: )/);
+  const line = (label: string, text: string, kind = "") => `<div${kind}><dt>${label}</dt><dd>${text}</dd></div>`;
+  return `<dl class="sheet" data-sheet>
+<div class="top-line"><dt>The brief</dt><dd><code data-brief-from>${esc(b.from)}</code></dd></div>
+${line("You asked", esc(b.asked))}
+${line("Then", `${esc(before)}<span class="bar" data-bar>${esc(secret.slice(1, -1))}</span>`)}
+${line("Decided", `${esc(b.decided[0])} <b>${esc(b.decided[1])}.</b>`)}
+${line("Changed", b.changed.map((c) => `<code>${esc(c)}</code>`).join("<br>"))}
+${line("Tests", `<code>${esc(b.ran[1])}</code>`)}
+${line("Left to do", esc(b.left.replace(/^\[to do\] /, "")), ' class="left"')}
+</dl>`;
+};
+
+const HANDOFF = `<section class="pass" id="handoff" aria-labelledby="handoff-title">
+<div class="hold">
+<div class="in head"><h2 id="handoff-title">${lines("Stop explaining", "your project twice.")}</h2><p class="lead">What you keep typing becomes one line. What one session did becomes a brief, and the next agent carries on.</p></div>
+<div class="in stage">
+<div class="again">
+<ul class="slips">${repeat.typed
+  .slice()
+  .reverse()
+  .map((t) => `<li><q>${esc(t.text)}</q><code>${esc(t.source)}</code></li>`)
+  .join("")}</ul>
+<p class="kept"><b>${esc(repeat.line)}</b><span>Typed in three sessions. agentmon finds it and offers the line. You put it in <code>CLAUDE.md</code> and <code>AGENTS.md</code>.</span></p>
+</div>
+<div class="carry">
+<div class="win" data-from-win><h3 data-from>${nameOf("claude")}</h3><p class="you">${esc(said.briefs.claude.asked)}</p><p>Rounding is half up now. One test still fails: an expired code is accepted.</p><p class="soft">17 Dec, 15:30. The session ends here.</p></div>
+${sheet()}
+<span class="carrier" aria-hidden="true"><i></i>${MARK}</span>
+<div class="win" data-to-win><h3 data-to>${nameOf("codex")}</h3><p class="got">The brief</p><p>An expired code has to show an error, and one test still fails for it. I start in src/checkout.ts.</p><p class="soft">This reply was written for this page.</p></div>
+</div>
+</div>
+</div>
+</section>
+<section class="in versus" aria-labelledby="versus-title">
+<h3 id="versus-title">The same request, the next morning</h3>
+<div class="two">
+<div><h4>Without the brief</h4><p class="you">Carry on with the discount codes.</p><p>Which discount codes do you mean? I don’t see earlier work on them. Where should the field go, where do the codes come from, and how do you want to round?</p></div>
+<div><h4>With the brief</h4><p class="you">Carry on with the discount codes.</p><p>The field is in, codes come from the coupons table, and rounding is half up. What is left: an expired code should show an error. One of 13 tests fails for that, so I start there.</p></div>
+</div>
+<p class="soft">Both replies were written for this page.</p>
+<div class="two how">
+<div>${command("npx agentmon handoff on")}<p>Handing over is off until you allow it, for each project, by typing its name in a terminal. Keys and passwords are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.</p></div>
+<div>${command("npx agentmon handoff --to codex", "to-command")}<p>Writes the brief from the log on your computer and starts <span data-to>${nameOf("codex")}</span> with it. No model writes it. The next agent sends it to the company behind its model. <a href="/guides">How each pair works</a></p></div>
+</div>
+</section>`;
+
+const CODE = `<span class="n">// npx agentmon serve</span>
+const client = new OpenAI({
+  baseURL: <mark>"http://127.0.0.1:4479/v1"</mark>,
+  apiKey: process.env.AGENTMON_KEY,
 });
-document.querySelectorAll("[name=who]").forEach(function(r){r.addEventListener("change",function(){
-  var n=at;
-  people.forEach(function(p){if(p.id===r.value){p.go(n,true);p.mark()}});
-})});
-})();`;
+const answer = await client.chat.completions.create({
+  model: "codex/gpt-5.5",
+  messages: [
+    { role: "user", content: "Name my coffee app." },
+  ],
+  stream: true,
+});`;
+export const EXAMPLE_ANSWER = "Second Cup, because nobody opens a coffee app before the first one.";
 
-const STYLE = `
-body{transition:background-color 260ms cubic-bezier(.23,1,.32,1)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px 0}
-.top a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none}
-.top nav{display:flex;gap:22px}
-.top nav a,.more a{text-decoration:underline;text-decoration-thickness:2px}
-.mark{gap:10px;font-size:20px}
-.mark svg{width:28px}
-.open{display:grid;gap:0 clamp(28px,3.4vw,52px);padding-block:clamp(8px,2vh,24px) 0}
-.open h1{margin:0}
-.open .facts{margin-top:18px}
-.stage{min-width:0;margin-inline:-16px}
-.who,.cards{margin-inline:16px}
-.who{border:0;padding:0;display:flex;flex-wrap:wrap;gap:0 20px;font-size:16px}
-.who legend{padding:0;float:left;line-height:44px}
-.who label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
-.who input{appearance:none;color:inherit;width:18px;height:18px;margin:0;border:2px solid currentColor;border-radius:50%;flex:none}
-.who input:checked{background:radial-gradient(currentColor 0 4px,transparent 4.6px)}
-.person{display:none}
-${PEOPLE.map((p) => `:has(#${p.id}:checked) [data-who=${p.id}]`).join(",")}{display:block}
-@supports not selector(:has(a)){[data-who=${FIRST}]{display:block}.who{display:none}}
-.strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;cursor:pointer}
-.strip::-webkit-scrollbar{display:none}
-.strip:focus-visible{outline-offset:0}
-.strip figure{flex:0 0 100%;margin:0;scroll-snap-align:start;scroll-snap-stop:always}
-.strip img{display:block;width:100%;height:auto;aspect-ratio:${SIZES.wide.w}/${SIZES.wide.h}}
-.strip svg{aspect-ratio:${SIZES.wide.w}/${SIZES.wide.h}}
-.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:0 10px;margin-top:4px}
-.cards a{display:block;padding:12px 0 12px;font-size:16px;line-height:1.2;text-decoration:none}
-.cards a::before{content:"";display:block;height:4px;margin-bottom:8px;border-radius:2px;background:currentColor;opacity:.28}
-.cards a:hover::before{opacity:.6}
-.cards a[aria-current]{font-weight:700}
-.cards a[aria-current]::before{opacity:1}
-.more{padding-top:clamp(44px,8vh,88px)}
-.more h2{font-size:clamp(24px,2.6vw,34px);line-height:1.1;letter-spacing:-.014em;margin:0 0 18px;max-width:24ch;text-wrap:balance}
-.more section+section{margin-top:clamp(40px,7vh,72px)}
-.more dl{display:grid;gap:22px clamp(28px,3.4vw,52px);margin:0}
-.more dt{font-weight:700;font-size:20px;line-height:1.3}
-.more dd{margin:4px 0 0;max-width:56ch}
-.more p{max-width:66ch}
-.more p+p{margin-top:12px}
-code{font:400 .84em/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
-@media (min-width:721px){.more dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:1000px){
-.open{grid-template-columns:minmax(0,25rem) minmax(0,1fr);grid-template-rows:auto auto 1fr}
-.stage{grid-column:2;grid-row:1/4;margin-inline:0 -4%}
-.who,.cards{margin-inline:4%}
-.open h1{font-size:clamp(40px,3.5vw,48px)}
-.open .do{margin-top:24px}
-.open .do button{width:100%}
-}
-@media (max-width:720px){
-.strip img,.strip svg{aspect-ratio:${SIZES.tall.w}/${SIZES.tall.h}}
-.cards{grid-template-columns:repeat(3,1fr)}
-.cards a{padding:8px 0 10px}
-.who small{display:none}
-.top nav{gap:16px;font-size:16px}
-}
-@media (max-width:350px){.mark{font-size:17px}.top nav{gap:12px;font-size:15px}}
-@media (prefers-reduced-motion:reduce){body{transition:none}}
-`;
+const SERVE = `<section class="serve" id="test-address" aria-labelledby="serve-title">
+<div class="in">
+<div class="words"><h2 id="serve-title">${lines("Test your AI app", "with the agents", "you have.")}</h2>
+<p class="lead">agentmon gives your app an address on your own computer that speaks like OpenAI’s API. Codex or OpenCode answers.</p>
+<p>It is for your own testing, and text only. Only the address is on your computer: prompts go to the company behind the model and count against your plan. The key is in <code>~/.agentmon/serve-token</code>.</p></div>
+<div class="term"><pre tabindex="0" aria-label="Code"><code>${CODE}</code></pre><button class="button js-only" type="button" data-run>Run it</button></div>
+</div>
+<div class="wire"><canvas aria-hidden="true"></canvas><i class="light" aria-hidden="true"></i><div class="window"><p data-answer>${esc(EXAMPLE_ANSWER)}</p><small>An example, not a recording</small></div></div>
+</section>`;
 
-/** The person's Poster, in both shapes, ready to play. */
-function opening(who: Person): string {
-  const both = SHOWN.map((size) =>
-    poster(toShared(yearOf(who.id), handleOf(who.id))!, size, "npx agentmon year", true).replace("<svg ", `<svg class="${size === "wide" ? "wide" : "narrow"}" data-draw `),
-  ).join("");
-  // Both say the same lines, and a line is long once it is drawn, so each is sent once.
-  const lines = [...both.matchAll(/<path transform="[^>]* d="([^"]*)"\/>/g)].map((m) => m[1]);
-  const shared = [...new Set(lines.filter((d, i) => lines.indexOf(d) !== i))];
-  return both
-    .replace(/<path (transform="[^>]*) d="([^"]*)"\/>/g, (path, rest, d) => (shared.includes(d) ? `<use href="#line${shared.indexOf(d)}" ${rest}/>` : path))
-    .replace(">", `><defs>${shared.map((d, i) => `<path id="line${i}" d="${d}"/>`).join("")}</defs>`);
-}
+const MODELS = `<section class="spent" id="models" aria-labelledby="models-title">
+<div class="in">
+<div class="words"><h2 id="models-title">${lines("See where", "the tokens went.")}</h2><p class="lead js-only">Choose a model, and the days it worked light up.</p></div>
+<canvas role="img" aria-label="The year, with the chosen model’s part of each day in color"></canvas>
+<div class="table"><table><caption data-table-of>Ana’s invented year</caption><thead><tr><th scope="col">Model</th><th scope="col">Tokens</th><th scope="col">List price</th></tr></thead><tbody data-rows>${modelRows(year)}</tbody></table>
+<button class="text js-only" type="button" data-all aria-expanded="false">Show all ${year.models.length} models</button>
+<p class="soft">Prices are at API list prices, not a bill. In your own year, a line says how much was counted from logs and how much only Claude Code reports.</p></div>
+</div>
+</section>`;
 
-function person(who: Person): string {
-  const figures = TEMPLATES.map((t) => {
-    const src = (size: (typeof SHOWN)[number]) => `/example/${pictureName(who.id, t.id, size)}`;
-    const inside =
-      who.id === FIRST && t.id === "poster"
-        ? opening(who)
-        : `<picture><source media="(max-width:720px)" srcset="${src("tall")}"><img loading="lazy" decoding="async" src="${src("wide")}" alt="${esc(exampleCard(who, t.id, "wide").alt)}"></picture>`;
-    return `<figure id="${who.id}-${t.id}">${inside}</figure>`;
-  });
-  return `<div class="person" data-who="${who.id}">
-<div class="strip" tabindex="0" role="group" aria-label="${who.name}'s six cards, side by side">${figures.join("")}</div>
-<nav class="cards" aria-label="${who.name}'s cards">${TEMPLATES.map((t, i) => `<a href="#${who.id}-${t.id}"${i ? "" : ' aria-current="true"'}>${t.name}</a>`).join("")}</nav>
-</div>`;
-}
+const small = (id: LookId) => {
+  const l = lookOf(id);
+  return `<button type="button" data-wear="${id}" data-look="${id}" aria-pressed="false"${l.lead ? ' class="lead-look"' : ""}><canvas aria-hidden="true"></canvas><span><b>${l.name}</b> ${l.about}</span></button>`;
+};
+const TRY = `<section class="try" id="looks" aria-labelledby="looks-title">
+<div class="in"><h2 id="looks-title">Try it on.</h2><p class="lead">Nine looks for the same year. Press one, and this whole site wears it.</p>
+<div class="nine js-only" role="group" aria-label="Looks">${LOOKS.map((l) => small(l.id)).join("")}</div>
+<p class="no-js">The looks are ${LOOKS.map((l) => l.name).join(", ")}. Changing them takes JavaScript.</p></div>
+</section>`;
 
-export function landingPage(): Page {
-  const first = yearOf(FIRST);
-  const paper = PEOPLE.map((p) => `:root:has(#${p.id}:checked){${colours(paletteOf(p.id))}}`).join("");
+const POST = `<section class="post" id="posters" aria-labelledby="posters-title">
+<div class="in"><div class="words"><h2 id="posters-title">Post it.</h2><p class="lead">Your year as a picture, in the style you like. It is drawn on your computer, and you see it before anyone else does.</p><a class="button" href="/year">Choose yours</a></div>
+<div class="wall">${POSTERS.map((p) => `<figure class="${p.id}"><img src="/example/${p.file}" width="${p.w}" height="${p.h}" alt="${esc(p.alt)}" loading="lazy">${p.id === "disc" ? '<canvas aria-hidden="true" hidden></canvas>' : ""}<figcaption><span><b>${p.name}</b> ${p.about}</span>${p.id === "disc" ? '<button class="button js-only" type="button" data-play aria-pressed="false">Play it</button>' : ""}</figcaption></figure>`).join("")}</div>
+<p class="soft">These three are Ana’s, and Ana is invented.</p></div>
+</section>`;
+
+const QA: [q: string, a: string][] = [
+  ["What does it read?", "The session logs that Claude Code, Codex and OpenCode already write on your computer, and the daily count that Claude Code keeps. It never reads a login. On this site, your browser reads only the folder you open."],
+  [
+    "What leaves my computer?",
+    `agentmon uploads nothing, and there is no account and no analytics. Text leaves only through an agent, when you ask for it: a brief goes to the company behind the agent that gets it, what an agent finds in your sessions goes to the company behind its model, and so does a prompt you send to the test address. A link to your year holds its totals, and whoever opens it passes them through this site’s host. <a href="${GITHUB_REPO}">The source is public.</a>`,
+  ],
+  ["Which agents does it work with?", "Claude Code, Codex and OpenCode, in every direction. A browser cannot open OpenCode’s database, so for that you need the command."],
+  ["What is in a handoff?", "About 2,000 tokens, made from the log: what you asked for in your words, what was decided, which files changed, how the tests ended, what failed and what is left. Each quote says where it is from, and you can open that place. What the log does not hold is listed as missing."],
+  ["Does it remember things about me?", "No. It looks things up in your sessions when you ask, and keeps nothing of what it found. It does keep counts, with the titles of sessions, so that your totals survive when an agent deletes its old logs."],
+  ["What does it cost?", "Nothing. It is open source and has no model of its own. A brief or an answer that an agent reads counts against your plan like anything else you give it."],
+  ["How do I remove it?", "<code>npx</code> installs nothing that runs by itself. What agentmon keeps is in the folder <code>~/.agentmon</code>: delete it, and its settings and counts are gone. If you added the MCP server, remove it with <code>claude mcp remove agentmon</code> or <code>codex mcp remove agentmon</code>. What this site counted is in your browser until you press “Forget it”."],
+];
+const QUESTIONS = `<section class="in answers" id="questions" aria-labelledby="questions-title">
+<h2 id="questions-title">Questions</h2>
+<div>${QA.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>
+</section>`;
+
+const END = `<section class="end" aria-labelledby="end-title">
+<div class="in say"><h2 id="end-title">${lines("It stays on", "your computer.")}</h2>
+<p class="lead">agentmon reads your logs where they are. It uploads nothing and has no account. What you hand to an agent goes to the company behind it, and only when you ask.</p>
+<div class="do">${command("npx agentmon")}${openFolder()}</div></div>
+<canvas aria-hidden="true"></canvas>
+</section>`;
+
+/** Getting a hidden folder open. Filled in for this kind of computer by src/site/yours.ts. */
+const OPENER = `<dialog id="opener" aria-labelledby="opener-title"><form method="dialog"><button class="close" aria-label="Close">×</button></form>
+<h2 id="opener-title">Open your logs</h2>
+<p>Claude Code and Codex each keep theirs in a hidden folder. Your browser reads it here, and nothing is uploaded.</p>
+<div class="do"><button class="button main" type="button" data-folder="claude">Open .claude</button><button class="button main" type="button" data-folder="codex">Open .codex</button></div>
+<div data-found role="status"></div>
+<div data-steps></div>
+<p class="soft">Or drag the folder onto this page. Something in the way? The <a href="/spend">dashboard</a> has other ways, and <code>npx agentmon web</code> finds the folders by itself, OpenCode’s too.</p>
+<input type="file" multiple hidden data-upload aria-label="Your .claude or .codex folder"></dialog>
+<div class="dropping" data-dropping hidden>Let go to build your city</div>`;
+
+const DESCRIPTION = "Carry work from Claude Code to Codex or OpenCode, ask what was decided in past sessions, and see your whole year as a city. Everything is read on your computer.";
+
+export function landingPage(look: Preview = PREVIEWS[0]): Page {
+  const body = `<main id="main">
+<div class="world" id="world">
+<div class="sky"><canvas id="sky" role="img" aria-label="Ana’s invented year as a city, a building for each day: ${sumOf(year)}"></canvas>${still("sky")}</div>
+${HERO}${YOURS}${ASK}
+</div>
+${ASK_NOTES}${HANDOFF}${SERVE}${MODELS}${TRY}${POST}${QUESTIONS}${END}
+</main>
+${OPENER}
+<script type="application/json" id="ana">${json(ana)}</script>
+${foot("Ana, Mia, Kai and everything they say on this page are invented. Their years are counted from invented logs by the code that counts real ones.", "Not made by or affiliated with Anthropic, OpenAI or OpenCode.")}`;
   const { html, headers } = document({
-    title: "Token Year: your year with coding agents, drawn from its days",
-    description: "Paste one line into Claude Code, Codex or OpenCode and get your year as cards to post. Counted from the logs on your computer. Running it uploads nothing.",
-    image: { url: `${SITE_URL}/opengraph-image.png`, alt: landingImageAlt(first) },
+    title: "agentmon: start in Claude Code, finish in Codex",
+    description: DESCRIPTION,
     url: `${SITE_URL}/`,
+    image: { url: `${SITE_URL}/preview/${look}.png`, alt: `Start in Claude Code. Finish in Codex. Under it an invented year as a city, a building for each day.` },
     listed: true,
-    style: `:root{${colours(paletteOf(FIRST))}}${paper}${STYLE}`,
-    scripts: [DRAW_SCRIPT, STRIP_SCRIPT],
-    body: `<header class="in top"><a class="mark" href="/"><svg viewBox="0 0 ${MASCOT_W} ${MASCOT_H}" aria-hidden="true">${mascot(0, 0, 1, "currentColor")}</svg>agentmon</a><nav aria-label="Site"><a href="/spend">Dashboard</a><a href="${GITHUB_REPO}">Source</a></nav></header>
-<main class="in">
-<div class="open">
-<h1>Your year with coding agents, drawn from its days</h1>
-<div class="stage">
-${PEOPLE.map(person).join("\n")}
-<fieldset class="who"><legend>Invented years:</legend>${PEOPLE.map((p, i) => `<label><input type="radio" name="who" id="${p.id}" value="${p.id}"${i ? "" : " checked"}><span><b>${p.name}</b><small>, ${p.about}</small></span></label>`).join("")}</fieldset>
-<script>${DRAW_SCRIPT}</script>
-<script>${STRIP_SCRIPT}</script>
-</div>
-<p class="facts">A Token Year is six cards about how you worked with Claude Code, Codex and OpenCode. Every bar is a day you worked. Yours are made from logs already on your computer.</p>
-${action("Copy the line that makes yours", PASTE_PROMPT)}
-</div>
-<div class="more">
-<section>
-<h2>What it reads, and where that goes</h2>
-<dl>
-<div><dt>It reads</dt><dd>The logs that Claude Code, Codex and OpenCode keep on your computer: when you worked, which model answered, how many tokens it took. Your messages are in those files too, but they stay there. No card or link has any of them.</dd></div>
-<div><dt>It uploads nothing</dt><dd>The cards are drawn on your computer. agentmon also keeps a small record there, in <code>~/.agentmon</code>, so your totals outlive the logs; it holds none of your messages. If your agent runs it, the totals it prints become part of that conversation, so they go to the company behind your agent, like anything else it reads.</dd></div>
-<div><dt>A link is up to you</dt><dd>Ask for one and you get an address that holds your days, your totals and a name if you gave one. Whoever opens it sees your year and can put theirs next to it. No account, no database.</dd></div>
-<div><dt>The figures are counted</dt><dd>Your agent writes the jokes. Every number is filled in by the tool, with the dates it counted from. Totals include tokens read again from cache, usually most of them. Claude Code deletes logs after 30 days by default. For days that are gone, agentmon adds what Claude Code itself reports, and the card says how much that is.</dd></div>
-</dl>
-</section>
-<section>
-<h2>Without an agent</h2>
-<p><code>npx agentmon@latest year</code> does the same in a terminal, with plainer jokes. It needs Node 22.15 or later.</p>
-<p>agentmon also has a dashboard for the rest of the year. <code>npx agentmon@latest web</code> opens it in your browser and <code>npx agentmon@latest</code> in your terminal, or you can <a href="/spend">look around it here</a>.</p>
-</section>
-</div>
-<footer><p>Ana, Leo and Mia are invented, and so are their logs. agentmon is free and open source, and is not made by Anthropic, OpenAI or OpenCode.</p></footer>
-</main>`,
+    style: LANDING_STYLE,
+    app: "site",
+    reads: true,
+    body,
   });
-  return { status: 200, html, headers: { ...headers, "referrer-policy": "strict-origin-when-cross-origin", "cache-control": "public, max-age=0, must-revalidate" } };
+  return { status: 200, html, headers };
+}
+
+/** For who has no script: the same year, drawn when the site was built. */
+function still(name: string): string {
+  return `<noscript><picture><source media="(prefers-color-scheme:dark)" srcset="/example/${name}-dark.svg"><img src="/example/${name}-model.svg" width="1440" height="560" alt="Ana’s invented year as a city, a building for each day"></picture></noscript>`;
 }
