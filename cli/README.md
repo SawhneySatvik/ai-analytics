@@ -118,7 +118,7 @@ npx agentmon@latest handoff              # a brief of the session you last typed
 npx agentmon@latest handoff --to codex   # the same, and start Codex with it
 ```
 
-Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to another agent" next to a session in `agentmon web`. The brief holds what you asked for, what was decided, files changed, commands and tests with how they ended, what failed, what is unfinished and git as it is now, in about 2,000 tokens. No model writes it. It reads sessions of Claude Code, Codex and OpenCode; the reader for Grok Build has not been tried on a real session.
+Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to another agent" next to a session in `agentmon web`. The brief holds what you asked for, what was decided, files changed, commands and tests with how they ended, what failed, what is unfinished and git as it is now, in about 2,000 tokens. No model writes it. In front of each quote is where it is from, such as `[claude 0f9b2c, 18 Dec 16:28]`, and `agentmon ask --open "claude 0f9b2c, 18 Dec 16:28"` shows that place. A question that was asked again in the same words stands there with both answers. It reads sessions of Claude Code, Codex and OpenCode; the reader for Grok Build has not been tried on a real session.
 
 **Handoffs are off until you allow them, for each project, by typing its name in a terminal.** The agent that gets a brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI. Keys, tokens, passwords and the values in your `.env` files are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.
 

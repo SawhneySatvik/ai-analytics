@@ -43,6 +43,8 @@ export const placeOf = (short: string, at: number, others: Iterable<number> = []
   !isTime(at) ? short : `${short}@${[...others].some((t) => hourOf(t) === hourOf(at) && dayOf(t) !== dayOf(at)) ? `${dayOf(at)}T` : ""}${hourOf(at)}`;
 
 export interface Reference {
+  /** the agent it names, as a printed source does */
+  agent: Agent | null;
   id: string;
   /** 2026-10-14, or 10-14 when it does not say the year */
   day: string | null;
@@ -54,12 +56,12 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 /** Reads `7f3a21@16:20`, `7f3a21@2026-10-14T16:20`, or a source as it is printed, brackets and all. */
 export function readReference(text: string): Reference | null {
   const t = text.trim();
-  const printed = /^\[?(?:(?:claude|codex|opencode|grok) )?([\w-]{6,})(?:, (?:(\d{1,2}) ([a-z]{3})[a-z]? (?:(\d{4}) )?(\d{1,2}:\d{2})|no time in the log))?\]?$/i.exec(t);
+  const printed = /^\[?(?:(claude|codex|opencode|grok) )?([\w-]{6,})(?:, (?:(\d{1,2}) ([a-z]{3})[a-z]? (?:(\d{4}) )?(\d{1,2}:\d{2})|no time in the log))?\]?$/i.exec(t);
   if (printed) {
-    const [, id, date, name, year, hour] = printed;
+    const [, agent, id, date, name, year, hour] = printed;
     const month = MONTHS.indexOf((name ?? "").toLowerCase()) + 1;
-    return hour && !month ? null : { id, day: hour ? `${year ? `${year}-` : ""}${two(month)}-${two(Number(date))}` : null, hour: hour?.padStart(5, "0") ?? null };
+    return hour && !month ? null : { agent: (agent?.toLowerCase() as Agent) ?? null, id, day: hour ? `${year ? `${year}-` : ""}${two(month)}-${two(Number(date))}` : null, hour: hour?.padStart(5, "0") ?? null };
   }
   const m = /^([\w-]{6,})(?:@(?:(\d{4}-\d{2}-\d{2})[T ])?(\d{1,2}:\d{2}))?$/.exec(t);
-  return m ? { id: m[1], day: m[2] ?? null, hour: m[3]?.padStart(5, "0") ?? null } : null;
+  return m ? { agent: null, id: m[1], day: m[2] ?? null, hour: m[3]?.padStart(5, "0") ?? null } : null;
 }

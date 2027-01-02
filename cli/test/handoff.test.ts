@@ -52,7 +52,8 @@ function inTerminal(args: string[], steps: object[], env: Record<string, string>
   });
   if (r.status !== 0) throw new Error(r.stderr);
   const { code, out } = JSON.parse(r.stdout) as { code: number | null; out: string };
-  return { code, text: Buffer.from(out, "base64").toString("utf8").replace(/\r\n/g, "\n") };
+  // macOS writes the return of a line break twice where the break falls on byte 1,024.
+  return { code, text: Buffer.from(out, "base64").toString("utf8").replace(/\r+\n/g, "\n") };
 }
 
 /** What has to be in the brief of the usual story, whoever wrote it. */

@@ -39,6 +39,8 @@ export interface Address {
   vs: string | null;
   /** A page over the page. */
   over: Over | null;
+  /** A place in a session, for `ask`: the start of its id and a time. */
+  at: string | null;
 }
 export const OVERS = ["coverage", "link", "keys", "add", "handoff", "ask"] as const;
 export type Over = (typeof OVERS)[number];
@@ -46,9 +48,9 @@ export type Over = (typeof OVERS)[number];
 export const HOME: Address = {
   section: "year",
   range: "all", days: null, agent: null, who: "all", model: null, project: null, measure: "cost", demo: false,
-  by: "model", sort: null, find: "", open: null, year: null, card: null, size: null, vs: null, over: null,
+  by: "model", sort: null, find: "", open: null, year: null, card: null, size: null, vs: null, over: null, at: null,
 };
-const SHOWN = ["by", "sort", "find", "open", "year", "card", "size", "vs", "over"] as const;
+const SHOWN = ["by", "sort", "find", "open", "year", "card", "size", "vs", "over", "at"] as const;
 
 /** What the old dashboard's pages became. Also used by the hosted site's redirects. */
 export const MOVED: Record<string, SectionId> = {
@@ -87,6 +89,7 @@ export function parseAddress(path: string, hash: string): Address {
     size: text("size"),
     vs: q.get("vs")?.slice(0, 4000) || null,
     over: oneOf<Over | "">(q.get("over"), OVERS, "") || null,
+    at: q.get("at")?.match(/^[\w-]{6,80}(?:@(?:\d{4}-\d\d-\d\dT)?\d\d:\d\d)?$/)?.[0] ?? null,
   };
 }
 
@@ -111,7 +114,7 @@ export function formatAddress(a: Address): string {
 export function moved(a: Address, change: Partial<Address>): Address {
   const other = change.section !== undefined && change.section !== a.section;
   const shown = other ? Object.fromEntries(SHOWN.map((k) => [k, HOME[k]])) : {};
-  return { ...a, ...shown, ...change };
+  return { ...a, ...shown, ...("over" in change ? { at: null } : {}), ...change };
 }
 
 export const NO_FILTERS = { range: "all", days: null, agent: null, who: "all", model: null, project: null } as const satisfies Partial<Address>;

@@ -167,7 +167,8 @@ export function envValues(file: string): string[] {
  * text, since "Database password:" is what says that "hunter22" is one.
  */
 export function cleanAnswer(question: string, answer: string, clean: (text: string) => string): { question: string; answer: string } {
-  const asked = clean(question);
+  const asked = clean(question).trimEnd();
   const both = clean(`${question}\n${answer}`);
-  return { question: asked, answer: both.startsWith(`${asked}\n`) ? both.slice(asked.length + 1) : mark("value") };
+  const rest = both.startsWith(asked) ? /^[^\S\n]*(?:\n([\s\S]*))?$/.exec(both.slice(asked.length)) : null;
+  return { question: asked, answer: rest ? (rest[1] ?? "") : mark("value") };
 }

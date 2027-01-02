@@ -521,6 +521,30 @@ describe("secrets", () => {
     const r = await ask("console opens");
     expect(quotes(r)).toEqual(["The console opens with [removed: value from .env]"]);
     expect(JSON.stringify(await (await load()).openPlace(shop, r.answers[0].open))).not.toContain("plainword7");
+    const { brief } = await (await import("@/lib/handoff")).handoff(shop, { id: id(1) });
+    expect(brief.text).toContain("The console opens with [removed: value from .env]");
+  });
+
+  it("are known however many sessions the project has", async () => {
+    const tree = join(shop, "src/one/two/three");
+    mkdirSync(tree, { recursive: true });
+    writeFileSync(join(tree, ".env"), "ADMIN_PASSWORD=plainword7\n");
+    const old = writeClaude(home, { ...talk(1, OCT, { ask: "The console opens with plainword7" }), cwd: tree });
+    utimesSync(old, new Date(OCT), new Date(OCT));
+    for (let n = 2; n < 210; n++) writeClaude(home, talk(n, OCT + DAY, { ask: `Go ${n}` }));
+    await allow();
+    const r = await ask("console opens");
+    expect(quotes(r)).toEqual(["The console opens with [removed: value from .env]"]);
+    expect(JSON.stringify(await (await load()).openPlace(shop, r.answers[0].open))).not.toContain("plainword7");
+  });
+
+  it("are gone from a command and from what it printed", async () => {
+    writeFileSync(join(shop, ".env"), "ADMIN_PASSWORD=plainword7\n");
+    writeClaude(home, talk(1, OCT, { ask: "Deploy" }, { run: `./deploy.sh --key ${key} --as plainword7`, exit: 1, out: `denied for plainword7\nkey ${key} is not known` }));
+    await allow("handoff");
+    const place = await (await load()).openPlace(shop, `${id(1).slice(0, 6)}@16:21`, { now: NOW });
+    expect(place.said.find((s) => s.here)!.text).toMatch(/^\.\/deploy\.sh --key \[removed: [^\]]+\] --as \[removed: value from \.env\]\n/);
+    expect(JSON.stringify(place)).not.toMatch(/plainword7|sk-ant-api03-/);
   });
 
   it("leave nothing of ours to find in their place", async () => {
@@ -602,6 +626,107 @@ describe("one place", () => {
     expect((await openPlace(shop, `${id(1).slice(0, 6)}@16:20`)).said).toHaveLength(3);
   });
 
+  it("shows of what ran only what a brief can quote, whatever is allowed", async () => {
+    const t = talk(1, OCT,
+      { ask: "Look at the customers" },
+      { run: "cat customers.csv", exit: 0, out: "Jane Doe,PRIVATE-NOTE" },
+      { run: "npm test", exit: 0, out: "PRIVATE-LINE of a test\nTests  12 passed (12)" },
+      { run: "node send.js", exit: 1, out: `PRIVATE-START\n${"line\n".repeat(900)}Error: no such address` },
+      { run: "npm run lint", exit: 1, out: "1 problem" },
+      { run: "npm run lint", exit: 0, out: "0 problems" },
+      { say: "All done" },
+    );
+    writeClaude(home, t);
+    for (const what of ["handoff", "ask"] as const) {
+      await allow(what);
+      const { openPlace } = await load();
+      const at = (minute: number) => openPlace(shop, `${id(1).slice(0, 6)}@16:2${minute}`, { now: NOW });
+      await expect(at(1), what).rejects.toThrow("Nothing that can be shown was said or run at 16:21 in that session");
+      expect((await at(2)).said.find((s) => s.here)).toMatchObject({ who: "command", exit: 0, text: "npm test\nTests  12 passed (12)" });
+      const failed = (await at(3)).said.find((s) => s.here)!;
+      expect(failed.text).toMatch(/^node send\.js\n/);
+      expect(failed.text.endsWith("Error: no such address")).toBe(true);
+      // The last run of a check is the one that a brief has.
+      await expect(at(4), what).rejects.toThrow("Nothing that can be shown");
+      const all = JSON.stringify(await Promise.all([0, 2, 3, 5, 6].map(at)));
+      expect(all, what).not.toMatch(/PRIVATE|customers\.csv/);
+      const { brief } = await (await import("@/lib/handoff")).handoff(shop, { tokens: 20_000 });
+      expect(brief.text).not.toMatch(/PRIVATE|customers\.csv/);
+    }
+  });
+
+  it("shows the agent's summary only while a brief would", async () => {
+    const replies = (n: number) => Array.from({ length: n }, (_, i) => [{ ask: `More ${i}` }, { say: `Did ${i}` }]).flat();
+    for (const [n, shown] of [[2, true], [3, false]] as const) {
+      const file = writeClaude(home, talk(n, OCT, { ask: "Start" }, { say: "Started" }));
+      const sum = { type: "user", isCompactSummary: true, message: { role: "user", content: "THE-SUMMARY" }, uuid: "s-1", parentUuid: "c-1", timestamp: new Date(OCT + 2 * 60_000).toISOString(), cwd: shop, sessionId: id(n) };
+      appendFileSync(file, lines(sum, ...claudeRows(talk(n, OCT + 3 * 60_000, ...replies(n)), "s-1", "d")));
+      await allow("handoff");
+      const { brief } = await (await import("@/lib/handoff")).handoff(shop, { id: id(n) });
+      expect(brief.text.includes("THE-SUMMARY"), `${n}`).toBe(shown);
+      const place = (await load()).openPlace(shop, `${id(n).slice(0, 6)}@16:22`, { now: NOW });
+      if (shown) expect((await place).said.find((s) => s.here)).toMatchObject({ who: "summary", text: "THE-SUMMARY" });
+      else await expect(place).rejects.toThrow("Nothing that can be shown");
+    }
+  });
+
+  it("has the start and the end of what is long, since a brief quotes both", async () => {
+    const long = (name: string) => `${name}-START ${"word ".repeat(6000)}${name}-END`;
+    const script = `cat > big.ts <<'EOF'\n${"const a = 1;\n".repeat(400)}EOF\nnpm test`;
+    writeClaude(home, talk(1, OCT, { ask: long("GOAL") }, { run: script, exit: 1, out: "Tests  1 failed (1)" }, { say: long("REPLY") }));
+    await allow("handoff");
+    const { brief } = await (await import("@/lib/handoff")).handoff(shop);
+    const { openPlace } = await load();
+    const here = async (minute: number) => (await openPlace(shop, `${id(1).slice(0, 6)}@16:2${minute}`, { now: NOW })).said.find((s) => s.here)!.text;
+    for (const words of ["GOAL-START", "GOAL-END", "npm test", "REPLY-START", "REPLY-END"]) expect(brief.text).toContain(words);
+    const [goal, ran, reply] = await Promise.all([0, 1, 2].map(here));
+    expect([goal, ran, reply].map((t) => [t.includes("-START"), t.includes("-END"), t.includes("npm test"), t.length < 13_000])).toEqual([[true, true, false, true], [false, false, true, true], [true, true, false, true]]);
+  });
+
+  it("is not as long as a book, however much ran in one minute", async () => {
+    const steps = Array.from({ length: 200 }, (_, i) => ({ run: `npm run check${i} && npm test -- part${i}`, exit: 1, out: `${"x".repeat(900)}\n${i} failed` }));
+    const rows = claudeRows(talk(1, OCT, { ask: "Check it all" }, ...steps)).map((r) => ({ ...r, timestamp: new Date(OCT).toISOString() }));
+    const file = writeClaude(home, talk(1, OCT, { ask: "x" }));
+    writeFileSync(file, lines(...rows));
+    await allow("handoff");
+    const place = await (await load()).openPlace(shop, `${id(1).slice(0, 6)}@16:20`, { now: NOW });
+    expect(place.said.reduce((n, s) => n + s.text.length, 0)).toBeLessThan(40_000);
+    expect(place.said[0].text).toBe("Check it all");
+    expect(place.cut).toBeGreaterThan(100);
+    expect((await import("@/lib/ask/text")).placeText(place, "person")).toContain(`${place.cut} more commands of that minute are left out.`);
+  });
+
+  it("is what was said, when something else ran at that time of another day", async () => {
+    writeClaude(home, talk(1, OCT, { run: "npm test", exit: 1, out: "1 failed" }));
+    const file = writeClaude(home, talk(1, OCT, { ask: "Start" }, { run: "npm test", exit: 1, out: "1 failed" }));
+    appendFileSync(file, lines(...claudeRows(talk(1, OCT + DAY + 60_000, { ask: "We drop redis because memory costs" }), "c-2", "d")));
+    await allow();
+    const [a] = (await ask("redis memory")).answers;
+    const { openPlace } = await load();
+    const place = await openPlace(shop, a.open, { now: NOW });
+    expect(place.said.find((s) => s.here)!.text).toBe("We drop redis because memory costs");
+    // And what ran at that minute is named with its day, so that it can be told apart.
+    for (const s of place.said) expect((await openPlace(shop, s.open, { now: NOW })).said.find((x) => x.here)!.text, s.open).toBe(s.text);
+  });
+
+  it("is in the year that a day without one means, in a session that went on for longer", async () => {
+    const year = new Date(2025, 9, 14, 16, 20).getTime();
+    appendFileSync(writeClaude(home, talk(1, year, { ask: "Kafka, last year" })), lines(...claudeRows(talk(1, OCT, { ask: "Kafka, this year" }), "c-0", "d")));
+    await allow();
+    const { openPlace } = await load();
+    for (const a of (await ask("kafka")).answers) expect((await openPlace(shop, a.source, { now: NOW })).said.find((s) => s.here)!.text, a.source).toBe(a.quote);
+  });
+
+  it("is in the session of the agent that the source names", async () => {
+    writeClaude(home, talk(1, OCT, { ask: "From Claude Code" }));
+    writeCodex(home, talk(1, OCT, { ask: "From Codex" }));
+    await allow();
+    const { openPlace } = await load();
+    const short = id(1).slice(0, 8);
+    for (const [agent, text] of [["claude", "From Claude Code"], ["codex", "From Codex"]]) expect((await openPlace(shop, `[${agent} ${short}, 14 Oct 16:20]`, { now: NOW })).said[0].text).toBe(text);
+    await expect(openPlace(shop, `${short}@16:20`, { now: NOW })).rejects.toThrow(/Say which agent it is from: "(?:claude|codex) [^"]+, 14 Oct 16:20" or "(?:claude|codex) [^"]+"/);
+  });
+
   it("names no message when there is no time to find one by", async () => {
     writeClaude(home, REDIS);
     await allow();
@@ -624,7 +749,7 @@ describe("one place", () => {
     }
     await expect(openPlace(shop, "last week")).rejects.toThrow("A place looks like 7f3a21@16:20");
     await expect(openPlace(shop, "ffffff@16:22")).rejects.toThrow("No session of this project starts with ffffff");
-    await expect(openPlace(shop, `${short}@03:00`)).rejects.toThrow("Nothing was said at 03:00 in that session");
+    await expect(openPlace(shop, `${short}@03:00`)).rejects.toThrow("Nothing that can be shown was said or run at 03:00 in that session. Without the time you get its beginning: agentmon ask --open");
   });
 
   it("gets a longer id when two begin alike, and a day when a minute came twice", async () => {

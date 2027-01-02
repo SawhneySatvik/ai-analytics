@@ -11,9 +11,9 @@ import { projectDisplayName } from "../lib/projectPath";
 import { plural } from "../lib/tokenYear/words";
 import type { SessionRecord } from "../lib/types";
 import { look as lookAt } from "../lib/view";
-import { briefLines, inFolder, quoted, reaches, TAKERS, type Taker } from "./brief";
+import { briefLines, inFolder, placeIn, quoted, reaches, TAKERS, type Taker } from "./brief";
 import { askLocal, passQuestion } from "./local";
-import { go, leave, useShown } from "./nav";
+import { go, leave, To, useShown } from "./nav";
 import { CopyThis, Dialog, Icon, Mascot, Segmented } from "./parts";
 import { system } from "./places";
 
@@ -44,7 +44,7 @@ async function askForBrief(id: string): Promise<Asked> {
   return { state: "failed", message: r.message };
 }
 
-/** Everything in it is text. What was taken out is a black bar with its name on it. Under it, how much of it is out of sight. */
+/** Everything in it is text. What was taken out is a black bar with its name on it, and a source opens its place. Under it, how much of it is out of sight. */
 function Slip({ text, at }: { text: string; at: number }) {
   const lines = useMemo(() => briefLines(text), [text]);
   const slip = useRef<HTMLDivElement>(null);
@@ -70,7 +70,17 @@ function Slip({ text, at }: { text: string; at: number }) {
         {lines.map((l, i) => (
           // Not <p>: selected by hand, those would come with empty lines between them.
           <div key={i} data-kind={l.kind}>
-            {l.parts.map((part, n) => (n % 2 ? <mark key={n}>{part}</mark> : part))}
+            {l.parts.map((part, n) =>
+              n % 2 === 0 ? (
+                part
+              ) : l.kind === "quote" ? (
+                <mark key={n}>{part}</mark>
+              ) : (
+                <To key={n} to={{ over: "ask", at: placeIn(part) }} title="Show this place in its session">
+                  {part}
+                </To>
+              ),
+            )}
             {"\n"}
           </div>
         ))}

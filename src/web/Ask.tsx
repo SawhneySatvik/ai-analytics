@@ -11,9 +11,9 @@ import { fmtDate, plural } from "../lib/tokenYear/words";
 import type { Source } from "../lib/types";
 import { look } from "../lib/view";
 import { codeOf } from "./address";
-import { inFolder, pieces, reaches } from "./brief";
+import { inFolder, pieces, projectAt, reaches } from "./brief";
 import { askLocal, takeQuestion, type Refused } from "./local";
-import { go, leave, useShown } from "./nav";
+import { go, leave, To, useShown } from "./nav";
 import { CopyThis, Dialog, Icon, Mascot, Select } from "./parts";
 import { system } from "./places";
 
@@ -21,6 +21,8 @@ const WINDOWS = system === "windows";
 const LOOK_AGAIN = 2000;
 
 type Who = "person" | "answer" | "plan" | "agent";
+/** What a brief quotes besides, which is never searched. */
+type Did = "command" | "summary" | "error";
 interface Spot {
   agent: Agent;
   session: string;
@@ -50,13 +52,26 @@ interface Answers {
 interface PlaceIn {
   before: number;
   after: number;
-  said: (Spot & { who: Who; question: string | null; text: string; here: boolean })[];
+  left: number;
+  cut: number;
+  agent: Agent;
+  session: string;
+  said: (Spot & { who: Who | Did; question: string | null; text: string; exit: number | null; here: boolean })[];
 }
 
 const agentLabel = (a: Agent) => (a === "grok" ? "Grok Build" : sourceLabel(a as Source));
 const day = (at: string | null) => (at ? fmtDate(new Date(at).toLocaleDateString("sv")) : "No date");
 const clock = (at: string) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-const saidBy = (who: Who, agent: Agent) => ({ person: `You, to ${agentLabel(agent)}`, answer: `You, answering ${agentLabel(agent)}`, plan: `A plan of ${agentLabel(agent)} that you agreed to`, agent: `${agentLabel(agent)}, to you` })[who];
+const saidBy = (who: Who | Did, agent: Agent, exit: number | null = null) =>
+  ({
+    person: `You, to ${agentLabel(agent)}`,
+    answer: `You, answering ${agentLabel(agent)}`,
+    plan: `A plan of ${agentLabel(agent)} that you agreed to`,
+    agent: `${agentLabel(agent)}, to you`,
+    command: `${agentLabel(agent)} ran this, ${exit == null ? "no exit code in the log" : `exit ${exit}`}`,
+    summary: `${agentLabel(agent)}’s own summary, when it ran out of room`,
+    error: `The error that stopped ${agentLabel(agent)}`,
+  })[who];
 
 /** What was said. The words that were asked for are marked, and what was taken out is a bar with its name on it. */
 function Quote({ text, marks = [] }: { text: string; marks?: [number, number][] }) {
@@ -67,30 +82,42 @@ function Quote({ text, marks = [] }: { text: string; marks?: [number, number][] 
   );
 }
 
-/** The same place with what was said before and after it. */
-function Around({ project, spot }: { project: string; spot: Spot }) {
+/** A place with what was said before and after it. */
+function Around({ project, at, dated }: { project: string; at: string; dated?: boolean }) {
   const [place, setPlace] = useState<PlaceIn | Refused | null>(null);
   useEffect(() => {
     const stop = new AbortController();
-    void askLocal<PlaceIn>(`/ask/${encodeURIComponent(spot.place)}?${new URLSearchParams({ project })}`, stop.signal).then((p) => p && setPlace(p));
+    void askLocal<PlaceIn>(`/ask/${encodeURIComponent(at)}?${new URLSearchParams({ project })}`, stop.signal).then((p) => p && setPlace(p));
     return () => stop.abort();
-  }, [project, spot.place]);
+  }, [project, at]);
   if (!place) return <p role="status">Opening the session…</p>;
   if ("refused" in place) return <p role="alert">{place.message}</p>;
   return (
-    <ol className="around">
-      {place.before > 0 && <li className="quiet">{plural(place.before, "message")} before this</li>}
-      {place.said.map((s, i) => (
-        <li key={i} data-here={s.here || undefined}>
-          <p className="by">
-            {saidBy(s.who, s.agent)} {s.at && <time dateTime={s.at}>{clock(s.at)}</time>}
-          </p>
-          {s.question && <Quote text={s.question} />}
-          <Quote text={s.text} />
-        </li>
-      ))}
-      {place.after > 0 && <li className="quiet">{plural(place.after, "message")} after it</li>}
-    </ol>
+    <>
+      <ol className="around">
+        {place.before > 0 && <li className="quiet">{plural(place.before, "message")} before this</li>}
+        {place.said.map((s, i) => (
+          <li key={i} data-here={s.here || undefined} data-who={s.who}>
+            <p className="by">
+              {s.at && <time dateTime={s.at}>{dated && i === 0 ? `${day(s.at)}, ${clock(s.at)}` : clock(s.at)}</time>} {saidBy(s.who, s.agent, s.exit)}
+            </p>
+            {s.question && <Quote text={s.question} />}
+            <Quote text={s.text} />
+          </li>
+        ))}
+        {place.after > 0 && <li className="quiet">{plural(place.after, "message")} after it</li>}
+      </ol>
+      {place.left > 0 && (
+        <p className="quiet">
+          {plural(place.left, "other answer")} of {agentLabel(place.agent)} {place.left === 1 ? "is" : "are"} left out, because searching past sessions is off for this project.
+        </p>
+      )}
+      {place.cut > 0 && (
+        <p className="quiet">
+          {plural(place.cut, "more command")} of that minute {place.cut === 1 ? "is" : "are"} left out.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -108,7 +135,7 @@ function Found({ a, project, counted }: { a: Answer; project: string; counted: b
         {a.question && <Quote text={a.question} />}
         <Quote text={a.quote} marks={a.marks} />
         {a.also.length > 0 && <p className="quiet">Said again: {a.also.map((x) => `${day(x.at)} (${agentLabel(x.agent)})`).join(", ")}</p>}
-        {open && <Around project={project} spot={a} />}
+        {open && <Around project={project} at={a.place} />}
         <p className="next">
           <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? "Hide what came before and after" : "Show what came before and after"}
@@ -163,7 +190,7 @@ export default function Ask() {
     return { folders: used.map((p) => [codeOf(p.projectPath), p.projectPath] as const), sessions: new Map(all.sessions().map((s) => [s.sessionId, s.projectPath])) };
   }, [snap]);
   const byCode = new Map(folders);
-  const opened = address.section === "sessions" ? sessions.get(address.open ?? "") : byCode.get((address.section === "projects" && address.open) || "");
+  const opened = (address.at && projectAt(address.at, sessions)) || (address.section === "sessions" ? sessions.get(address.open ?? "") : byCode.get((address.section === "projects" && address.open) || ""));
   const [project, setProject] = useState(opened ?? byCode.get(address.project ?? "") ?? folders[0]?.[1] ?? "");
   const [text, setText] = useState(takeQuestion);
   /** A new one each time, so that the same question can be asked again. */
@@ -173,8 +200,8 @@ export default function Ask() {
   const name = names.get(project) ?? projectDisplayName(project);
 
   useEffect(() => {
-    field.current?.focus(); // and not the close button, which is where a dialog starts
-  }, []);
+    if (!address.at) field.current?.focus(); // and not the close button, which is where a dialog starts
+  }, [address.at]);
   const off = !!result && "refused" in result && result.refused === "ask_not_allowed";
   useEffect(() => {
     if (!asked) return;
@@ -227,6 +254,19 @@ export default function Ask() {
         <Searched s={result.searched} />
       </>
     );
+  else if (address.at)
+    body = (
+      <div className="one-place">
+        <Around key={address.at} project={project} at={address.at} dated />
+        {address.open && (
+          <p className="next">
+            <To to={{ over: "handoff" }} className="text-button">
+              Back to the brief
+            </To>
+          </p>
+        )}
+      </div>
+    );
   else
     body = (
       <p className="quiet">
@@ -235,7 +275,7 @@ export default function Ask() {
     );
 
   return (
-    <Dialog title="Ask past sessions" className="asking" onClose={() => leave({ over: null })}>
+    <Dialog title={address.at && !asked ? "A place in a session" : "Ask past sessions"} className="asking" onClose={() => leave({ over: null })}>
       <form className="question" role="search" onSubmit={ask}>
         <label>
           <span className="off">Your question</span>

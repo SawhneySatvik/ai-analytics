@@ -728,6 +728,25 @@ On Windows an agent installed as a `.cmd` file is not started, since a shell wou
 a dash, so `web-shop` and `web/shop` are one folder. One session used to speak for all of them, which
 could hand over a session of a project that nobody had allowed. Now each log says where it ran.
 
+**A quote that cannot be checked is a claim.** So each has its source in front of it, in the form that
+`agentmon ask --open` takes: agent, the start of the session's id, day and time. What has no time of its
+own, such as a to-do list, names the session alone. The place opens with the two things said before and
+after it, and with what ran in that very minute, since a brief quotes commands too. A source takes about
+seven tokens: 94 in a brief of 830 with 14 of them, and 390 of 1,923 in one made of 52 short quotes, the
+most in any test. They come from the longest quotes. The year is only printed for a day more than 300 days
+ago, since "14 Oct" can only be the last one.
+
+**Nothing is called replaced.** A log shows that a question was asked and answered again in the same
+words, or that another plan was agreed later. So the brief gives both, with both dates, says exactly that,
+and leaves it to the reader what it means: "How should I go on?" can be about two things. Only spaces make
+no difference. Signs, capitals and accents do, or "-1" would be the same question as "1".
+
+**Another session's decision is only pointed at.** The brief was allowed for one session. So it says that an
+answer or a plan came later, in which session and when, and not what it was. Newer sessions are looked at
+for two seconds at most, and the brief says how many there was no time for or that could not be read. To
+find them, a handoff looks at the first lines of every Codex log on the computer: 0.3 seconds more with
+3,000 of them.
+
 ## Asking past sessions
 
 **It reads the logs each time, and keeps nothing.** An index would be faster and would be a copy of
@@ -758,10 +777,15 @@ is enough to guess it letter by letter. Now every message is cleaned first, what
 about 50 ms per megabyte of conversation, and the times above include it. An answer is cleaned together with
 the question before it, because "Database password:" is what says that the next word is one.
 
-**Opening a place shows no more than its permission covers.** With handoffs allowed alone it shows what a
-brief can hold: what the person typed, answered and agreed to, and the agent's last answer. What the agent
-wrote along the way needs the permission for searching. A place could otherwise be opened minute by minute
-until the whole session was out.
+**Opening a place shows no more than its permission covers.** Of what ran, it shows what a brief can quote
+and nothing else, whatever is allowed: the last run of each check with the lines where it adds up, and what
+failed with the end of its output. A command that went well can have printed a customer list, and nobody
+agreed to pass that on. With handoffs allowed alone, what the agent wrote along the way stays out too. A
+place could otherwise be opened minute by minute until the whole session was out.
+
+**What was said goes before what ran.** An answer names its place by what was said there. Commands are only
+known once the whole log is read, which a search does not do. So when a minute comes on two days, the one
+with words in it is meant. A source that names a day is of that day.
 
 **"Said again" means the same words.** Nearly the same is not enough. In two decisions of forty words the
 one word that differs can be Redis or Postgres.

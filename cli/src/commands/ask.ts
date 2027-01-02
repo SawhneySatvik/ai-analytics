@@ -11,7 +11,7 @@ const AGENTS = Object.keys(AGENT_NAMES) as Agent[];
 const OPTIONS: Options = {
   from: { value: "<agent>", help: `only sessions of this agent: ${AGENTS.join(", ")}` },
   since: { value: "<when>", help: "only what was said since 2026, 2026-10, 2026-10-14, or in the last 30d" },
-  open: { value: "<place>", help: "show a place that an answer or a brief names, such as 7f3a21@16:20" },
+  open: { value: "<place>", help: "show a place that an answer or a brief names: 7f3a21@16:20, or as it is printed there" },
   json: { help: "print the answers as JSON" },
   help: { short: "h", help: "show this help" },
 };
@@ -53,15 +53,18 @@ export async function ask(argv: string[]): Promise<number> {
   if (place === undefined && !question) throw new UsageError('Ask something: agentmon ask "why did we drop redis"');
   const from = oneOf("from", args.values.from, AGENTS);
   const since = parseSince(args.values.since, Date.now(), "since");
+  const caller = callerHere();
+  // An agent is told that what it reads is a record. The same words would only puzzle a person.
+  const reader = caller ? "agent" : "person";
   const print = (value: unknown, text: () => string) => void process.stdout.write(json ? `${JSON.stringify(value, null, 2)}\n` : text());
   try {
     if (place !== undefined) {
       const p = await openPlace(process.cwd(), place);
-      print({ version: 1, ...p }, () => placeText(p, "person"));
+      print({ version: 1, ...p }, () => placeText(p, reader));
       return 0;
     }
-    const r = await askSessions(process.cwd(), question, { from, since, caller: callerHere() });
-    print({ version: 1, ...r }, () => answersText(r, "person"));
+    const r = await askSessions(process.cwd(), question, { from, since, caller });
+    print({ version: 1, ...r }, () => answersText(r, reader));
     return r.answers.length ? 0 : 1;
   } catch (e) {
     if (!(e instanceof HandoffError)) throw e;

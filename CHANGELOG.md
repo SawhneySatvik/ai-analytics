@@ -45,6 +45,10 @@ agentmon reads local logs and uploads nothing.
   `ask_sessions`, in `agentmon web` and at `/api/v1/ask`.
 - Searching has a permission of its own. `agentmon handoff on` asks about it together with handoffs, and
   you can choose handoffs alone. A permission from before means handoffs only.
+- **Every quote in a brief says where it is from,** such as `[claude 0f9b2c, 18 Dec 16:28]`, and that place
+  opens with `agentmon ask --open` or a click. A question that was asked again in the same words stands
+  there with both answers and dates, a plan with the one that came after it, and one line says when
+  another session of the project decided something later.
 - **"Hand this to another agent" in `agentmon web`.** It shows the brief as the other agent will get it,
   with black bars where secrets were taken out.
 - **A local API.** While `agentmon web` runs, programs on your computer can read sessions, usage,

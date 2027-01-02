@@ -2096,6 +2096,12 @@ table {
 .around blockquote {
   font-size: 0.9375rem;
 }
+.around time {
+  margin-right: 4px;
+}
+.around [data-who="command"] blockquote {
+  font: 400 0.8125rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 .around li:not([data-here], .quiet) {
   color: var(--muted);
 }
@@ -2183,6 +2189,13 @@ table {
 }
 .slip [data-kind="gap"] {
   font-style: italic;
+}
+.slip a {
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.slip a:hover {
+  color: var(--fg);
+  text-decoration-color: var(--accent);
 }
 .slip mark {
   padding: 1px 4px;
