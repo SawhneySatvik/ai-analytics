@@ -6,29 +6,10 @@ agentmon reads local logs and uploads nothing.
 
 ## [Unreleased]
 
-### Changed
+## [0.4.0] — January 2027 — Start in Claude Code, finish in Codex
 
-- **Totals include what Claude Code reports for days whose logs are gone.** It deletes logs after 30
-  days by default, and until now those days were missing. agentmon counts the logs as before and adds
-  only what Claude Code's own count has beyond them, for each day and model. Cards, links, pages, the
-  terminal, `--json` and MCP all show the same total and say how much of it is reported. That part
-  cannot be checked and has no price, project or hour, so cost and habits are still from logs alone.
-- `agentmon --json` and `agentmon year --json` are version 2. `tokens` has `counted`, `reported`,
-  `undated` and `total`, and `summary.totalTokens` is the total. Before, it was what is now `counted`.
-- A link to a year with reported tokens needs this version. Links made before still open.
-- Spend leads with tokens when Tokens is chosen.
-
-### Fixed
-
-- A round of Versus that cannot be judged is "not played". It was called a tie.
-- Long project names no longer push the list off a phone's screen.
-
-- **Opening your folder on the site.** The page told people to choose their home folder, which Chrome
-  refuses. It now copies the path, shows the keys for your computer and leads with what works. A drop
-  that found nothing said nothing; every try now ends in numbers, progress or a sentence about what was
-  found and what to do.
-- Dropping a folder on the site no longer looks through all of it, only where Claude Code and Codex
-  keep their logs.
+Links, the ledger and settings carry over. If a script of yours reads `--json`, look at the second
+point under Changed.
 
 ### Added
 
@@ -36,6 +17,8 @@ agentmon reads local logs and uploads nothing.
   2,000 tokens from a session's log: the goal in your words, decisions, files changed, commands and
   tests with their results, what failed, what is unfinished and git now. `--to codex` starts Codex with
   it after asking, and the MCP tools `list_sessions` and `pick_up` do the same from inside an agent.
+  `--to` gives the brief as an argument, which other accounts on your computer can see while the agent
+  runs. On Windows it does not start an agent that is installed as a `.cmd`. `--out` writes a file instead.
   Works between Claude Code, Codex and OpenCode. Grok Build is read from its published format and is
   untested.
 - **`agentmon ask`: what was said in your past sessions.** "Why did we drop Redis?" gives the exact words,
@@ -44,7 +27,7 @@ agentmon reads local logs and uploads nothing.
   project whose logs are left. No model, no index and nothing kept. Also as the MCP tool
   `ask_sessions`, in `agentmon web` and at `/api/v1/ask`.
 - Searching has a permission of its own. `agentmon handoff on` asks about it together with handoffs, and
-  you can choose handoffs alone. A permission from before means handoffs only.
+  you can choose handoffs alone.
 - **`agentmon repeats`: the instructions you type again and again.** It lists what you typed in three or
   more sessions, with your words, the dates and the agents, and a line to copy into `CLAUDE.md` or
   `AGENTS.md`. It never writes to those files, and quotes the line when one of them has it already. Also in
@@ -63,9 +46,12 @@ agentmon reads local logs and uploads nothing.
   answer, and Claude Code with `--claude`. Each request starts the agent's own program in an empty
   folder without tools, files or your instructions, and agentmon never reads a login. Settings an agent
   does not have are refused by name. What answers used is a source of its own, "agentmon serve".
-  Not on Windows yet, and not with OpenCode 2.
+  Prompts go to the company behind the model and count against your plan. Claude Code is off at first
+  because Anthropic's terms do not say whether this counts as your own use. Not on Windows yet, and not
+  with OpenCode 2.
 - Handoffs pass on text from your sessions, so they are off until you allow them for a project, in a
-  terminal. Recognized secrets and your `.env` values are taken out. Nothing of a brief is stored.
+  terminal. Secrets and the values in your `.env` files are taken out where agentmon recognizes them,
+  which is not everywhere. Nothing of a brief is stored.
 - The ledger keeps Claude Code's daily and lifetime counts, so they outlast its file.
   `agentmon ledger read` reads new logs and says nothing, and `agentmon ledger daily` shows how to run
   that every day.
@@ -73,6 +59,35 @@ agentmon reads local logs and uploads nothing.
   log is still left alone.
 - On the site: logs are read in the background, with progress by size and a way to stop, and your days
   appear as they are counted. After Claude Code you are offered Codex, and the other way round.
+
+### Changed
+
+- **Totals include what Claude Code reports for days whose logs are gone.** It deletes logs after 30
+  days by default, and until now those days were missing. agentmon counts the logs as before and adds
+  only what Claude Code's own count has beyond them, for each day and model. Cards, links, pages, the
+  terminal, `--json` and MCP all show the same total and say how much of it is reported. That part
+  cannot be checked and has no price, project or hour, so cost, projects, hours and Habits are still from
+  logs alone. The active days, the streak and the busiest day of a Token Year do include reported days.
+- `agentmon --json`, `agentmon year --json` and `agentmon doctor --json` are version 2. `tokens` has
+  `counted`, `reported`, `undated` and `total` in the first two, and `summary.totalTokens` is the total.
+  Before, it was what is now `counted`. Rows by model and by agent, and the days of `year --json`, hold
+  reported tokens too: without `reported` you have the old figure. `doctor --json` has the total only.
+- A link to a year with reported tokens needs this version. 0.3.1 says that such a link is cut off.
+  Links made before still open.
+- An agent that already has the MCP server gets three more tools, `list_sessions`, `pick_up` and
+  `ask_sessions`. They answer with nothing from a session until you allow it for a project.
+- Spend leads with tokens when Tokens is chosen.
+
+### Fixed
+
+- A round of Versus that cannot be judged is "not played". It was called a tie.
+- Long project names no longer push the list off a phone's screen.
+- **Opening your folder on the site.** The page told people to choose their home folder, which Chrome
+  refuses. It now copies the path, shows the keys for your computer and leads with what works. A drop
+  that found nothing said nothing; every try now ends in numbers, progress or a sentence about what was
+  found and what to do.
+- Dropping a folder on the site no longer looks through all of it, only where Claude Code and Codex
+  keep their logs.
 
 ## [0.3.1] — 2027-01-01
 
