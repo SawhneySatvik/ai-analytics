@@ -11,7 +11,7 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "n
 import path from "node:path";
 
 import { AGENTMON_HOME } from "../paths";
-import { projectOf } from "./project";
+import { projectOf, real } from "./project";
 
 export const CONSENT_FILE = path.join(AGENTMON_HOME, "handoff.json");
 
@@ -76,14 +76,18 @@ export function allow(dir: string, what: Permission = "handoff", now = new Date(
 /** Takes back both. True if there was a permission to take back. */
 export function withdraw(dir: string): boolean {
   const c = read();
-  const project = projectOf(dir);
-  if (!Object.hasOwn(c.projects, project)) return false;
+  // The folder itself too: it may have been a project of its own when it was allowed.
+  const [project, own] = [projectOf(dir), real(dir)];
+  const was = Object.hasOwn(c.projects, project);
+  if (!was && !Object.hasOwn(c.projects, own)) return false;
   delete c.projects[project];
+  delete c.projects[own];
   write(c);
-  return true;
+  return was;
 }
 
+/** A folder that has since become a part of another project has no permission of its own. */
 export const allowedProjects = (what: Permission = "handoff"): string[] => {
   const { projects } = read();
-  return Object.keys(projects).filter((p) => projects[p][what]).sort();
+  return Object.keys(projects).filter((p) => projects[p][what] && projectOf(p) === p).sort();
 };

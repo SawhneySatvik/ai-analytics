@@ -138,7 +138,8 @@ export class ClaudeSession implements SessionReader {
     log.branch = str(o.gitBranch) ?? log.branch;
     if (o.type === "user" || o.type === "assistant" || prompt) clock(log, at);
     if (prompt) {
-      log.asks.push({ at, text: prompt.text });
+      // `claude -p` and programs say so with each message, and can go on with a session that was typed.
+      log.asks.push({ at, text: prompt.text, ...(/^sdk\b/.test(str(o.entrypoint) ?? "") ? { scripted: true } : {}) });
       log.images += prompt.images;
       log.ending = "working";
       return;

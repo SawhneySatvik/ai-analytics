@@ -2105,6 +2105,53 @@ table {
 .around li:not([data-here], .quiet) {
   color: var(--muted);
 }
+
+/* What is typed again and again */
+.repeating .intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 28px;
+}
+.repeating .intro p {
+  max-width: 58ch;
+}
+.repeating .select {
+  max-width: 220px;
+}
+.repeating .found-words {
+  grid-template-columns: 138px minmax(0, 1fr);
+}
+.tally {
+  margin-bottom: 8px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.wordings {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+}
+.wordings .next {
+  align-items: center;
+}
+.wordings li + li blockquote {
+  font-size: 0.9375rem;
+}
+.advice {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 14px 16px;
+  border-radius: 3px;
+  background: var(--panel);
+}
+.advice blockquote {
+  font-size: 0.9375rem;
+}
 .searched {
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -2236,6 +2283,17 @@ table {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
+  }
+  .repeating :is(.intro, .found-words) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .found-words .when .tally {
+    flex: none;
+    margin: 0;
+  }
+  .wordings .text-button {
+    margin-left: 0;
+    padding-left: 0;
   }
   /* Short enough that the button after it is never a long way off. */
   .slip {

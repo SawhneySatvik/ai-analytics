@@ -44,10 +44,12 @@ export interface SessionLog {
   model: string | null;
   /** started by another agent, so nobody spoke to it */
   helper: boolean;
+  /** begins with a copy of what was said in another one, maybe with new times */
+  fork: boolean;
   start: number;
   end: number;
-  /** what the person typed, oldest first */
-  asks: Said[];
+  /** what the person typed, oldest first. A script or another agent can send a message too, as far as the log tells. */
+  asks: (Said & { scripted?: boolean })[];
   /** pictures sent along, which a brief cannot carry */
   images: number;
   /** what the agent wrote to them, oldest first */
@@ -83,6 +85,7 @@ export function newSession(agent: Agent, id: string, file: string): SessionLog {
     branch: null,
     model: null,
     helper: false,
+    fork: false,
     start: Infinity,
     end: -Infinity,
     asks: [],

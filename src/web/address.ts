@@ -42,7 +42,7 @@ export interface Address {
   /** A place in a session, for `ask`: the start of its id and a time. */
   at: string | null;
 }
-export const OVERS = ["coverage", "link", "keys", "add", "handoff", "ask"] as const;
+export const OVERS = ["coverage", "link", "keys", "add", "handoff", "ask", "repeats"] as const;
 export type Over = (typeof OVERS)[number];
 
 export const HOME: Address = {

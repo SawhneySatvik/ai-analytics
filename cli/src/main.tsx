@@ -26,6 +26,7 @@ const COMMANDS: Record<string, { help: string; load: () => Promise<(argv: string
   serve: { help: "answers your own apps with the agents you have, as OpenAI's API", load: async () => (await import("./commands/serve.js")).serve },
   handoff: { help: "lets another coding agent carry on where one stopped", load: async () => (await import("./commands/handoff.js")).handoff },
   ask: { help: "finds what was said in this project's past sessions", load: async () => (await import("./commands/ask.js")).ask },
+  repeats: { help: "instructions you type again and again, and a line to save each", load: async () => (await import("./commands/repeats.js")).repeats },
   mcp: { help: "lets your coding agent ask about your usage", load: async () => (await import("./commands/mcp.js")).mcp },
 };
 

@@ -76,7 +76,7 @@ async function get(path: string, status = 200): Promise<any> {
 }
 
 describe("who gets an answer", () => {
-  const ALL = ["/sessions", "/sessions/x", "/usage", "/handoff/x", "/ask?q=x&project=/x", "/ask/x?project=/x", "/events", "/nothing"];
+  const ALL = ["/sessions", "/sessions/x", "/usage", "/handoff/x", "/ask?q=x&project=/x", "/ask/x?project=/x", "/repeats", "/repeats?project=/x", "/events", "/nothing"];
 
   it("nobody without the key", async () => {
     for (const path of ALL) {
@@ -129,7 +129,7 @@ describe("the answers", () => {
     const r = await ask(port, "/api/v1/openapi.json");
     expect(JSON.parse(r.body)).toEqual(openapi);
     expect(openapi.openapi).toBe("3.1.0");
-    expect(Object.keys(openapi.paths)).toEqual(["/sessions", "/sessions/{id}", "/usage", "/handoff/{id}", "/ask", "/ask/{place}", "/events", "/openapi.json"]);
+    expect(Object.keys(openapi.paths)).toEqual(["/sessions", "/sessions/{id}", "/usage", "/handoff/{id}", "/ask", "/ask/{place}", "/repeats", "/events", "/openapi.json"]);
     for (const [, name] of JSON.stringify(openapi).matchAll(/#\/components\/schemas\/(\w+)/g)) expect(schemas).toHaveProperty(name);
     const ids = Object.values(openapi.paths).map((p) => p.get.operationId);
     expect(new Set(ids).size).toBe(ids.length);
@@ -179,11 +179,11 @@ describe("the answers", () => {
   });
 
   it("turn away what they cannot use", async () => {
-    for (const path of ["/sessions?limit=0", "/sessions?limit=1000", "/sessions?limit=ten", "/sessions?offset=-1", "/sessions?agent=cursor", "/sessions?source=claude", "/usage?by=hour", "/usage?from=soon", "/usage?from=2026-02-30", "/sessions/x?by=day", "/handoff/x?tokens=5", "/handoff/x?allow=true", "/ask", "/ask?q=redis", "/ask?project=/x", "/ask?q=redis&project=shop", "/ask?q=redis&project=/x&allow=true", "/ask?q=redis&project=/x&agent=cursor", "/ask?q=redis&project=/x&from=soon", "/ask/x", "/ask/x?project=/x&q=redis"]) {
+    for (const path of ["/sessions?limit=0", "/sessions?limit=1000", "/sessions?limit=ten", "/sessions?offset=-1", "/sessions?agent=cursor", "/sessions?source=claude", "/usage?by=hour", "/usage?from=soon", "/usage?from=2026-02-30", "/sessions/x?by=day", "/handoff/x?tokens=5", "/handoff/x?allow=true", "/ask", "/ask?q=redis", "/ask?project=/x", "/ask?q=redis&project=shop", "/ask?q=redis&project=/x&allow=true", "/ask?q=redis&project=/x&agent=cursor", "/ask?q=redis&project=/x&from=soon", "/ask/x", "/ask/x?project=/x&q=redis", "/repeats?project=shop", "/repeats?project=/x&from=soon", "/repeats?project=/x&write=true"]) {
       const { error } = await get(path, 400);
       expect(error.code, path).toBe("bad_request");
     }
-    for (const path of ["/", "/session", "/sessions/a/b", "/usage/x", "/events/x", "/handoff", "/ask/a/b", "/__proto__"]) expect((await ask(port, `/api/v1${path}`, { authorization: `Bearer ${key}` })).status, path).toBe(404);
+    for (const path of ["/", "/session", "/sessions/a/b", "/usage/x", "/events/x", "/handoff", "/ask/a/b", "/repeats/x", "/__proto__"]) expect((await ask(port, `/api/v1${path}`, { authorization: `Bearer ${key}` })).status, path).toBe(404);
     expect((await ask(port, "/api/v1/sessions/%E0%A4%A", { authorization: `Bearer ${key}` })).status).toBe(400);
   });
 });
@@ -264,6 +264,38 @@ describe("asking past sessions", () => {
     expect(p).toMatchObject({ agent: "claude", session: answers[0].session, project: shop });
     expect(p.said.find((s: any) => s.here).text).toBe("Add a discount code field to the checkout page. Codes come from the coupons table.");
     await get(at("/ask/ffffff@10:00", {}), 404);
+  });
+});
+
+describe("what is typed again and again", () => {
+  const at = (q: Record<string, string>) => `/repeats?${new URLSearchParams(q)}`;
+
+  it("is refused until the person allows searching, for one project and for all", async () => {
+    allow();
+    expect((await get(at({ project: shop }), 403)).error).toMatchObject({ code: "ask_not_allowed", project: shop, howToAllow: [`cd ${JSON.stringify(shop)}`, "npx agentmon handoff on"] });
+    const { error } = await get("/repeats", 403);
+    expect(error).toMatchObject({ code: "ask_not_allowed", howToAllow: ["npx agentmon handoff on"] });
+    expect(JSON.stringify(error)).not.toMatch(/discount|round half/i);
+  });
+
+  it("gives what the command gives, with places that open", async () => {
+    allow("ask");
+    // The usual three were typed to three agents with the same words, and so are three sessions.
+    const usual = (await get(at({ project: shop }))).repeats;
+    expect(usual.map((x: any) => [x.line, x.sessions])).toContainEqual(["Round half up, not half to even", 3]);
+    for (const [n, write] of [[6, writeClaude], [7, writeCodex], [8, writeOpenCode]] as const) write(home, { ...talk(n), steps: [{ ask: `Look at page ${n}` }, { say: `Page ${n} is fine.` }, { ask: "Keep the lemons yellow" }, { say: `They are, on page ${n}.` }] });
+    const r = await get(at({ project: shop }));
+    const command = JSON.parse(run(home, ["repeats", "--json"], { cwd: shop }).out);
+    expect(r.repeats.map((x: any) => [x.line, x.sessions, x.times])).toEqual(command.repeats.map((x: any) => [x.line, x.sessions, x.times]));
+    const lemons = { line: "Keep the lemons yellow", sessions: 3, times: 3, projects: [{ project: shop, agents: ["claude", "codex", "opencode"] }], wordings: [{ text: "Keep the lemons yellow", times: 3 }], moreWordings: 0, alreadyIn: [] };
+    expect(r.repeats).toHaveLength(usual.length + 1);
+    const found = r.repeats.find((x: any) => x.line === lemons.line);
+    expect(found).toMatchObject(lemons);
+    expect(found.agents.map((a: any) => a.agent).sort()).toEqual(["claude", "codex", "opencode"]);
+    const p = await get(`/ask/${encodeURIComponent(found.wordings[0].last.place)}?${new URLSearchParams({ project: shop })}`);
+    expect(p.said.find((s: any) => s.here).text).toBe("Keep the lemons yellow");
+    expect(await get("/repeats")).toMatchObject({ projects: [shop], repeats: r.repeats }); // the only project that allows it
+    expect(await get(at({ project: shop, from: "2026-12-31T12:00:00Z" }))).toMatchObject({ repeats: [] });
   });
 });
 

@@ -4,11 +4,12 @@
 import type { ServerResponse } from "node:http";
 import { isAbsolute } from "node:path";
 
-import { ask, openPlace, type Answers, type Place, type Source as Spot } from "@core/ask";
+import { ask, openPlace, type Answers, type Place, type Searched, type Source as Spot } from "@core/ask";
 import { AGENT_NAMES, HandoffError, handoff, HOW_TO_ALLOW, type Agent } from "@core/handoff";
 import { plain, TOKENS } from "@core/handoff/brief";
-import { allowedSince } from "@core/handoff/consent";
+import { allowedProjects, allowedSince } from "@core/handoff/consent";
 import { removeSecrets } from "@core/handoff/secrets";
+import { repeats, type Repeats } from "@core/repeats";
 import { parseBoundary } from "@core/request";
 import { totalTokens } from "@core/usage";
 import type { Filters, SessionRecord, Snapshot, Source, TokenUsage } from "@core/types";
@@ -163,20 +164,40 @@ async function brief(snap: Snapshot, id: string, query: URLSearchParams) {
 // ── what was said ────────────────────────────────────────────────────────────
 
 const TALKERS = Object.keys(AGENT_NAMES) as Agent[];
+const agentsIn = (by: Searched["byAgent"]) => Object.entries(by).map(([agent, sessions]) => ({ agent, sessions }));
 const spot = (s: Spot) => ({ agent: s.agent, session: s.session, at: iso(s.at), source: s.source, place: s.open });
 
+const searchedIn = (s: Searched) => ({
+  sessions: s.sessions,
+  agents: agentsIn(s.byAgent),
+  from: iso(s.from),
+  to: iso(s.to),
+  unreached: s.unreached && { sessions: s.unreached.sessions, from: iso(s.unreached.from), to: iso(s.unreached.to) },
+  unread: s.unread,
+});
 const answersOf = (r: Answers) => ({
   question: r.question,
   project: r.project,
   answers: r.answers.map((a) => ({ ...spot(a), who: a.who, question: a.question, quote: a.quote, marks: a.marks, also: a.also.map(spot) })),
-  searched: {
-    sessions: r.searched.sessions,
-    agents: Object.entries(r.searched.byAgent).map(([agent, sessions]) => ({ agent, sessions })),
-    from: iso(r.searched.from),
-    to: iso(r.searched.to),
-    unreached: r.searched.unreached && { sessions: r.searched.unreached.sessions, from: iso(r.searched.unreached.from), to: iso(r.searched.unreached.to) },
-    unread: r.searched.unread,
-  },
+  searched: searchedIn(r.searched),
+});
+const repeatsOf = (r: Repeats) => ({
+  projects: r.projects,
+  repeats: r.repeats.map((x) => ({
+    line: x.line,
+    sessions: x.sessions,
+    times: x.times,
+    agents: agentsIn(x.byAgent),
+    first: iso(x.first),
+    last: iso(x.last),
+    projects: x.projects,
+    wordings: x.wordings.map((w) => ({ text: w.text, times: w.times, last: spot(w.last) })),
+    moreWordings: x.more,
+    alreadyIn: x.files.map((f) => ({ ...f, changed: iso(f.changed) })),
+  })),
+  pasted: r.pasted,
+  scripted: r.scripted,
+  searched: searchedIn(r.searched),
 });
 const placeIn = (p: Place) => ({ agent: p.agent, session: p.session, project: p.project, before: p.before, after: p.after, left: p.left, cut: p.cut, said: p.said.map((s) => ({ ...spot(s), who: s.who, question: s.question, text: s.text, exit: s.exit, here: s.here })) });
 
@@ -194,6 +215,22 @@ async function said(place: string, query: URLSearchParams) {
     if (!(e instanceof HandoffError)) throw e;
     if (e.why === "not-allowed") throw new ApiError(403, place ? "handoff_not_allowed" : "ask_not_allowed", e.message, { project, howToAllow: [`cd ${JSON.stringify(project)}`, HOW_TO_ALLOW] });
     throw place ? new ApiError(404, "not_found", e.message) : bad(e.message);
+  }
+}
+
+/** Without a project it is every one that the person allows searching in. */
+async function repeated(query: URLSearchParams) {
+  const get = options(query, ["project", "from"]);
+  const project = get("project");
+  if (project !== null && !isAbsolute(project)) throw bad("project must be the full path of a project's folder, as /sessions gives it. Leave it out for all that allow searching.");
+  const since = moment("from", get("from"), false);
+  const dirs = project === null ? allowedProjects("ask") : [project];
+  if (!dirs.length) throw new ApiError(403, "ask_not_allowed", "No project allows searching its past sessions. Only the person can allow it, in their own terminal, in the project's folder.", { howToAllow: [HOW_TO_ALLOW] });
+  try {
+    return repeatsOf(await repeats(dirs, { since }));
+  } catch (e) {
+    if (!(e instanceof HandoffError) || e.why !== "not-allowed") throw e;
+    throw new ApiError(403, "ask_not_allowed", e.message, { project: project!, howToAllow: [`cd ${JSON.stringify(project)}`, HOW_TO_ALLOW] });
   }
 }
 
@@ -279,6 +316,7 @@ export function localApi(load: () => Promise<Snapshot>): Api {
       if (what === "sessions") return load().then((snap) => (name ? session(snap, name, query) : sessions(snap, query)));
       if (what === "usage" && !id) return load().then((snap) => usage(snap, query));
       if (what === "ask") return said(name, query);
+      if (what === "repeats" && !id) return repeated(query);
       if (what === "handoff" && name) return load().then((snap) => brief(snap, name, query));
       return null;
     },

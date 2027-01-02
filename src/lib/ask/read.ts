@@ -62,8 +62,12 @@ export function cleaned(u: Utterance, clean: (text: string) => string): Utteranc
 export interface Sessions {
   /** ids of all of them, to tell them apart in a source */
   ids: string[];
-  /** Hands over each session once it is read, in no certain order. `look` says whether it counts as searched. */
-  each: (look: (r: Read) => boolean) => Promise<Searched>;
+  /** Takes out secrets, as from `talk`, for text that is from somewhere else. */
+  clean: (text: string) => string;
+  /** when one of them was last used */
+  active: number;
+  /** Hands over each session once it is read, in no certain order. */
+  each: (look: (r: Read) => void) => Promise<Searched>;
 }
 
 /** The time there is starts here. */
@@ -76,7 +80,7 @@ export async function sessionsIn(dir: string, w: Reading): Promise<Sessions> {
   const todo = inTime.filter((l) => !isAsking(l));
   const clean = cleanerFor(dir, logs);
 
-  const each = async (look: (r: Read) => boolean) => {
+  const each = async (look: (r: Read) => void) => {
     const left = ends - Date.now();
     const stop = left > 0 ? AbortSignal.timeout(left) : AbortSignal.abort();
     const searched: Searched = { sessions: 0, byAgent: {}, from: Infinity, to: 0, unreached: null, asking: inTime.length - todo.length, unread: { sessions: 0, lines: 0, agents: unread.filter(isWanted), lost: lost.filter(isWanted).length } };
@@ -89,7 +93,7 @@ export async function sessionsIn(dir: string, w: Reading): Promise<Sessions> {
       // All of it, before anybody knows what is looked for: if only what fits were cleaned,
       // the time a search takes would tell that a secret is there.
       const talk = said.map((u) => cleaned(u, clean));
-      if (!look({ log, session, talk })) return;
+      look({ log, session, talk });
       searched.sessions++;
       searched.byAgent[log.agent] = (searched.byAgent[log.agent] ?? 0) + 1;
       for (const { at } of talk) if (at) [searched.from, searched.to] = [Math.min(searched.from, at), Math.max(searched.to, at)];
@@ -122,5 +126,5 @@ export async function sessionsIn(dir: string, w: Reading): Promise<Sessions> {
     searched.byAgent = Object.fromEntries(Object.entries(searched.byAgent).sort(([a, n], [b, m]) => m - n || a.localeCompare(b)));
     return searched;
   };
-  return { ids: logs.map((l) => l.id), each };
+  return { ids: logs.map((l) => l.id), clean, active: Math.max(0, ...todo.map((l) => l.active)), each };
 }

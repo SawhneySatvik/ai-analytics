@@ -38,7 +38,7 @@ export async function doctor(argv: string[]): Promise<number> {
   const checks = c.groups.flatMap((g) => g.checks);
   const code = checks.some((k) => k.state === "problem") ? 1 : 0;
   if (args.has("json")) {
-    process.stdout.write(`${JSON.stringify({ version: 1, agentmon: VERSION, ...c }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ version: 2, agentmon: VERSION, ...c }, null, 2)}\n`);
     return code;
   }
 
