@@ -1,12 +1,14 @@
-// Six cards from one Token Year.
+// Nine cards from one Token Year.
 
 import { called } from "../tokenYear/period";
 import { countedOnly } from "../tokenYear/counted";
 import type { TokenYear } from "../tokenYear/types";
 import { roastLines } from "../tokenYear/words";
+import type { LookId } from "../themes";
 import type { Size } from "./frame";
+import { cityAlt, cityCard, creatureAlt, creatureCard, discAlt, discCard } from "./pictures";
 import { poster, posterAlt } from "./poster";
-import { posterPost, receiptPost, roastPost, twistPost, typePost, versusPost } from "./posts";
+import { cityPost, creaturePost, discPost, posterPost, receiptPost, roastPost, twistPost, typePost, versusPost } from "./posts";
 import { receipt, receiptAlt } from "./receipt";
 import { roast, roastAlt, type Roast } from "./roast";
 import { toShared, type SharedYear } from "./shared";
@@ -20,9 +22,14 @@ export const TEMPLATES = [
   { id: "receipt", name: "Receipt", about: "What it came to, itemized at API list prices" },
   { id: "twist", name: "Plot twist", about: "The most unusual true thing about you" },
   { id: "roast", name: "Roast", about: "A few lines from the agent who was there" },
+  { id: "city", name: "City", about: "Every day a building, and a monster over the busiest" },
+  { id: "creature", name: "Creature", about: "One animal, grown from your figures" },
+  { id: "disc", name: "Record", about: "The year once around, a groove for every day" },
   { id: "versus", name: "Versus", about: "You and a friend, seven rounds, one verdict" },
 ] as const;
 export type TemplateId = (typeof TEMPLATES)[number]["id"];
+/** The cards drawn in one look. A link sent from one of them opens in it. */
+export const CARD_LOOKS = { city: "city", creature: "hatch", disc: "tune" } as const satisfies Partial<Record<TemplateId, LookId>>;
 export const isTemplate = (id: string): id is TemplateId => TEMPLATES.some((t) => t.id === id);
 
 /** Words written by someone's own agent, already checked and filled in. */
@@ -78,6 +85,12 @@ export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card |
       const r = words?.roast ?? { lines: roastLines(y), by: null };
       return { svg: roast(y, s, size, command, r), alt: roastAlt(r, s), post: roastPost(r, s.period, command) };
     }
+    case "city":
+      return { svg: cityCard(s, size, command), alt: cityAlt(s), post: cityPost(s, command) };
+    case "creature":
+      return { svg: creatureCard(s, size, command), alt: creatureAlt(s), post: creaturePost(s, command) };
+    case "disc":
+      return { svg: discCard(s, size, command), alt: discAlt(s), post: discPost(s, command) };
     case "versus":
       return o.rival ? { svg: versusCard(s, o.rival, size, command), alt: versusAlt(s, o.rival), post: versusPost(s, o.rival, o.link ?? command) } : null;
   }

@@ -48,6 +48,20 @@ export function roastPost(r: Roast, period: string, command: string): string {
   return fit(r.lines[0], (q) => `${r.by ? `I let ${r.by} describe our ${span} together.` : `I asked for a summary of my ${span} with coding agents.`} "${q}"\n\n${r.by ? "We are still speaking." : "That was the summary."} ${command}`);
 }
 
+const own = (s: SharedYear) => (s.reported ? `, ${fmtCompact(s.reported)} of it by Claude Code's own count` : "");
+
+export function cityPost(s: SharedYear, command: string): string {
+  return `I built a city out of ${totalLine(s)} ${withTools(s.tools)}${own(s)}. Every building is a day. The monster lives on ${fmtDay(dayAt(s, busiestIndex(s)))}.\n\nBuild yours: ${command}`;
+}
+
+export function creaturePost(s: SharedYear, command: string): string {
+  return `This hatched from my ${called(s.period).span} with coding agents. It has ${s.models === 1 ? "a tooth" : "one tooth"} for each of ${plural(s.models, "model")} and weighs ${fmtCompact(s.tokens)} tokens${own(s)}. I am told it is mine.\n\nHatch yours: ${command}`;
+}
+
+export function discPost(s: SharedYear, command: string): string {
+  return `My ${called(s.period).span} with coding agents, pressed on one record: ${totalLine(s)}${own(s)}, a groove for every day. Side B is the bug reports.\n\nPress yours: ${command}`;
+}
+
 /** `next` is the link to the match, or the command. X counts any link as 23 characters. */
 export function versusPost(a: SharedYear, b: SharedYear, next: string): string {
   const v = versus(a, b);

@@ -1,6 +1,6 @@
-import { PICTURES } from "@/lib/landing/people";
+import { PICTURES } from "@/lib/landing/posters";
 
-// The invented people's cards, all drawn at build time.
+// The front page’s own pictures, all drawn at build time.
 export const dynamic = "force-static";
 export const dynamicParams = false;
 

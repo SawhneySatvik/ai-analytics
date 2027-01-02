@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
+import { PREVIEWS } from "./src/lib/previews";
 import { MOVED } from "./src/web/address";
 
 // The hosted site: a front page, the dashboard for logs read in a browser, and the pages
@@ -13,9 +14,17 @@ const config: NextConfig = {
   // `next dev` would write an AGENTS.md of its own into the repository.
   agentRules: false,
   experimental: { agentUpgrade: false },
-  rewrites: async () => ({ beforeFiles: [{ source: "/", destination: "/welcome" }], afterFiles: [], fallback: [] }),
+  // An address with a look in it unfurls in that look. The page itself reads the address too.
+  rewrites: async () => ({
+    beforeFiles: [
+      ...PREVIEWS.map((look) => ({ source: "/", has: [{ type: "query" as const, key: "look", value: look }], destination: `/welcome/${look}` })),
+      { source: "/", destination: `/welcome/${PREVIEWS[0]}` },
+    ],
+    afterFiles: [],
+    fallback: [{ source: "/:path*", destination: "/lost" }],
+  }),
   // Addresses from before there were five sections.
-  redirects: async () => Object.entries(MOVED).map(([from, to]) => ({ source: `/${from}`, destination: `/${to}`, permanent: true })),
+  redirects: async () => [...Object.entries(MOVED).map(([from, to]) => ({ source: `/${from}`, destination: `/${to}`, permanent: true })), { source: "/welcome", destination: "/", permanent: true }],
 };
 
 export default config;

@@ -6,6 +6,23 @@ agentmon reads local logs and uploads nothing.
 
 ## [Unreleased]
 
+### Added
+
+- **The site is made anew, from one year of work.** Every day is a building. Ask a question, and the day that
+  holds the answer lights up; open your own folder, and the city is yours. Your folder is read in the browser
+  and not uploaded, and its text is not searched there.
+- **Nine looks** on every page of the site and in `agentmon web`: Model, Dark and City, and behind "More looks"
+  Plain, Blueprint, Night, Print, Hatch and Tune. What you chose before moves to the nearest new one.
+- **Three new cards**: City, Creature and Record. `agentmon year` draws them with the others. A link you get while
+  one of them is chosen in `agentmon web` opens in its look.
+- Guides on the site: switching agents without starting over, asking past sessions, and testing an app.
+
+### Changed
+
+- The pages behind shared links show the year as the chosen look draws it, and no longer play. Old links still
+  open.
+- The npm package is about 190 KB larger, for the typefaces of the looks and the new cards.
+
 ## [0.4.0] — January 2027 — Start in Claude Code, finish in Codex
 
 Links, the ledger and settings carry over. If a script of yours reads `--json`, look at the second

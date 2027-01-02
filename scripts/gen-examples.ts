@@ -1,10 +1,9 @@
-// Counts three invented histories for the landing page, with the same code that
-// counts real ones, and draws the picture the site's own link unfurls as.
+// Counts three invented histories, with the same code that counts real ones, and draws
+// their cards for the READMEs.
 //
-//   npm run gen:examples   ->  src/lib/landing/years.json, app/opengraph-image.png,
-//                              app/twitter-image.png, docs/cards/*.png (for the READMEs)
+//   npm run gen:examples   ->  src/lib/landing/years.json, docs/cards/*.png
 
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
@@ -41,12 +40,7 @@ async function main() {
   await initWasm(readFileSync(fromCli.resolve("@resvg/resvg-wasm/index_bg.wasm")));
   const png = (svg: string): Uint8Array => new Resvg(svg).render().asPng();
   // Imported only now: people.ts reads the file just written.
-  const { landingImage } = await import("../src/lib/landing/image");
   const { exampleCard, PEOPLE } = await import("../src/lib/landing/people");
-  const image = join(ROOT, "app", "opengraph-image.png");
-  writeFileSync(image, png(landingImage(years.ana)));
-  copyFileSync(image, join(ROOT, "app", "twitter-image.png"));
-
   const docs = join(ROOT, "docs", "cards");
   mkdirSync(docs, { recursive: true });
   const [ana, leo, mia] = PEOPLE;
@@ -56,6 +50,9 @@ async function main() {
   const [w, h, gap] = [800, 450, 16];
   const at = six.map((c, i) => c.svg.replace(/^<svg [^>]*>/, `<svg x="${(i % 2) * (w + gap)}" y="${Math.floor(i / 2) * (h + gap)}" width="${w}" height="${h}" viewBox="0 0 1200 675">`));
   writeFileSync(join(docs, "six.png"), png(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2 + gap}" height="${h * 3 + gap * 2}">${at.join("")}</svg>`));
+  // The three that came with the nine looks, as they hang on the front page.
+  const three = (["city", "creature", "disc"] as const).map((id, i) => exampleCard(ana, id, "tall").svg.replace(/^<svg [^>]*>/, `<svg x="${i * (540 + gap)}" width="540" height="675" viewBox="0 0 1080 1350">`));
+  writeFileSync(join(docs, "three.png"), png(`<svg xmlns="http://www.w3.org/2000/svg" width="${540 * 3 + gap * 2}" height="675">${three.join("")}</svg>`));
 }
 
 if (process.argv[1]?.endsWith("gen-examples.ts")) void main();

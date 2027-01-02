@@ -8,7 +8,8 @@ import { readLink } from "../../src/lib/share/link";
 import { leaks, writeHostileHome } from "../../test/support/hostile";
 import { contents, newHome, pngSize, remove, run, FIRST_RUN } from "./home";
 
-const FIVE = ["poster", "receipt", "roast", "twist", "type"];
+/** Every card that does not take two people. */
+const EIGHT = ["city", "creature", "disc", "poster", "receipt", "roast", "twist", "type"];
 const homes: string[] = [];
 const home = () => (homes.push(newHome()), homes.at(-1)!);
 let typical: string;
@@ -26,8 +27,8 @@ describe("agentmon year", () => {
     const r = year(["--handle", "mia_builds"], { cwd });
     expect([r.code, r.err]).toEqual([0, FIRST_RUN]);
     const folder = join(typical, "token-year-2026");
-    expect(readdirSync(folder).sort()).toEqual(["index.html", ...FIVE.flatMap((c) => [`${c}-story.png`, `${c}-tall.png`, `${c}.png`])].sort());
-    for (const c of FIVE) {
+    expect(readdirSync(folder).sort()).toEqual(["index.html", ...EIGHT.flatMap((c) => [`${c}-story.png`, `${c}-tall.png`, `${c}.png`])].sort());
+    for (const c of EIGHT) {
       expect(pngSize(join(folder, `${c}.png`)), c).toEqual([1200, 675]);
       expect(pngSize(join(folder, `${c}-tall.png`)), c).toEqual([1080, 1350]);
       expect(pngSize(join(folder, `${c}-story.png`)), c).toEqual([1080, 1920]);
@@ -88,7 +89,7 @@ describe("agentmon year", () => {
     const out = home();
     const made = JSON.parse(run(quiet, ["year", "--period", "2026", "--json", "--out", out]).out);
     expect(made.folder).toBe(out);
-    expect(made.cards).toHaveLength(5);
+    expect(made.cards).toHaveLength(EIGHT.length);
   });
 
   it("explains itself when there is nothing to draw", () => {
@@ -157,7 +158,7 @@ describe("sharing", () => {
     // No --period: a friend's link is answered with the period it is about.
     const r = run(friend, ["year", "--vs", `'${link}'`, "--handle", "leo", "--out", out]);
     expect([r.code, r.err]).toEqual([0, FIRST_RUN]);
-    expect(readdirSync(out).filter((f) => f.endsWith(".png"))).toHaveLength(18);
+    expect(readdirSync(out).filter((f) => f.endsWith(".png"))).toHaveLength((EIGHT.length + 1) * 3);
     expect(pngSize(join(out, "versus.png"))).toEqual([1200, 675]);
     expect(r.out).toMatch(/@mia_builds beats @leo, \d to \d/);
     const back = linkIn(r.out);
@@ -239,7 +240,7 @@ describe("agentmon month", () => {
     const r = run(typical, ["month", "--period", "2026-10", "--handle", "mia_builds"]);
     expect(r.code).toBe(0);
     expect(r.out).toContain("tokens in October 2026");
-    expect(readdirSync(join(typical, "token-year-2026-10")).filter((f) => f.endsWith(".png"))).toHaveLength(15);
+    expect(readdirSync(join(typical, "token-year-2026-10")).filter((f) => f.endsWith(".png"))).toHaveLength(EIGHT.length * 3);
     // What it says to run next is about the same month.
     expect(r.out).toContain("npx -y agentmon@latest month --period 2026-10 --handle mia_builds --open --story -");
     expect(r.out).toContain("npx -y agentmon@latest month --share --period 2026-10 --handle mia_builds");

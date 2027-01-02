@@ -253,15 +253,14 @@ could all be true together, and packing it again gives the same text. The check 
 links cut short in a chat, not forgery: anyone can invent figures, so the page says
 "self-reported" and stays out of search.
 
-**The page is one HTML file with no framework**, about 30 KB compressed. It has a content
-policy that names its two scripts and its style by hash, so nothing in an address could run
+**The page is one HTML file with no framework**, about 8 KB compressed. It has a content
+policy that names its style and the scripts in it by hash, so nothing in an address could run
 even if the checks above failed. React would have added about 100 KB for one button.
 
-**The drawing plays once and is never needed.** The finished picture is in the page. A
-short script first flattens it, then lets a wave of days raise it. The number is readable
-from the first frame, any tap, key or scroll ends it, and with reduced motion or no script
-the page is simply finished. A skill suggested a scroll-driven sequence; one moment is
-enough and nobody scrolls a page this short.
+**The year on the page is drawn in the look that is on.** Until the site had nine looks it was the
+Poster, and played once as a wave of days. Now it is the city, the animal or the roll, the same as on
+the front page, so somebody who sees a friend's year and then makes one meets one thing and not two.
+It stands finished, and the card itself is still what a chat shows for the link.
 
 **The line to paste is on the page before anyone copies it.** A fresh reader would not
 paste something unseen into a tool that runs commands. The year inside the link is cut short
@@ -313,7 +312,7 @@ picture in a feed has no link, and `<link>` typed into a shell is an error.
 
 **The front page is one HTML file with no framework.** It has one job, and the old page sent
 323 kB of JavaScript before anyone saw a card. It is made at build time from the same shell as
-a shared link. Hosted, `/` is rewritten to `/welcome`; locally `/` is still the dashboard.
+a shared link. Hosted, `/` is rewritten to `/welcome/model`; locally `/` is still the dashboard.
 
 **It shows invented people and says so.** Their logs come from `scripts/synth.ts` and are
 counted by the code that counts real ones; a test recounts them and fails if the page is out of
@@ -559,8 +558,8 @@ the page, so the text is no longer read at all.
 **Single keys can be turned off** on the page of keys. Someone who talks to their computer can set them
 off by accident.
 
-**Six looks stay, as colors only.** They are one list in `src/lib/themes.ts` with their contrast checked
-in the tests. The old pages' second accent is gone; it failed on the light ones.
+**Looks are one list,** `src/lib/themes.ts`, with their contrast checked in the tests. There were six, as
+colors only. Since the site was made anew there are nine, see "Nine looks".
 
 **Framer Motion was not needed.** The mascot walks to the bar you point at and fields change color.
 CSS does both, and stops when the computer asks for less motion.
@@ -582,10 +581,6 @@ too small to tap one for sure.
 **On a phone, the site does not offer to read a folder.** There are no agent logs on one. It says where
 they are and opens the invented data.
 
-**The front page sends each drawn line of text once.** The wide and the tall card say the same lines,
-and as outlines they were almost half of the page. The page has a size limit in the tests, and this
-is what got it from 206 KB to 148 KB when a line was added.
-
 ## Months, and what the money went on
 
 **A month is the same thing with another period.** `agentmon month` has the cards, the links and the
@@ -599,7 +594,7 @@ in every post, caption and report of a month. A card that calls October a year i
 command refuses `--vs` with another `--period`, the site draws no page for such a link, and the
 dashboard draws the match for the period of the friend's link, whatever is on the other cards.
 
-**The front page does not mention months.** It asks for one thing, and that is a Token Year.
+**The front page does not mention months.** It has enough to say.
 
 **An MCP server is credited with the replies that were first to read its answer:** the one right after
 a reply that called it. Claude Code writes a server into its own logs, but before 2.1.222 it credited a
@@ -934,3 +929,77 @@ which agent person someone is, since an app that asks 500 things a day says noth
 
 **Left out:** `/v1/messages`, which is a second format with its own streams and errors for the same three
 programs, and `/v1/responses`. Both answer 404 and say what there is.
+
+## Nine looks
+
+**A look changes color, type, corners, the city's material and the picture, and nothing else.** Not the
+order, not a word on a button and not a number. Otherwise nine looks would be nine sites, and a fault would
+be fixed nine times. `test/themes.test.ts` holds each pair of colors that has to be read to its contrast, on
+every surface it stands on.
+
+**An old choice moves to the nearest new look.** Midnight, Nord and Mono became Dark; Paper, Solar and Rosé
+became Model. Nobody who chose a dark page opens a light one.
+
+**A look in an address is worn and not remembered.** A link sent from the City, the Creature or the Record
+carries `?look=` and opens in the look of its card, and the list of what a link holds says so. It
+is not the visitor's choice until they press it, and then the address lets go of it.
+
+**A press during a change reaches the page.** While a browser plays a view transition it gives every press to
+the page as a whole, and `pointer-events` does not help. So a press ends the change, and is passed on to what
+is under it. The first check of this passed by luck, so it now counts what each press did.
+
+**Two typefaces are fetched, not nine.** A page has the one for reading and the one of its look. Another is
+fetched when its button is pointed at or reached with the keyboard. Each is cut down to the letters in use,
+and its licence, the SIL Open Font License, is in `public/fonts` next to it. Stand-ins are measured to take
+the same room, so that nothing jumps when the real one comes.
+
+**The bar with the looks folds away.** It lay over the text all the way down. Now it folds into one button
+in the corner, and on most screens that is there only while somebody goes back up. Opening it by key puts the
+keyboard on the look that is worn, and it does not fold while it is in use.
+
+**An animal is made only from what a link says too.** The site knows each model's part, every hour and every
+token, and a link does not. For a while the site used all of that, so one person had two animals. Now its
+stripes are all as high as each other, and its eyes and antennae come from days in 31 steps. Two
+differences stay. A card counts models whose names are not public as one. And a browser cannot open OpenCode’s
+database, so somebody who uses it gets the whole animal from the command.
+
+**An answer never stands on the question.** In the looks without a city the camera had nothing to move, so
+the answer about a day in May covered the buttons. There the days now move as a city does: the one that was
+asked for comes to where there are no words.
+
+**Dashboards stay calm.** There a look arrives with the same edge in 250 ms, and Hatch and Tune keep the ordinary charts. An
+animal is a picture of a year and no help in finding an expensive Tuesday.
+
+## The site, drawn from a year
+
+**GSAP, for what follows the scroll, and CSS for the rest.** The owner approved it. Its licence is its own and
+not an open one: it is free on any website, commercial ones too, and is not to be used in a tool for building
+animations without code that competes with Webflow. agentmon is no such tool. The notice stays in the
+file, and so does React's, which the build used to take out.
+It is at https://gsap.com/community/standard-license. It is on the front page only and not in the npm package.
+
+**The pictures are drawn by our own code on one canvas.** A city of 365 houses needs no 3D library: it is seen
+from one side, so sorting from back to front is enough. The same code writes the SVG that is in the page before
+any script runs, the cards and the pictures of a link. Shadows are drawn once and kept.
+
+**The build fails when the front page gets heavy.** `scripts/build-web.mjs` weighs it: 60 KB of compressed
+script before the first part can be used and 150 KB in all. A limit in a document is not one.
+
+**A folder opened on the site is only counted.** Its text is not searched there, although it could be. The
+command asks for permission in a terminal before it searches, and a page that did it at once would make that
+promise worth nothing. The question on the page is an invented one and labelled.
+
+**A link does not say at which hours.** So on Tune, where holes stand for hours, a shared year has more holes on
+a busier day, and the page says that. A year sent along with a page lost the difference between "no hours" and
+"not known" for a while, and its roll was empty.
+
+**One guide for handing over, not three.** Claude Code to Codex, Codex to Claude Code and either to OpenCode
+were asked for as pages. The brief is the same for all, so three pages would have said the same thing three
+times. What does differ has a short part of its own for each pair. The other two are about asking and testing.
+
+**What the guides show was printed by the command.** `cli/test/guides.test.ts` finds every command on the front
+page and the guides, runs it in an invented home and compares what it prints with what is shown. A command on a
+page that is not tried fails the test.
+
+**New card kinds do not change a link.** A link still holds only the days, so an old link opens in the new looks
+and a new link opens with an older agentmon.

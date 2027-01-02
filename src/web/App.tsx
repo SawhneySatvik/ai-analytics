@@ -1,7 +1,7 @@
 // The dashboard: five sections, one row that says what is being counted, and the
 // pages that open over them.
 
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { RANGES, SECTIONS, type SectionId } from "../lib/explore";
 import { relativeTime } from "../lib/format";
@@ -9,11 +9,12 @@ import { AUTHOR, GITHUB_REPO, PORTFOLIO } from "../lib/links";
 import { SOURCE_ORDER, sourceLabel } from "../lib/models";
 import { projectNames } from "../lib/phrases";
 import { projectDisplayName } from "../lib/projectPath";
-import { AUTO, LOOKS, THEME_KEY } from "../lib/themes";
+import { AUTO, LOOKS } from "../lib/themes";
 import { fmtDay } from "../lib/tokenYear/words";
 import { chartSpan, hasUse, look } from "../lib/view";
 import { codeOf, filtersOf, isFiltered, NO_FILTERS, type Address } from "./address";
 import { readComputer, useData } from "./data";
+import { chosen, fetchFace, onLook, pressedAt, wear } from "./looks";
 import { go, ShownContext, To, useAddress, type Shown } from "./nav";
 import { Coverage, Finder, FIND_KEYS, Keys, lettersOn } from "./overlays";
 import { Choice, Icon, Mascot, Segmented, Select } from "./parts";
@@ -54,23 +55,6 @@ function Tabs({ className, icons = false }: { className: string; icons?: boolean
   );
 }
 
-function useTheme(): [string, (id: string) => void] {
-  const [id, setId] = useState(() => document.documentElement.dataset.theme ?? AUTO);
-  return [
-    id,
-    (next) => {
-      if (next === AUTO) delete document.documentElement.dataset.theme;
-      else document.documentElement.dataset.theme = next;
-      try {
-        localStorage.setItem(THEME_KEY, next);
-      } catch {
-        // It lasts until the page is closed, then.
-      }
-      setId(next);
-    },
-  ];
-}
-
 /** Files are handed over once, and only a folder can be read again. */
 function useAgain(): boolean {
   const { from, readAt } = useData();
@@ -81,7 +65,7 @@ function useAgain(): boolean {
 
 /** Everything that is not needed all the time. */
 function Menu() {
-  const [theme, setTheme] = useTheme();
+  const look = useSyncExternalStore(onLook, chosen);
   const { from } = useData();
   const hide = () => document.getElementById("menu")?.hidePopover();
   return (
@@ -108,12 +92,11 @@ function Menu() {
         <hr />
         <fieldset className="looks">
           <legend>Look</legend>
-          {[{ id: AUTO, name: "Same as this computer", colors: null }, ...LOOKS].map((l) => (
-            <label key={l.id}>
-              <input type="radio" name="look" checked={theme === l.id} onChange={() => setTheme(l.id)} />
+          {[{ id: AUTO, name: "Same as this computer" } as const, ...LOOKS].map((l) => (
+            <button key={l.id} type="button" aria-pressed={look === l.id} onPointerEnter={() => l.id !== AUTO && void fetchFace(l.id)} onClick={(e) => (e.stopPropagation(), void wear(l.id, { from: pressedAt(e), quick: true }))}>
               <i data-look={l.id} aria-hidden="true" />
               {l.name}
-            </label>
+            </button>
           ))}
         </fieldset>
       </div>

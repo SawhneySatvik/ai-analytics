@@ -5,10 +5,14 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { rng } from "../scripts/synth";
-import { encodeYear, MAX_CODE } from "@/lib/cards/code";
+import { CARD_LOOKS } from "@/lib/cards";
+import { decodeYear, encodeYear, MAX_CODE } from "@/lib/cards/code";
+import { pictureOfShared } from "@/lib/picture/from";
+import { pack, type PackedYear } from "@/lib/picture/year";
 import { linkContents } from "@/lib/share/contents";
 import { linkImage } from "@/lib/share/image";
 import { readLink, yearLink } from "@/lib/share/link";
+import { lookOf } from "@/lib/themes";
 import { sharePage } from "@/lib/share/page";
 import { SITE_URL } from "@/lib/site";
 import { GITHUB_REPO } from "../src/lib/links";
@@ -24,12 +28,27 @@ describe("a shared page", () => {
   const two = sharePage([a, b]);
 
   it("asks for one thing, and the line it copies answers this very link", () => {
-    expect(one.html.match(/<button/g)).toHaveLength(2); // the second, for phones, sends the page to a computer
+    const main = one.html.slice(one.html.indexOf("<main"), one.html.indexOf("</main>"));
+    expect(main.match(/<button/g)).toHaveLength(2); // the second, for phones, sends the page to a computer
     expect(one.html).toContain("Put yours next to mine");
     expect(copied(one.html)).toContain(`npx -y agentmon@latest year --vs '${SITE_URL}/y/${a}'`);
     // On a match, the next person answers whoever made it.
     expect(copied(two.html)).toContain(`--vs '${SITE_URL}/y/${a}'`);
     expect(two.html).toContain("Put yours next to @ana's");
+  });
+
+  it("says what its picture is without naming one that only some looks have", () => {
+    const labels = [one, two].flatMap(({ html }) => [...html.matchAll(/<canvas role="img" aria-label="([^"]*)"/g)].map((m) => m[1]));
+    expect(labels).toHaveLength(3);
+    for (const l of labels) {
+      expect(l).toMatch(/active days?\. .*Drawn day by day\. The busiest was/);
+      expect(l).not.toMatch(/bar|building|groove/);
+    }
+  });
+
+  it("explains days without hours on a match, whoever of the two has them", () => {
+    const half = encodeYear({ ...ben, reported: Math.round(ben.tokens / 2) })!;
+    for (const codes of [[a, half], [half, a]]) expect(sharePage(codes).html).toContain("Nobody knows the hours of the days that only Claude Code reports");
   });
 
   it("unfurls as the sender's card, and stays out of search", () => {
@@ -43,7 +62,7 @@ describe("a shared page", () => {
     }
   });
 
-  it("runs only its own two scripts and loads nothing from elsewhere", () => {
+  it("runs only its own scripts and loads nothing from elsewhere", () => {
     for (const { html, headers } of [one, two, sharePage(["x"])]) {
       const policy = headers["content-security-policy"];
       const used = scripts(html);
@@ -52,10 +71,12 @@ describe("a shared page", () => {
       expect(policy).toContain(createHash("sha256").update(html.match(/<style>([\s\S]*?)<\/style>/)![1]).digest("base64"));
       expect(policy).toMatch(/^default-src 'none'/);
       expect(html).not.toMatch(/ on[a-z]+=| style=|<iframe|<form|javascript:/i);
-      expect(html).not.toMatch(/ src=|<link[^>]* href="(?:https?:)?\/\//);
+      for (const [, src] of html.matchAll(/ src="([^"]*)"/g)) expect(src).toMatch(/^\/(app\/looks\.js$|card\/)/);
+      expect(html).not.toMatch(/<link[^>]* href="(?:https?:)?\/\//);
+      expect(policy).not.toMatch(/unsafe|https?:|\*|connect-src|blob:/);
       // One way off the page, to the source code, and it does not carry the address along.
       const away = [...html.matchAll(/<a href="(https?:[^"]*)"/g)].map((m) => m[1]);
-      expect(away).toEqual([GITHUB_REPO]);
+      expect(new Set(away)).toEqual(new Set([GITHUB_REPO]));
       expect(headers["referrer-policy"]).toBe("no-referrer");
     }
   });
@@ -65,14 +86,20 @@ describe("a shared page", () => {
     expect(one.html.length).toBeLessThan(160_000);
   });
 
-  it("starts from the same drawing it ends with, so nothing jumps", () => {
-    for (const { html } of [one, two]) {
-      const paths = [...html.matchAll(/<path d="([^"]*)" data-from="([^"]*)"/g)];
-      expect(paths.length).toBeGreaterThan(2);
-      for (const [, to, from] of paths) {
-        const shape = (d: string) => d.replace(/-?[\d.]+/g, "n");
-        expect(shape(from)).toBe(shape(to));
+  it("draws the days that are in the link, and nothing else about anyone", () => {
+    for (const [{ html }, codes] of [[one, [a]], [two, [a, b]]] as const) {
+      const packed = [...html.matchAll(/<script type="application\/json" data-year="\w+">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]) as PackedYear);
+      const first = (y: { start: string }, z: { start: string }) => y.start.localeCompare(z.start);
+      const shown = packed.sort(first);
+      const inLink = codes.map((c) => JSON.parse(JSON.stringify(pack(pictureOfShared(decodeYear(c)!)))) as PackedYear).sort(first);
+      expect(packed).toHaveLength(codes.length);
+      for (const [i, s] of inLink.entries()) {
+        expect(shown[i]).toEqual(s);
+        // A link has no names of models, so neither has its picture.
+        expect(s.models.every(([name]) => name === "")).toBe(true);
       }
+      // For who has no script: the card that the link unfurls as.
+      expect(html).toMatch(/<noscript><img src="\/card\//);
     }
   });
 });
@@ -134,6 +161,19 @@ describe("a pasted link", () => {
     expect(rows.Name).toBe("@ana");
     expect(Object.keys(rows)).toHaveLength(7);
     expect(linkContents(yearLink(ben)!)[0].text).toBe("none");
+  });
+
+  it("opens in the look of the card it was sent from, says so, and is still the same year", () => {
+    const looks = Object.entries(CARD_LOOKS);
+    expect(looks.map(([, look]) => look)).toEqual(["city", "hatch", "tune"]);
+    for (const [card, look] of looks) {
+      const dressed = yearLink(ana, null, look)!;
+      expect(dressed, card).toBe(`${link}?look=${look}`);
+      expect(readLink(dressed)).toEqual(readLink(link));
+      // What someone agrees to is all that they send.
+      expect(linkContents(dressed)).toEqual([...linkContents(link), { label: "Look", text: `it opens in ${lookOf(look).name}` }]);
+    }
+    expect(linkContents(`${link}?look=evil`)).toEqual(linkContents(link));
   });
 
   it("stays short enough to send", () => {

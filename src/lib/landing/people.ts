@@ -1,8 +1,8 @@
-// Three invented people whose years can be played on the front page. Their figures are
-// counted by scripts/gen-examples.ts from synthetic logs, by the code that counts real
-// ones, and their roasts go through the same check as anyone's.
+// Three invented people, for the posters on the front page and the cards in the READMEs.
+// Their figures are counted by scripts/gen-examples.ts from synthetic logs, by the code
+// that counts real ones, and their roasts go through the same check as anyone's.
 
-import { renderCard, TEMPLATES, toShared, type Size, type TemplateId } from "../cards";
+import { renderCard, toShared, type Size, type TemplateId } from "../cards";
 import { PALETTES, type Palette } from "../cards/palette";
 import { readStory } from "../tokenYear/story";
 import type { TokenYear } from "../tokenYear/types";
@@ -78,15 +78,3 @@ export function exampleCard(who: Person, id: TemplateId, size: Size) {
   const card = renderCard(id, year, { size, handle: handleOf(who.id), words: story.words, rival: toShared(yearOf(who.rival), handleOf(who.rival))! })!;
   return { ...card, alt: `An invented example. ${card.alt}` };
 }
-
-// ── pictures ─────────────────────────────────────────────────────────────────
-
-/** The page uses the wide card on a desk and the tall one on a phone. */
-export const SHOWN = ["wide", "tall"] as const satisfies readonly Size[];
-
-export const pictureName = (who: string, id: TemplateId, size: Size) => `${who}-${id}-${size}.svg`;
-
-/** Every picture the page can ask for, by file name. */
-export const PICTURES = new Map(
-  PEOPLE.flatMap((p) => TEMPLATES.flatMap((t) => SHOWN.map((size) => [pictureName(p.id, t.id, size), () => exampleCard(p, t.id, size).svg] as const))),
-);

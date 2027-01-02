@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useState, type ReactNode }
 
 import { cardPng, svgUrl } from "../lib/browser/cardImage";
 import { countedLine } from "../lib/cards/parts";
-import { HANDLE, isTemplate, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type CardWords, type Size } from "../lib/cards";
+import { CARD_LOOKS, HANDLE, isTemplate, renderCard, SIZE_IDS, SIZES, TEMPLATES, toShared, type CardWords, type Size } from "../lib/cards";
 import { LINK_PRIVACY, linkContents, NOT_IN_LINK } from "../lib/share/contents";
 import { readLink, yearLink, yearPath } from "../lib/share/link";
 import { buildTokenYear, periodsIn, yearToShow } from "../lib/tokenYear/build";
@@ -176,7 +176,8 @@ export default function Year() {
   const offered = thumbs.filter((t) => t.svg || t.id === "versus");
   const picked = address.card && isTemplate(address.card) && offered.some((t) => t.id === address.card) ? address.card : "poster";
   const shared = toShared(year, handle);
-  const url = useMemo(() => (shared ? yearLink(shared) : null), [shared]);
+  const look = picked in CARD_LOOKS ? CARD_LOOKS[picked as keyof typeof CARD_LOOKS] : undefined;
+  const url = useMemo(() => (shared ? yearLink(shared, null, look) : null), [shared, look]);
   const match = useMemo(() => {
     const side = picked === "versus" && rival ? toShared(duel, handle) : null;
     return side && yearLink(side, rival);

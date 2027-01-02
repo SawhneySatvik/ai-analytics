@@ -5,14 +5,14 @@
 // Every try ends in something to see: numbers, how far it has got, or a sentence that
 // says what was found (lib/browser/finding.ts).
 
-import { collectEntries, collectUpload, handedOver, type Collected } from "../lib/browser/collect";
+import { collectEntries, collectUpload, type Collected, type handedOver } from "../lib/browser/collect";
 import { CLOSED, explain, namesOf, STOPPED, type Finding } from "../lib/browser/finding";
 import { forgetAll, keep, kept, mayRead } from "../lib/browser/idb";
 import { sourceLabel } from "../lib/models";
 import { joinSnapshots, onlySource } from "../lib/snapshot";
 import type { Snapshot } from "../lib/types";
 import { fromWire, toWire, type Wire } from "../lib/wire";
-import { current, set, type Data, type Reading } from "./data";
+import { current, set, type Data, type Reading } from "./state";
 import { where } from "./places";
 import type { Job, ReadableSource, Told } from "./reader";
 
@@ -113,6 +113,9 @@ async function count(job: Job, from: From, stopped: () => boolean, others: FileS
   if (stopped()) return;
   const now = Object.keys(told.parts) as ReadableSource[];
   if (!now.length) return void found(explain(told, where));
+  // The last days are still on their way up. Let them arrive before the page changes, and before anything is kept.
+  if (current().state === "connect" && !matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise((r) => setTimeout(r, ARRIVE_MS));
+  if (stopped()) return;
   // Files are handed over once, so an agent's earlier ones cannot be counted again with these.
   const replaced = told.again ? [] : now.filter((s) => parts[s]);
   wires = { ...wires, ...told.parts };
@@ -121,9 +124,6 @@ async function count(job: Job, from: From, stopped: () => boolean, others: FileS
     folders = [...(replaced.length ? [] : others), ...job.handles];
     void keep(FOLDERS, folders);
   }
-  // The last days are still on their way up. Let them arrive before the page changes.
-  if (current().state === "connect" && !matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise((r) => setTimeout(r, ARRIVE_MS));
-  if (stopped()) return;
   const readAt = Date.now();
   show(folders.length ? "folder" : from, joinSnapshots(Object.values(parts)), readAt);
   if (replaced.length && !job.handles) found({ said: `These replace the ${replaced.map(sourceLabel).join(" and ")} logs that were counted before.`, next: "To count both together, open their folders instead.", quiet: true });
@@ -175,8 +175,8 @@ export function readFiles(files: File[] | FileList): Promise<void> {
   });
 }
 
-export function readDropped(dt: DataTransfer): Promise<void> {
-  const { entries, files, handles } = handedOver(dt);
+/** What was dropped, as `handedOver` took it while the drop was still going on. */
+export function readDropped({ entries, files, handles }: ReturnType<typeof handedOver>): Promise<void> {
   const names = entries.length ? entries.map((e) => e.name) : files.map((f) => f.name);
   return work(namesOf(names) || "that", async (stopped) => {
     const known = await handles;
