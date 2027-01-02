@@ -44,7 +44,7 @@ describe("the protocol", () => {
   it("marks only the drawing tool as one that writes", async () => {
     const { tools } = (await c.ask("tools/list")).result;
     expect(tools.map((t: any) => [t.name, t.annotations.readOnlyHint])).toEqual([
-      ["token_year", true], ["render_card", false], ["share_link", true], ["usage_summary", true], ["what_drove_spend", true], ["compare_periods", true],
+      ["token_year", true], ["render_card", false], ["share_link", true], ["usage_summary", true], ["what_drove_spend", true], ["compare_periods", true], ["list_sessions", true], ["pick_up", true],
     ]);
     for (const t of tools) expect(t.inputSchema, t.name).toMatchObject({ type: "object", additionalProperties: false });
   });

@@ -659,3 +659,54 @@ of each other any more. Folders can be opened again, so those are counted togeth
 page as the button. It was louder, but it did not look like something to press, and it had nowhere to
 show what comes of it. On this one the line at the bottom is a Poster nobody has made yet, and the days
 stand up on it as they are read.
+
+## Handing a session over
+
+**No memory of its own.** Other tools for this record as the agent works, with hooks, a database or a
+model that sums up. All of them need to be there before the session that matters. The logs are there
+already, so a brief is read out of one when it is wanted. It costs no tokens to make, has nothing to
+forget to save, and never disagrees with what happened.
+
+**It is the one part that passes on what people wrote.** Until now agentmon could say that no prompt
+leaves it. So this is off, for each project, until the person types the project's name in a terminal. A
+`y` was not enough: the question says that text will go from one company's agent to another's, and a
+name has to be read. Worktrees of a repository count as that project. The home folder cannot be one.
+
+**An agent cannot allow it.** There is no option and no argument for it, the question needs a real
+terminal, and it is not asked where a coding agent's mark is in the environment. That stops an agent
+that follows its instructions. One that runs as you can write any file of yours, this permission
+included, and nothing here pretends to stop that.
+
+**The check is in one place** (`src/lib/handoff/index.ts`), below the command and the MCP tools, so
+that no way in can forget it.
+
+**Two kinds of line, and only two.** A line that starts with `>` is quoted. All others are ours and say
+only what follows from the log. Text in a session can be from anybody, a web page or an issue, and may
+give orders. So each quoted line is marked by itself. A block with a start and an end can be closed by
+what is in it; a line cannot be, once every kind of line break and control character is gone. The tests
+plant orders in every field and look for them outside a quote.
+
+**What is not in the log is said to be missing.** Logs do not mark a goal, so the brief says "the first
+thing they asked" and not "the goal is". They seldom mark decisions. A test run through `| tail` ends
+with 0 when it fails, so the brief says whose exit code it is. Nobody is told that a test passed.
+
+**What the person went back on is left out.** Claude Code's log is a tree, and a message sent after
+going back starts a new branch. Only the branch that leads to the last message is read.
+
+**The session is the one they last typed in,** not the one written last, which may be a job that has run
+by itself for hours. Sessions that an agent started do not count, and nor does the one that is asking.
+The brief names the others that were in use that day.
+
+**Secrets are taken out by what they look like, by the name before them and by value.** The values in
+the project's own `.env` files are read for this alone, because a password that is a word can only be
+known that way. It takes out too much rather than too little. It cannot find them all and says so, in
+the question and in the brief.
+
+**Grok Build is read, and labelled untested.** Its source is public, so the format is known, but no real
+session was there to try. **Antigravity is not read:** its conversations are in a database of packed
+fields with no published description, and a guess could put words in someone's mouth. It can be handed
+a brief, since starting it with a message is documented.
+
+**`--to` passes the brief as the first message,** the way each agent documents. Other accounts on the
+same computer can see the arguments of a running program. `--out` writes a file that only you can read.
+On Windows an agent installed as a `.cmd` file is not started, since a shell would read the brief.

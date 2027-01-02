@@ -52,12 +52,12 @@ function concat(parts: Uint8Array[]): Uint8Array {
 }
 
 /** Cuts a stream of chunks, split anywhere, into lines. */
-export class LineSplitter {
+export class LineSplitter<T = ParsedFile> {
   private carry: Uint8Array[] = [];
   private seen = 0;
   /** Bytes up to the end of the last whole line. */
   at = 0;
-  constructor(private parser: FileParser) {}
+  constructor(private parser: FileParser<T>) {}
 
   push(chunk: Uint8Array): void {
     let start = 0;
@@ -76,7 +76,7 @@ export class LineSplitter {
     if (start < chunk.length) this.carry.push(Uint8Array.prototype.slice.call(chunk, start));
   }
 
-  end(): ParsedFile {
+  end(): T {
     if (this.carry.length) {
       // No closing newline. A complete object is a normal last line; anything else
       // is a line the agent is still writing, which the next read will pick up.
@@ -92,7 +92,7 @@ export class LineSplitter {
   }
 }
 
-export async function parseStream(chunks: AsyncIterable<Uint8Array>, parser: FileParser): Promise<ParsedFile> {
+export async function parseStream<T = ParsedFile>(chunks: AsyncIterable<Uint8Array>, parser: FileParser<T>): Promise<T> {
   const splitter = new LineSplitter(parser);
   for await (const chunk of chunks) splitter.push(chunk);
   return splitter.end();

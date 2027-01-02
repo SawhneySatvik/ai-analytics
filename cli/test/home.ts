@@ -49,8 +49,8 @@ export interface Client {
 }
 
 /** `agentmon mcp` with a client on the other end. Any line that is not JSON fails the test. */
-export function connect(home: string): Client {
-  const child = spawn(process.execPath, [join(import.meta.dirname, "../dist/index.js"), "mcp"], { cwd: home, env: envOf(home, {}) });
+export function connect(home: string, o: { cwd?: string; env?: Record<string, string> } = {}): Client {
+  const child = spawn(process.execPath, [join(import.meta.dirname, "../dist/index.js"), "mcp"], { cwd: o.cwd ?? home, env: envOf(home, o.env ?? {}) });
   const waiting: ((r: Record<string, any>) => void)[] = [];
   let err = "";
   child.stderr.on("data", (d) => (err += d));

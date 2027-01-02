@@ -22,7 +22,8 @@ export interface Tool {
   description: string;
   inputSchema: Schema;
   annotations: { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint: false };
-  run: (args: Record<string, unknown>) => Promise<string>;
+  /** `client` is the name that the calling program gives itself, if it does. */
+  run: (args: Record<string, unknown>, client: string | null) => Promise<string>;
 }
 
 export interface Server {
@@ -77,7 +78,12 @@ export function mismatch(value: unknown, schema: Schema, at = "arguments"): stri
   return null;
 }
 
-async function call(server: Server, params: Json): Promise<Json> {
+/** What is known about the other end. One process serves one client. */
+export interface Peer {
+  client: string | null;
+}
+
+async function call(server: Server, params: Json, peer: Peer): Promise<Json> {
   const tool = server.tools.find((t) => t.name === params.name);
   if (!tool) throw new RpcError(-32602, `Unknown tool. This server has ${server.tools.map((t) => t.name).join(", ")}.`);
   const args = params.arguments ?? {};
@@ -85,7 +91,7 @@ async function call(server: Server, params: Json): Promise<Json> {
   const say = (text: string, isError: boolean) => ({ content: [{ type: "text", text }], isError });
   if (wrong) return say(wrong, true);
   try {
-    return say(await tool.run(args as Json), false);
+    return say(await tool.run(args as Json, peer.client), false);
   } catch (e) {
     if (e instanceof ToolError) return say(e.message, true);
     // The cause may name a file, and so a project. It stays in the server's own log.
@@ -95,7 +101,7 @@ async function call(server: Server, params: Json): Promise<Json> {
 }
 
 /** The answer to one message, or null for a notification, which gets none. */
-export async function answer(message: unknown, server: Server): Promise<Json | null> {
+export async function answer(message: unknown, server: Server, peer: Peer = { client: null }): Promise<Json | null> {
   if (!isObject(message) || message.jsonrpc !== "2.0") {
     return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Not a JSON-RPC 2.0 request." } };
   }
@@ -104,14 +110,14 @@ export async function answer(message: unknown, server: Server): Promise<Json | n
   if (id === undefined) return null;
   const params = isObject(message.params) ? message.params : {};
   try {
-    return { jsonrpc: "2.0", id, result: await dispatch(method, params, server) };
+    return { jsonrpc: "2.0", id, result: await dispatch(method, params, server, peer) };
   } catch (e) {
     const known = e instanceof RpcError;
     return { jsonrpc: "2.0", id, error: { code: known ? e.code : -32603, message: known ? e.message : "Internal error.", ...(known && e.data ? { data: e.data } : {}) } };
   }
 }
 
-async function dispatch(method: string, params: Json, server: Server): Promise<Json> {
+async function dispatch(method: string, params: Json, server: Server, peer: Peer): Promise<Json> {
   const { name, title, version, instructions } = server;
   const meta = isObject(params._meta) ? params._meta : {};
   const asked = meta[`${META}/protocolVersion`];
@@ -122,6 +128,8 @@ async function dispatch(method: string, params: Json, server: Server): Promise<J
     }
     if (asked !== CURRENT) throw new RpcError(-32022, "Unsupported protocol version.", { supported: [CURRENT], requested: asked });
   }
+  const info = method === "initialize" ? params.clientInfo : meta[`${META}/clientInfo`];
+  if (isObject(info) && typeof info.name === "string") peer.client = info.name;
   const done = (result: Json, lasts = false): Json =>
     stateless ? { resultType: "complete", ...result, _meta: { [`${META}/serverInfo`]: { name, title, version } }, ...(lasts ? { ttlMs: DAY_MS, cacheScope: "public" } : {}) } : result;
 
@@ -140,7 +148,7 @@ async function dispatch(method: string, params: Json, server: Server): Promise<J
     case "tools/list":
       return done({ tools: server.tools.map(({ run: _run, ...t }) => t) }, true);
     case "tools/call":
-      return done(await call(server, params));
+      return done(await call(server, params, peer));
     default:
       throw new RpcError(-32601, `No method "${method.slice(0, 60)}".`);
   }
@@ -149,6 +157,7 @@ async function dispatch(method: string, params: Json, server: Server): Promise<J
 /** Serve until the client closes our input, then finish what is under way. */
 export async function serve(server: Server, input: NodeJS.ReadableStream, output: NodeJS.WritableStream): Promise<void> {
   const working = new Set<Promise<void>>();
+  const peer: Peer = { client: null };
   const send = (reply: Json | null) => void (reply && output.write(`${JSON.stringify(reply)}\n`));
   for await (const line of createInterface({ input, crlfDelay: Infinity })) {
     if (!line.trim()) continue;
@@ -159,7 +168,7 @@ export async function serve(server: Server, input: NodeJS.ReadableStream, output
       send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Not JSON." } });
       continue;
     }
-    const job = answer(message, server).then(send);
+    const job = answer(message, server, peer).then(send);
     working.add(job);
     void job.finally(() => working.delete(job));
   }

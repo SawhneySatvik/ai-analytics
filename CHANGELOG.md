@@ -32,6 +32,14 @@ agentmon reads local logs and uploads nothing.
 
 ### Added
 
+- **`agentmon handoff`: another coding agent carries on where one stopped.** It makes a brief of about
+  2,000 tokens from a session's log: the goal in your words, decisions, files changed, commands and
+  tests with their results, what failed, what is unfinished and git now. `--to codex` starts Codex with
+  it after asking, and the MCP tools `list_sessions` and `pick_up` do the same from inside an agent.
+  Works between Claude Code, Codex and OpenCode. Grok Build is read from its published format and is
+  untested.
+- Handoffs pass on text from your sessions, so they are off until you allow them for a project, in a
+  terminal. Recognized secrets and your `.env` values are taken out. Nothing of a brief is stored.
 - The ledger keeps Claude Code's daily and lifetime counts, so they outlast its file.
   `agentmon ledger read` reads new logs and says nothing, and `agentmon ledger daily` shows how to run
   that every day.

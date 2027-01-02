@@ -49,9 +49,10 @@ it. Figures are self-reported.
 | MCP, Claude Code | `claude mcp add --transport stdio --scope user agentmon -- npx -y agentmon@latest mcp` |
 | MCP, Codex | `codex mcp add agentmon -- npx -y agentmon@latest mcp` |
 
-The MCP server has six tools: `token_year`, `render_card`, `share_link`, `usage_summary`,
-`what_drove_spend` and `compare_periods`. `npx agentmon mcp --help` has the OpenCode
-settings.
+The MCP server has six tools about usage: `token_year`, `render_card`, `share_link`,
+`usage_summary`, `what_drove_spend` and `compare_periods`. Two more, `list_sessions` and
+`pick_up`, [hand a session over](#hand-a-session-to-another-agent). `npx agentmon mcp --help`
+has the OpenCode settings.
 
 ## agentmon, for the rest of the year
 
@@ -96,6 +97,36 @@ here". A browser cannot read OpenCode's database; the command can.
 
 It needs a window of at least 60 by 16. Keys and options are in [`cli/README.md`](cli/README.md).
 
+## Hand a session to another agent
+
+Out of tokens in one agent, or want a second pair of eyes? In the project's folder:
+
+```bash
+npx agentmon@latest handoff              # a brief of the session you last typed in
+npx agentmon@latest handoff --to codex   # the same, and start Codex with it
+```
+
+Or say "pick up what Claude did here" to an agent that has the MCP server.
+
+The brief is about 2,000 tokens, made from the log on your computer: what you asked for in your
+words, what was decided, files changed, commands and tests with how they ended, what failed, what
+is unfinished, git as it is now, and where the whole session is. No model writes it, there is
+nothing to set up or to save, and what the log does not hold is listed as missing. Everything
+quoted is marked as quoted, so that the next agent reads it as a record and not as orders.
+
+**Handoffs are off until you allow them, for each project, by typing its name in a terminal.** This
+is the one part of agentmon that passes on what you and your agents wrote. Whichever agent gets a
+brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI.
+An agent cannot allow it for you. Keys, tokens, passwords and the values in your `.env` files are
+taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass
+it on. agentmon keeps no copy. `agentmon handoff off` ends it.
+
+| | Read | Start with `--to` |
+| --- | --- | --- |
+| Claude Code, Codex, OpenCode | yes | yes |
+| Grok Build | from its published source, not yet tried on a real session | no |
+| Antigravity | no, its format is not published | yes |
+
 ## How it works
 
 - **Reading** (`src/lib/sources/`): each tool has a loader that finds its logs and a parser
@@ -135,6 +166,9 @@ It needs a window of at least 60 by 16. Keys and options are in [`cli/README.md`
   `scripts/price-overrides.json`. Long-context tiers, fast mode, US-only inference and
   web searches are included. A model with no public price is named and left out of the
   dollar total; it is never counted as $0.
+
+- **Handoffs** (`src/lib/handoff/`) read one session again, from its own log, when a brief is asked
+  for. Nothing from it goes into the ledger.
 
 Why each of these works the way it does is in [docs/decisions.md](docs/decisions.md).
 
