@@ -1,9 +1,6 @@
-// Browser-side file collection + classification. Walks a granted
-// FileSystemDirectoryHandle (Chromium) OR accepts an uploaded File[] (drag-drop
-// / <input webkitdirectory>), then routes each .jsonl through the SAME pure
-// parsers the Node loaders use. Path-based classification mirrors the Node
-// loaders (projects/ → Claude, sessions/ → Codex); loose files (no folder
-// structure) fall back to a content sniff so single-file drag-drop still works.
+// Reads the logs a browser was handed, with the same parsers as the command. Paths tell
+// Claude Code from Codex; files without any are told apart by their first lines. Runs in
+// a worker on the site (src/web/reader.ts), so a large folder does not freeze the page.
 
 import {
   ClaudeParser,
@@ -17,84 +14,22 @@ import { mergeFiles } from "../sources/merge";
 import { finalizeSnapshot } from "../snapshot";
 import type { HistoryEntry, Snapshot, Source } from "../types";
 import type { LoaderResult, ParsedFile, UnreadFile } from "../sources/types";
+import type { SourceFile } from "./collect";
 
-export interface SourceFile {
-  /** path relative to the connected root, normalized to "/" separators */
-  relPath: string;
-  open: () => Promise<Blob>;
-}
-
-export interface IngestProgress {
-  phase: "scanning" | "reading" | "finalizing";
-  done: number;
+/** Bytes of the logs themselves, so that one large log does not look like no progress. */
+export interface Progress {
+  bytes: number;
   total: number;
-  label?: string;
+  files: number;
+  of: number;
+}
+export interface Watch {
+  onProgress?: (p: Progress) => void;
+  /** Each log as it is read, before copies of a reply in other logs are taken out. */
+  onLog?: (log: ParsedFile) => void;
 }
 
-export type ProgressFn = (p: IngestProgress) => void;
-
-const isData = (name: string) => /\.(jsonl|jsonl\.zst|meta\.json)$/.test(name);
 const basename = (relPath: string) => relPath.split("/").pop() ?? relPath;
-
-// The CLI data folders. Because ~/.claude and ~/.codex are HIDDEN dot-folders
-// that the OS file picker won't show, most people can't select them directly —
-// so we let them pick their (visible) home folder and step only into these
-// folders, never scanning the rest of the disk.
-const DATA_DIRS = new Set([".claude", ".codex", "projects", "sessions", "archived_sessions"]);
-
-// ── collection ────────────────────────────────────────────────────────────
-
-/**
- * Walk a directory handle collecting .jsonl / .meta.json files. From a
- * non-data location we descend ONLY into the CLI data folders (so picking your
- * home folder locates ~/.claude & ~/.codex without reading everything else);
- * once inside a data tree we walk it fully. Data files at the picked level are
- * always collected (e.g. history.jsonl when you pick .claude itself).
- */
-export async function walkDirectory(
-  handle: FileSystemDirectoryHandle,
-  onProgress?: ProgressFn,
-  prefix = "",
-  out: SourceFile[] = [],
-  insideData = false,
-): Promise<SourceFile[]> {
-  // Someone who picks `projects` or `sessions` itself is already inside the data.
-  if (!prefix && !insideData && DATA_DIRS.has(handle.name)) {
-    return walkDirectory(handle, onProgress, handle.name, out, true);
-  }
-  // @ts-expect-error — values() async-iterator is not yet in the TS DOM lib
-  for await (const entry of handle.values() as AsyncIterable<FileSystemHandle>) {
-    const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.kind === "directory") {
-      const dataDir = DATA_DIRS.has(entry.name);
-      if (insideData || dataDir) {
-        await walkDirectory(
-          entry as FileSystemDirectoryHandle,
-          onProgress,
-          relPath,
-          out,
-          insideData || dataDir,
-        );
-      }
-    } else if (isData(entry.name)) {
-      const fh = entry as FileSystemFileHandle;
-      out.push({ relPath, open: () => fh.getFile() });
-      onProgress?.({ phase: "scanning", done: out.length, total: 0, label: relPath });
-    }
-  }
-  return out;
-}
-
-/** Convert an uploaded File[] (folder upload preserves webkitRelativePath). */
-export function filesToSourceFiles(files: File[] | FileList): SourceFile[] {
-  const arr = Array.from(files as ArrayLike<File>);
-  return arr
-    .filter((f) => isData(f.name))
-    .map((f) => {
-      const rel = ((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name).replace(/\\/g, "/");
-      return { relPath: rel, open: async () => f };
-    });
-}
 
 // ── classification ──────────────────────────────────────────────────────────
 
@@ -140,8 +75,14 @@ async function* chunksOf(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uin
 
 const NO_ZSTD = "this browser cannot open Codex's compressed sessions; `npx agentmon` can";
 
-function openChunks(blob: Blob, name: string): AsyncIterable<Uint8Array> {
-  const raw = blob.stream() as ReadableStream<Uint8Array>;
+function openChunks(blob: Blob, name: string, onBytes: (n: number) => void): AsyncIterable<Uint8Array> {
+  const counted = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, out) {
+      onBytes(chunk.length);
+      out.enqueue(chunk);
+    },
+  });
+  const raw = blob.stream().pipeThrough(counted) as ReadableStream<Uint8Array>;
   if (!name.endsWith(".zst")) return chunksOf(raw);
   let unzip: ReadableWritablePair<Uint8Array, Uint8Array>;
   try {
@@ -153,92 +94,143 @@ function openChunks(blob: Blob, name: string): AsyncIterable<Uint8Array> {
   return chunksOf(raw.pipeThrough(unzip));
 }
 
+/** What a browser says when it cannot open a file, in words. */
+function why(e: unknown): string {
+  const name = (e as DOMException)?.name;
+  if (name === "NotReadableError" || name === "NotAllowedError" || name === "SecurityError") return "the browser could not open it";
+  if (name === "NotFoundError") return "it was deleted while the others were being read";
+  return e instanceof Error ? e.message : String(e);
+}
+
 const HEAD_BYTES = 64 * 1024;
+/** Files asked about at once. */
+const AT_ONCE = 64;
+
+interface Log {
+  sf: SourceFile;
+  kind: Source | null;
+  rel: string;
+  size: number;
+  written: number;
+  /** Why it could not even be looked at. */
+  failed?: string;
+}
+
+/** Size and age of every log, without reading any. */
+async function measure(logs: Log[]): Promise<void> {
+  for (let i = 0; i < logs.length; i += AT_ONCE) {
+    await Promise.all(
+      logs.slice(i, i + AT_ONCE).map(async (log) => {
+        try {
+          const blob = await log.sf.open();
+          log.size = blob.size;
+          log.written = (blob as File).lastModified ?? 0;
+        } catch (e) {
+          log.failed = why(e);
+        }
+      }),
+    );
+  }
+}
+
+/** The same log reached through two folders is read once: the plain copy, or else the longer one. */
+function onlyOnce(logs: Log[]): Log[] {
+  const kept = new Map<string, Log>();
+  const zipped = (l: Log) => Number(l.sf.relPath.endsWith(".zst"));
+  for (const log of logs) {
+    const key = log.kind ? `${log.kind} ${log.rel.replace(/\.zst$/, "")}` : log.sf.relPath;
+    const known = kept.get(key);
+    if (!known || zipped(log) - zipped(known) < 0 || (zipped(log) === zipped(known) && log.size > known.size)) kept.set(key, log);
+  }
+  return [...kept.values()];
+}
 
 /**
- * Parse a set of files into a Snapshot, one at a time and in pieces, so memory
- * stays small however large a transcript is. Paths tell Claude from Codex;
- * files with no recognizable path are identified by their first lines.
+ * Read a set of files one at a time and in pieces, so memory stays small however large a
+ * log is. The oldest comes first, so a year fills in from January.
  */
-export async function ingestSourceFiles(files: SourceFile[], onProgress?: ProgressFn): Promise<Snapshot> {
+export async function readSourceFiles(files: SourceFile[], watch: Watch = {}): Promise<{ source: "claude" | "codex"; result: LoaderResult }[]> {
   const agentTypes = new Map<string, string>();
   const histories: SourceFile[] = [];
   const names = new Map<string, string>();
-  const transcripts: { sf: SourceFile; kind: Source | null; rel: string }[] = [];
-  // The same rollout reached through two connected folders is one session.
-  const rollouts = new Set<string>();
+  const found: Log[] = [];
+  const textOf = (sf: SourceFile) => sf.open().then((b) => b.text(), () => "");
 
   for (const sf of files) {
     const { relPath } = sf;
     const name = basename(relPath);
     const projects = segIndex(relPath, "projects");
     const inCodex = segIndex(relPath, "sessions") >= 0 || segIndex(relPath, "archived_sessions") >= 0;
+    const log = (kind: Source | null, rel: string) => found.push({ sf, kind, rel, size: 0, written: 0 });
     if (name === "history.jsonl") histories.push(sf);
-    else if (name === "session_index.jsonl") {
-      const text = await sf.open().then((b) => b.text(), () => "");
-      for (const [id, n] of parseCodexNames(text)) names.set(id, n);
-    }
+    else if (name === "session_index.jsonl") for (const [id, n] of parseCodexNames(await textOf(sf))) names.set(id, n);
     else if (relPath.endsWith(".meta.json")) {
-      const type = await sf.open().then((b) => b.text()).then(parseAgentMeta, () => null);
+      const type = parseAgentMeta(await textOf(sf));
       if (type) agentTypes.set(relPath.replace(/\.meta\.json$/, ".jsonl"), type);
-    } else if (name.startsWith("rollout-") && (inCodex || projects < 0)) {
-      const id = name.replace(/\.zst$/, "");
-      if (rollouts.has(id)) continue;
-      rollouts.add(id);
-      transcripts.push({ sf, kind: "codex", rel: name });
-    } else if (projects >= 0) {
-      transcripts.push({ sf, kind: "claude", rel: relPath.split("/").slice(projects + 1).join("/") });
-    } else transcripts.push({ sf, kind: null, rel: relPath });
+    } else if (name.startsWith("rollout-") && (inCodex || projects < 0)) log("codex", name);
+    else if (projects >= 0) log("claude", relPath.split("/").slice(projects + 1).join("/"));
+    else log(null, relPath);
   }
 
+  await measure(found);
+  const logs = onlyOnce(found).sort((a, b) => a.written - b.written);
+  const total = logs.reduce((n, l) => n + l.size, 0);
   const parsed: Record<"claude" | "codex", ParsedFile[]> = { claude: [], codex: [] };
   const unread: Record<"claude" | "codex", UnreadFile[]> = { claude: [], codex: [] };
-  const seenClaude = new Set<string>();
-  let done = 0;
+  let before = 0;
+  const tell = (files: number, bytes: number) => watch.onProgress?.({ bytes: Math.min(bytes, total), total, files, of: logs.length });
+  tell(0, 0);
 
-  for (const { sf, kind: known, rel } of transcripts) {
+  for (const [i, log] of logs.entries()) {
+    const { sf, rel, size } = log;
     const name = basename(sf.relPath);
-    let kind = known;
-    let bytes = 0;
+    let kind = log.kind;
+    let read = 0;
     try {
+      if (log.failed) throw new Error(log.failed);
       const blob = await sf.open();
-      bytes = blob.size;
+      // A file that may not be read says so here. Streaming it would only say "network error".
+      await blob.slice(0, 1).arrayBuffer();
       kind ??= sniffSource(await blob.slice(0, HEAD_BYTES).text());
-      if (kind === "codex") {
-        parsed.codex.push(await parseStream(openChunks(blob, name), new CodexParser(name)));
-      } else if (kind === "claude" && !seenClaude.has(rel)) {
-        seenClaude.add(rel);
-        const place = known
-          ? classifyClaudePath(rel)
-          : { sessionId: name.replace(/\.jsonl$/, ""), isSidechain: false, projectKey: "" };
-        const ctx = { file: rel, ...place, agentType: agentTypes.get(sf.relPath) ?? null };
-        parsed.claude.push(await parseStream(openChunks(blob, name), new ClaudeParser(ctx)));
+      const parser =
+        kind === "codex"
+          ? new CodexParser(name)
+          : kind === "claude" &&
+            new ClaudeParser({
+              file: rel,
+              ...(log.kind ? classifyClaudePath(rel) : { sessionId: name.replace(/\.jsonl$/, ""), isSidechain: false, projectKey: "" }),
+              agentType: agentTypes.get(sf.relPath) ?? null,
+            });
+      if (parser) {
+        const file = await parseStream(
+          openChunks(blob, name, (n) => tell(i, before + Math.min(size, (read += n)))),
+          parser,
+        );
+        parsed[file.source as "claude" | "codex"].push(file);
+        watch.onLog?.(file);
       }
     } catch (e) {
       const source = kind === "codex" ? "codex" : "claude";
-      unread[source].push({ source, file: sf.relPath, bytes, reason: e instanceof Error ? e.message : String(e) });
+      unread[source].push({ source, file: sf.relPath, bytes: size, reason: why(e) });
     }
-    onProgress?.({ phase: "reading", done: ++done, total: transcripts.length, label: sf.relPath });
+    tell(i + 1, (before += size));
   }
-
-  onProgress?.({ phase: "finalizing", done, total: done });
 
   const history: Record<"claude" | "codex", HistoryEntry[]> = { claude: [], codex: [] };
   for (const h of histories) {
-    const text = await h.open().then((b) => b.text(), () => "");
+    const text = await textOf(h);
     // Each tool's history has its own field names, so the wrong parser yields nothing.
     for (const e of parseClaudeHistory(text)) history.claude.push(e);
     for (const e of parseCodexHistory(text)) history.codex.push(e);
   }
 
-  const results: LoaderResult[] = [];
-  for (const source of ["claude", "codex"] as const) {
-    if (!parsed[source].length && !unread[source].length) continue;
-    results.push(mergeFiles(parsed[source], { history: history[source], names, unread: unread[source] }));
-  }
+  return (["claude", "codex"] as const)
+    .filter((source) => parsed[source].length || unread[source].length)
+    .map((source) => ({ source, result: mergeFiles(parsed[source], { history: history[source], names, unread: unread[source] }) }));
+}
 
-  const extraWarnings = results.length
-    ? []
-    : ["No Claude Code (~/.claude) or Codex (~/.codex) sessions were found in that folder."];
-  return finalizeSnapshot(results, { extraWarnings });
+/** The same as one Snapshot. */
+export async function ingestSourceFiles(files: SourceFile[], watch?: Watch): Promise<Snapshot> {
+  const read = await readSourceFiles(files, watch);
+  return finalizeSnapshot(read.map((r) => r.result), { extraWarnings: read.length ? [] : ["No Claude Code (~/.claude) or Codex (~/.codex) sessions were found in that folder."] });
 }

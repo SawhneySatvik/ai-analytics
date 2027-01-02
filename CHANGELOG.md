@@ -4,6 +4,22 @@ Notable changes to **agentmon** (the `agentmon` terminal CLI) and the web
 dashboard. This project follows [Semantic Versioning](https://semver.org).
 agentmon reads local logs and uploads nothing.
 
+## [Unreleased]
+
+### Fixed
+
+- **Opening your folder on the site.** The page told people to choose their home folder, which Chrome
+  refuses. It now copies the path, shows the keys for your computer and leads with what works. A drop
+  that found nothing said nothing; every try now ends in numbers, progress or a sentence about what was
+  found and what to do.
+- Dropping a folder on the site no longer looks through all of it, only where Claude Code and Codex
+  keep their logs.
+
+### Added
+
+- On the site: logs are read in the background, with progress by size and a way to stop, and your days
+  appear as they are counted. After Claude Code you are offered Codex, and the other way round.
+
 ## [0.3.1] — 2027-01-01
 
 ### Fixed

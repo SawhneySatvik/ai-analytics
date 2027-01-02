@@ -21,6 +21,7 @@ import { Habits, Projects, Sessions, Spend } from "./sections";
 
 const Year = lazy(() => import("./Year"));
 const Connect = HOSTED ? lazy(() => import("./Connect")) : () => null;
+const More = HOSTED ? lazy(() => import("./More")) : () => null;
 const hosted = HOSTED ? () => import("./hosted") : null;
 
 const TAB_ICONS: Record<SectionId, string> = {
@@ -66,10 +67,11 @@ function useTheme(): [string, (id: string) => void] {
   ];
 }
 
-function useFolders() {
-  const { from } = useData();
-  const [can, setCan] = useState({ again: !HOSTED, add: false });
-  useEffect(() => void hosted?.().then((h) => setCan({ again: h.canReadAgain(), add: h.canAddFolder() })), [from]);
+/** Files are handed over once, and only a folder can be read again. */
+function useAgain(): boolean {
+  const { from, readAt } = useData();
+  const [can, setCan] = useState(!HOSTED);
+  useEffect(() => void hosted?.().then((h) => setCan(h.canReadAgain())), [from, readAt]);
   return can;
 }
 
@@ -77,7 +79,6 @@ function useFolders() {
 function Menu() {
   const [theme, setTheme] = useTheme();
   const { from } = useData();
-  const can = useFolders();
   const hide = () => document.getElementById("menu")?.hidePopover();
   return (
     <>
@@ -94,11 +95,7 @@ function Menu() {
         {HOSTED && from !== "demo" && (
           <>
             <hr />
-            {can.add && (
-              <button type="button" onClick={() => void hosted!().then((h) => h.chooseFolder(true))}>
-                Add another folder
-              </button>
-            )}
+            <To to={{ over: "add" }}>Add another folder</To>
             <button type="button" onClick={() => void hosted!().then((h) => h.forget())}>
               Forget what was read here
             </button>
@@ -214,7 +211,7 @@ export function App() {
   const address = useAddress();
   const { snap } = data;
   const [finding, setFinding] = useState(false);
-  const can = useFolders();
+  const again = useAgain();
   const readAgain = useCallback(() => void (hosted ? hosted().then((h) => h.readAgain()) : readComputer()), []);
 
   const { range, days, agent, who, model, project } = address;
@@ -262,7 +259,7 @@ export function App() {
         "/": () => document.getElementById("search")?.focus(),
         m: () => section !== "year" && go({ measure: address.measure === "cost" ? "tokens" : "cost" }),
         x: () => go({ ...NO_FILTERS }),
-        r: () => can.again && readAgain(),
+        r: () => again && readAgain(),
         i: () => go({ over: "coverage" }),
         "?": () => go({ over: "keys" }),
       };
@@ -273,7 +270,7 @@ export function App() {
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [snap, section, address.measure, can.again, readAgain]);
+  }, [snap, section, address.measure, again, readAgain]);
 
   if (data.state === "connect") return <Suspense><Connect /></Suspense>;
   if (!shown || !snap) return <Opening />;
@@ -305,7 +302,7 @@ export function App() {
             <Icon name="find" />
             <span>Find</span> <kbd>{FIND_KEYS}</kbd>
           </button>
-          {can.again && (
+          {again && (
             <button type="button" className="icon-button" onClick={readAgain} disabled={data.busy} data-busy={data.busy || undefined} aria-label="Read the logs again" title="Read the logs again">
               <Icon name="again" />
             </button>
@@ -318,6 +315,11 @@ export function App() {
           <p className="warning" role="alert">
             {data.error}
           </p>
+        )}
+        {HOSTED && data.from !== "demo" && (
+          <Suspense>
+            <More />
+          </Suspense>
         )}
         {data.from === "demo" && (
           <p className="demo">
@@ -352,7 +354,7 @@ export function App() {
         </p>
       </footer>
       <Tabs className="tab-bar" icons />
-      {finding && <Finder snap={snap} readAgain={can.again ? readAgain : null} onClose={() => setFinding(false)} />}
+      {finding && <Finder snap={snap} readAgain={again ? readAgain : null} onClose={() => setFinding(false)} />}
       {over === "coverage" && <Coverage />}
       {over === "keys" && <Keys />}
     </ShownContext>

@@ -97,6 +97,17 @@ bars and the edges of fields at 3:1.
 - A chart is drawn at its real size or not at all, so nothing slides into place while a page opens.
 - Models have no colors. The chosen one is accent, the rest are grey, and the name is on the row.
 
+## The page that asks for a folder
+
+A Poster nobody has made yet: a bare line with its months, and the mascot waiting at the end. While a
+folder is read, each day stands up on that line as it is counted, the total swells under them, and the
+mascot walks to the busiest day so far. Nothing on it is made up to fill the time.
+
+One button opens the folder. The keys to press come before the window does, as keys, for the computer
+the page is open on. The command stands beside it as the easier way, never above it. What a try came to
+is said right under the button, in the words of what was found; only something that went wrong is
+outlined in the warning color.
+
 ## The mascot
 
 One drawing, from `src/lib/cards/frame.ts`. It stands on whatever the card is about:

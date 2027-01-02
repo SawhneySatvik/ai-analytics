@@ -39,6 +39,8 @@ export const SECURITY: Record<string, string> = {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'",
+    // On the site, logs are read by a worker.
+    "worker-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",

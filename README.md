@@ -86,11 +86,11 @@ computer. `?` lists the keys.
 
 ### On the site, without installing anything
 
-The [same pages](https://agentmon.satviksawhney.in/spend) can count a folder you choose.
-The files are read by your browser and are not uploaded. In Chrome and Edge you can choose
-your home folder, and it finds `~/.claude` and `~/.codex` inside; elsewhere, choose or drop
-either folder. The counts are kept in that browser, so a reload shows them again, until you
-choose "Forget what was read here". A browser cannot read OpenCode's database; the command can.
+The [same pages](https://agentmon.satviksawhney.in/spend) can count a folder you open: `~/.claude`, `~/.codex`, or one
+after the other. Both are hidden, so the page shows the keys that get your computer's folder window there and copies the
+path for you. If your browser will not take the folder, drag it onto the page. The files are read by your browser and are
+not uploaded. The counts are kept in that browser, so a reload shows them again, until you choose "Forget what was read
+here". A browser cannot read OpenCode's database; the command can.
 
 ### In your terminal
 

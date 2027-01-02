@@ -5,7 +5,7 @@ import { callCost } from "./pricing";
 import { isDetachedWorktree, projectDisplayName } from "./projectPath";
 import { totalTokens } from "./usage";
 import { sourceLabel } from "./models";
-import type { DataHealth, HistoryEntry, MessageRecord, PromptRecord, SessionMeta, Snapshot } from "./types";
+import type { DataHealth, HistoryEntry, MessageRecord, PromptRecord, SessionMeta, Snapshot, Source } from "./types";
 import type { LoaderResult, UnreadFile } from "./sources/types";
 
 const finite = (n: number) => (Number.isFinite(n) ? n : 0);
@@ -64,6 +64,67 @@ function adoptWorktrees(paths: Iterable<string>): Map<string, string> {
   return out;
 }
 
+/** Models with no price on file, the largest first. */
+function unpricedIn(messages: MessageRecord[]): DataHealth["unpriced"] {
+  const out = new Map<string, DataHealth["unpriced"][number]>();
+  for (const m of messages) {
+    const tokens = m.priced ? 0 : totalTokens(m.usage);
+    if (!tokens) continue;
+    const e = out.get(m.model) ?? { key: m.model, label: m.modelLabel, calls: 0, tokens: 0 };
+    e.calls++;
+    e.tokens += tokens;
+    out.set(m.model, e);
+  }
+  return [...out.values()].sort((a, b) => b.tokens - a.tokens);
+}
+
+/** Snapshots of different tools as one, the same as if they had been read together. */
+export function joinSnapshots(parts: Snapshot[]): Snapshot {
+  if (parts.length === 1) return parts[0];
+  const sum = (of: (s: Snapshot) => number) => parts.reduce((n, s) => n + of(s), 0);
+  const moved = adoptWorktrees(parts.flatMap((s) => Object.values(s.sessionMeta).map((m) => m.projectPath)));
+  const home = <T extends { projectPath: string }>(x: T): T => (moved.has(x.projectPath) ? { ...x, projectPath: moved.get(x.projectPath)! } : x);
+  const messages = parts.flatMap((s) => s.messages.map(home)).sort((a, b) => a.ts - b.ts);
+  const health: DataHealth = {
+    unread: parts.flatMap((s) => s.health.unread),
+    unpriced: unpricedIn(messages),
+    malformedLines: sum((s) => s.health.malformedLines),
+    kept: parts.flatMap((s) => s.health.kept),
+  };
+  return {
+    builtAt: Math.max(...parts.map((s) => s.builtAt)),
+    buildMs: sum((s) => s.buildMs),
+    messages,
+    prompts: parts.flatMap((s) => s.prompts.map(home)).sort((a, b) => a.ts - b.ts),
+    health,
+    sessionMeta: Object.fromEntries(parts.flatMap((s) => Object.entries(s.sessionMeta).map(([id, m]) => [id, home(m)]))),
+    lostPrompts: parts.flatMap((s) => s.lostPrompts),
+    fileCount: sum((s) => s.fileCount),
+    lineCount: sum((s) => s.lineCount),
+    assistantLineCount: sum((s) => s.assistantLineCount),
+    duplicateLineCount: sum((s) => s.duplicateLineCount),
+    malformedLineCount: sum((s) => s.malformedLineCount),
+    distinctMessageCount: sum((s) => s.distinctMessageCount),
+    warnings: healthWarnings(health),
+    timezone: parts[0].timezone,
+  };
+}
+
+/** Only what one tool did. Its counts of log lines stay those of the whole. */
+export function onlySource(s: Snapshot, source: Source): Snapshot {
+  const messages = s.messages.filter((m) => m.source === source);
+  const health: DataHealth = { ...s.health, unread: s.health.unread.filter((u) => u.source === source), unpriced: unpricedIn(messages), kept: s.health.kept.filter((k) => k.source === source) };
+  return {
+    ...s,
+    messages,
+    prompts: s.prompts.filter((p) => p.source === source),
+    health,
+    sessionMeta: Object.fromEntries(Object.entries(s.sessionMeta).filter(([, m]) => m.source === source)),
+    lostPrompts: source === "claude" ? s.lostPrompts : [], // only Claude Code keeps the list these come from
+    warnings: healthWarnings(health),
+  };
+}
+
 export function finalizeSnapshot(
   results: LoaderResult[],
   opts?: { startedAt?: number; extraWarnings?: string[] },
@@ -75,7 +136,6 @@ export function finalizeSnapshot(
   const history: HistoryEntry[] = []; // holds what was typed, so it goes no further than this function
   const unread: UnreadFile[] = [];
   const kept: DataHealth["kept"] = [];
-  const unpriced = new Map<string, DataHealth["unpriced"][number]>();
   const d = { fileCount: 0, lineCount: 0, assistantLineCount: 0, duplicateLineCount: 0, malformedLineCount: 0 };
 
   const moved = adoptWorktrees(
@@ -92,15 +152,6 @@ export function finalizeSnapshot(
       const { recordedCost, ...rest } = g;
       const listed = recordedCost ?? callCost(rest.usage, rest);
       const priced = listed != null || rest.model === "synthetic";
-      if (!priced) {
-        const tokens = totalTokens(rest.usage);
-        if (tokens > 0) {
-          const e = unpriced.get(rest.model) ?? { key: rest.model, label: rest.modelLabel, calls: 0, tokens: 0 };
-          e.calls++;
-          e.tokens += tokens;
-          unpriced.set(rest.model, e);
-        }
-      }
       messages.push({ ...rest, projectPath: home(rest.projectPath), cost: listed ?? 0, priced });
     }
     for (const p of res.prompts) prompts.push({ ...p, projectPath: home(p.projectPath) });
@@ -126,7 +177,7 @@ export function finalizeSnapshot(
 
   const health: DataHealth = {
     unread: groupUnread(unread),
-    unpriced: [...unpriced.values()].sort((a, b) => b.tokens - a.tokens),
+    unpriced: unpricedIn(messages),
     malformedLines: d.malformedLineCount,
     kept,
   };

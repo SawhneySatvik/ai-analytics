@@ -1,146 +1,73 @@
-// The hosted site before it has anything to count. The folder picker is one click in
-// Chrome and Edge; choosing files or dropping a folder works everywhere; the demo
-// needs nothing.
+// The hosted site before it has anything to count: an unmade Poster. One button opens the
+// folder, with the keys for this kind of computer next to it; the command stands beside it
+// as the easier way; the demo needs nothing.
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect } from "react";
 
-import { sourceFilesFromDataTransfer } from "../lib/browser/dropzone";
-import { supportsDirectoryPicker } from "../lib/browser/ingest";
 import { useData } from "./data";
-import { chooseFolder, openDemo, readDropped, readFiles } from "./hosted";
+import { openDemo } from "./hosted";
 import { go } from "./nav";
+import { COMMAND, CopyThis, DropAnywhere, Found, HowFar, Opener } from "./Opener";
 import { Icon, Mascot } from "./parts";
+import { Stage } from "./Stage";
 
-const ua = navigator.userAgent;
-const os = /Mac/i.test(ua) ? "mac" : /Win/i.test(ua) ? "windows" : /Linux|X11/i.test(ua) ? "linux" : "other";
-const GO_TO = { mac: "⌘ Shift G", windows: "Alt D", linux: "Ctrl L", other: "the path field" }[os];
-const SHOW_HIDDEN = { mac: "press ⌘ Shift .", windows: "turn on View, Show, Hidden items", linux: "press Ctrl H", other: "turn on hidden files in the dialog" }[os];
-const home = os === "windows" ? "%USERPROFILE%\\" : "~/";
-const COMMAND = "npx agentmon@latest web";
-/** Coding agents do not run here, so there is no folder to choose. */
-const HANDHELD = /Android|iPhone|iPad/i.test(ua) || matchMedia("(pointer: coarse) and (hover: none)").matches;
-
-function CopyThis({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1600);
-    return () => clearTimeout(t);
-  }, [copied]);
-  // If the browser refuses, the text is still there to select.
-  const copy = () => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});
-  return (
-    <button type="button" className="button code" onClick={copy} aria-label={`Copy ${text}`}>
-      <Icon name={copied ? "tick" : "copy"} /> {text}
-    </button>
-  );
-}
+/** Coding agents do not run here, so there is no folder to open. */
+const HANDHELD = /Android|iPhone|iPad/i.test(navigator.userAgent) || matchMedia("(pointer: coarse) and (hover: none)").matches;
 
 export default function Connect() {
-  const { error, busy, progress } = useData();
-  const [dragging, setDragging] = useState(false);
-  const folder = useRef<HTMLInputElement>(null);
-  const files = useRef<HTMLInputElement>(null);
-  const picker = supportsDirectoryPicker();
-  // The name of this one is missing from React's types.
+  const { reading } = useData();
+  // What comes next is ready by the time the logs are.
   useEffect(() => {
-    folder.current?.setAttribute("webkitdirectory", "");
-  }, []);
-  const upload = (e: ChangeEvent<HTMLInputElement>) => e.target.files?.length && void readFiles(e.target.files);
-
-  const mark = (
-    <a className="mark" href="/">
-      <Mascot /> agentmon
-    </a>
-  );
-  const look = (main = false) => (
+    if (reading) void import("./Year");
+  }, [reading]);
+  const demo = (main = false) => (
     <button
       type="button"
-      className={main ? "button main" : "button"}
+      className={main ? "button main" : "text-button"}
       onClick={() => {
         go({ demo: true }, true);
         void openDemo();
       }}
     >
-      <Icon name="play" /> Look around with invented data
+      {main && <Icon name="play" />} Look around with invented data
     </button>
   );
-  const problem = error && (
-    <p className="warning" role="alert">
-      {error}
-    </p>
-  );
-  if (HANDHELD)
-    return (
-      <main className="connect">
-        {mark}
-        <h1>Your logs are on your computer</h1>
-        <p>Claude Code and Codex keep them where you code. Open this page there to count them in the browser. Nothing is uploaded.</p>
-        <div className="actions">{look(true)}</div>
-        {problem}
-        <section>
-          <h2>Or from a terminal there</h2>
-          <p>This opens the same pages with nothing to choose, and counts OpenCode too:</p>
-          <CopyThis text={COMMAND} />
-        </section>
-      </main>
-    );
-
   return (
-    <main
-      className="connect"
-      data-dragging={dragging || undefined}
-      onDragOver={(e) => (e.preventDefault(), setDragging(true))}
-      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDragging(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragging(false);
-        void sourceFilesFromDataTransfer(e.dataTransfer).then((found) => (found.length ? readDropped(found) : undefined));
-      }}
-    >
-      {mark}
-      <h1>Count your own logs in this browser</h1>
-      <p>Choose the folder where Claude Code or Codex keeps its logs. They are read and counted here, on your computer, and are not uploaded.</p>
-      {busy ? (
-        <div className="reading" role="status">
-          <progress value={progress ? progress.done / progress.total : undefined} max={1} aria-label="Reading your logs" />
-          <p className="quiet">Reading your logs{progress ? `, ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()} files` : ""}</p>
+    <main className="connect">
+      <header>
+        <a className="mark" href="/">
+          <Mascot /> agentmon
+        </a>
+        {!HANDHELD && !reading && demo()}
+      </header>
+      {HANDHELD ? (
+        <div className="ask">
+          <h1>Your logs are on your computer</h1>
+          <p>Claude Code and Codex keep them where you code. Open this page there to count them in the browser. Nothing is uploaded.</p>
+          <div className="actions">{demo(true)}</div>
+          <Found />
+        </div>
+      ) : reading ? (
+        <div className="ask">
+          <h1>Reading {reading.name}</h1>
+          <HowFar reading={reading} />
         </div>
       ) : (
-        <div className="actions">
-          <button type="button" className="button main" onClick={() => (picker ? void chooseFolder() : folder.current?.click())}>
-            <Icon name="folder" /> Choose the folder
-          </button>
-          <button type="button" className="button" onClick={() => files.current?.click()}>
-            Choose .jsonl files
-          </button>
-          {look()}
+        <div className="ask">
+          <h1>Count your own year</h1>
+          <p>Claude Code and Codex keep a log of every session on this computer. This page reads them here. Nothing is uploaded.</p>
+          <Opener />
         </div>
       )}
-      {problem}
-      <section>
-        <h2>The folders are hidden. To reach them:</h2>
-        <ol>
-          <li>
-            In the dialog, press <kbd>{GO_TO}</kbd> and paste one of these:
-            <div className="actions">
-              <CopyThis text={`${home}.claude`} />
-              <CopyThis text={`${home}.codex`} />
-            </div>
-          </li>
-          <li>
-            Or {SHOW_HIDDEN} to see them.{picker && " You can also choose your home folder: only .claude and .codex inside it are opened."}
-          </li>
-          <li>Or drop a folder anywhere on this page.</li>
-        </ol>
-      </section>
-      <section>
-        <h2>Easier from a terminal</h2>
-        <p>This opens the same pages with nothing to choose, and counts OpenCode too:</p>
-        <CopyThis text={COMMAND} />
-      </section>
-      <input ref={folder} type="file" multiple hidden aria-label="Your .claude or .codex folder" onChange={upload} />
-      <input ref={files} type="file" multiple hidden accept=".jsonl,.json,.zst" aria-label="Log files" onChange={upload} />
+      {!reading && (
+        <aside>
+          <h2>{HANDHELD ? "From a terminal there" : "Easier, from a terminal"}</h2>
+          <p>Finds the folders by itself, and counts OpenCode too. It opens these same pages.</p>
+          <CopyThis text={COMMAND} />
+        </aside>
+      )}
+      <Stage days={reading?.days} note={reading ? "Here they come." : "No days yet."} tall={!!reading} />
+      {!HANDHELD && <DropAnywhere />}
     </main>
   );
 }
