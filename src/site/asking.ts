@@ -12,7 +12,8 @@ import { example, year } from "./year";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
-export function asking(behind: Shown) {
+/** `room` gives the city behind the room that the words leave it, wherever the page is by then. */
+export function asking(behind: Shown, room: () => void) {
   const hold = $(".asked .hold");
   const card = $("[data-said]");
   const typed = $("[data-typed]");
@@ -180,7 +181,8 @@ export function asking(behind: Shown) {
         ease: "power3.inOut",
         onUpdate: () => sky.set({ zoom: cam.zoom, dim: cam.dim }),
         onComplete: () => {
-          sky.set({ glow: undefined, walker: undefined, focus: undefined, from: undefined, top: under($(".yours .say")) });
+          sky.set({ glow: undefined, walker: undefined, focus: undefined, from: undefined });
+          room();
           if (year() !== example) sky.year(year());
         },
       });

@@ -19,7 +19,7 @@ export function start(sky: Shown): void {
   gsap.registerPlugin(ScrollTrigger);
   // On a phone the bar with the address comes and goes, and nothing should jump for it.
   ScrollTrigger.config({ ignoreMobileResize: true });
-  const ask = asking(sky);
+  const ask = asking(sky, () => room(between));
   rest();
   if (calm.matches) return ask.finished();
 
@@ -27,9 +27,13 @@ export function start(sky: Shown): void {
   const [first, yours] = [$(".first .say"), $(".yours .say")];
   for (const say of passes.matches ? [$(".asked .say")] : [yours, $(".asked .say")])
     gsap.fromTo(say, { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: { trigger: say, start: "top 34%", end: "top 12%", scrub: true } });
-  if (!passes.matches) ScrollTrigger.create({ trigger: yours, start: "top 90%", end: "top top", onUpdate: (t) => sky.set({ top: gsap.utils.interpolate(under(first), under(yours), t.progress), beside: besideFirst() * (1 - t.progress) }) });
   // On a phone the words pass in front of the city. It stands small behind them, and grows with the room they leave.
-  else ScrollTrigger.create({ trigger: yours, start: "bottom bottom", end: "bottom 46%", onUpdate: (t) => sky.set({ top: Math.min(0.8, gsap.utils.interpolate(1, 0.46, t.progress) + 0.02) * innerHeight }), onLeaveBack: () => sky.set({ top: under(first) }) });
+  const passing = passes.matches;
+  const between = ScrollTrigger.create({ trigger: yours, ...(passing ? { start: "bottom bottom", end: "bottom 46%" } : { start: "top 90%", end: "top top" }), onUpdate: room, onLeaveBack: room });
+  function room({ progress: t }: ScrollTrigger): void {
+    if (!passing) sky.set({ top: gsap.utils.interpolate(under(first), under(yours), t), beside: besideFirst() * (1 - t) });
+    else sky.set({ top: t ? Math.min(0.8, gsap.utils.interpolate(1, 0.46, t) + 0.02) * innerHeight : under(first) });
+  }
   ScrollTrigger.create({ trigger: "#ask", start: "top 18%", end: "bottom top", onEnter: ask.enter, onLeaveBack: ask.leave });
 
   gsap.matchMedia().add(
