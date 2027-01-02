@@ -225,7 +225,8 @@ describe("with OpenAI's client library", () => {
       c.abort();
       await over;
       await until(() => !left(s.home).length);
-      expect(readdirSync(join(s.home, "tmp"))).toEqual([]);
+      // Their folder goes right after the last of them.
+      await until(() => !readdirSync(join(s.home, "tmp")).length);
     }
   }, 30_000);
 
