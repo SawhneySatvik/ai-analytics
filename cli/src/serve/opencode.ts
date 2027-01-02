@@ -93,6 +93,8 @@ async function open(file: string, config: string, signal: AbortSignal) {
   return { program, rpc, tested, session };
 }
 
+const LIMIT = /limit|quota|too many|credit|balance|\b429\b/i;
+
 /** Claude models there can come from a person's Claude plan, so they wait for --claude too. */
 export const opencode = (withClaude: boolean): Route => ({
   id: "opencode",
@@ -135,7 +137,7 @@ export const opencode = (withClaude: boolean): Route => ({
         if (!m) return;
         said = m[1].replace(/\\(.)/g, "$1").replace(/^AI_\w+: /, "");
         if (wrote) reject(say.broke());
-        else if (/limit|quota|too many|credit|balance|\b429\b/i.test(said)) reject(say.limit(said));
+        else if (LIMIT.test(said)) reject(say.limit(said));
         else if (++tries >= 3) reject(say.failed(said));
       };
       rpc.onNote = (method, p) => {
@@ -156,8 +158,10 @@ export const opencode = (withClaude: boolean): Route => ({
         const reasoning = u.thoughtTokens ?? 0;
         out.used({ input: u.inputTokens, cacheRead: u.cachedReadTokens ?? 0, cacheWrite: u.cachedWriteTokens ?? 0, cacheWrite1h: 0, output: u.outputTokens + reasoning, reasoning }, usd);
       }
-      // Some failures end like an answer, only without one.
-      if (!wrote && said) throw /unauthori|api key|401|403|forbidden/i.test(said) ? say.signedOut(said) : /not found|404/i.test(said) ? say.noModel(q.model) : say.failed(said);
+      // Some failures end like an answer, only without one. The reason comes another way, and may
+      // still be on it. Once the program has ended, all it said has been read.
+      if (!wrote) await program.stop();
+      if (!wrote && said) throw LIMIT.test(said) ? say.limit(said) : /unauthori|api key|401|403|forbidden/i.test(said) ? say.signedOut(said) : /not found|404/i.test(said) ? say.noModel(q.model) : say.failed(said);
       const finish: Record<string, Finish> = { max_tokens: "length", refusal: "content_filter" };
       return finish[end.stopReason] ?? "stop";
     } catch (e) {
