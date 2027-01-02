@@ -6,7 +6,7 @@
 //   READ <file>   asks for a tool to read it        ECHO   answers with what it was given
 //   HALF          says half, and then no more       HANG   says nothing at all
 //   LINES         an answer with odd characters     LONG   an answer that does not stop
-//   FAIL <why>    signed-out, limit, no-model, too-long, crash, broke
+//   FAIL <why>    signed-out, limit, no-model, too-long, crash, broke, and for OpenCode late
 
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -138,7 +138,8 @@ function opencode() {
   const models = state.signedIn ? all : [];
   let now = models.includes(config.model) ? config.model : models[0];
   const options = () => [{ id: "model", currentValue: now, options: models.map((value) => ({ value })) }, { id: "mode", currentValue: config.default_agent }];
-  const log = (error) => process.stderr.write(`timestamp=x level=ERROR message="stream error" agent=answer error.error="AI_APICallError: ${error}"\n`);
+  const line = (error) => `timestamp=x level=ERROR message="stream error" agent=answer error.error="AI_APICallError: ${error}"`;
+  const log = (error) => process.stderr.write(`${line(error)}\n`);
   return rpc(async (method, p) => {
     if (method === "initialize") return { protocolVersion: 1, agentInfo: { name: "OpenCode", version: state.version ?? "1.17.4" } };
     if (method === "session/new") return { sessionId: "ses_1", configOptions: options() };
@@ -155,6 +156,12 @@ function opencode() {
     if (r?.fail === "limit") for (;;) {
       log("Rate limit reached for free models");
       await wait(300);
+    }
+    if (r?.fail === "late") {
+      // The reason goes out another way than the end, and can come in after it.
+      const other = spawn("/bin/sh", ["-c", 'trap "" TERM; echo ready; sleep 0.2; echo "$0" >&2', line("model not found")], { stdio: ["ignore", "pipe", "inherit"] });
+      await new Promise((ready) => other.stdout.once("data", ready));
+      return { stopReason: "end_turn", usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
     }
     if (r?.fail) return (log({ "signed-out": "Unauthorized: bad api key", "no-model": "model not found", "too-long": "prompt is too long" }[r.fail]), { stopReason: "end_turn", usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } });
     if (process.env.OPENCODE_DB !== ":memory:") note({ last: "saved a session" });
