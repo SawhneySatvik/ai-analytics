@@ -43,6 +43,12 @@ agentmon reads local logs and uploads nothing.
 - **A local API.** While `agentmon web` runs, programs on your computer can read sessions, usage,
   handoffs and a stream of changes at `/api/v1`, with the key in `~/.agentmon/api-token`.
   `docs/openapi.json` describes it. It only reads.
+- **`agentmon serve`: your own apps, answered by the agents you have.** It speaks enough of OpenAI's API
+  for its client libraries: `/v1/models` and `/v1/chat/completions`, with streaming. Codex and OpenCode
+  answer, and Claude Code with `--claude`. Each request starts the agent's own program in an empty
+  folder without tools, files or your instructions, and agentmon never reads a login. Settings an agent
+  does not have are refused by name. What answers used is a source of its own, "agentmon serve".
+  Not on Windows yet, and not with OpenCode 2.
 - Handoffs pass on text from your sessions, so they are off until you allow them for a project, in a
   terminal. Recognized secrets and your `.env` values are taken out. Nothing of a brief is stored.
 - The ledger keeps Claude Code's daily and lifetime counts, so they outlast its file.

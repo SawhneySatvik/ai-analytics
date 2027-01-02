@@ -43,11 +43,14 @@ export const OPENCODE_DB_FILE = path.join(OPENCODE_DATA_DIR, "opencode.db");
 /** agentmon's own folder: the ledger and its setting. Override with AGENTMON_HOME. */
 export const AGENTMON_HOME = envDir("AGENTMON_HOME", path.join(os.homedir(), ".agentmon"));
 
+/** What `agentmon serve` answered: counts only, one file per run. */
+export const SERVE_DIR = path.join(AGENTMON_HOME, "serve");
+
 /**
  * Which sources to ingest. ANALYTICS_SOURCES is a comma-separated list
  * ("claude,codex"); defaults to all known sources. Unknown entries are ignored.
  */
-const ALL_SOURCES: Source[] = ["claude", "codex", "opencode"];
+const ALL_SOURCES: Source[] = ["claude", "codex", "opencode", "serve"];
 export function enabledSources(): Source[] {
   const raw = process.env.ANALYTICS_SOURCES;
   if (!raw || !raw.trim()) return ALL_SOURCES;

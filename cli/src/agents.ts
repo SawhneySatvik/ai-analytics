@@ -60,3 +60,6 @@ export function insideAgent(env: NodeJS.ProcessEnv = process.env): string | null
   for (const [mark, name] of MARKS) if (Object.keys(env).some((k) => mark.test(k) && env[k])) return name;
   return null;
 }
+
+/** The same settings without those marks, for an agent that is started to answer on its own. */
+export const withoutMarks = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(env).filter(([k]) => !MARKS.some(([mark]) => mark.test(k)))) as NodeJS.ProcessEnv;

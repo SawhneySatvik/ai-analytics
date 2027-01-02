@@ -106,8 +106,8 @@ curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4
 
 [`docs/openapi.json`](docs/openapi.json) describes it all, and the server hands it out at
 `/api/v1/openapi.json`. Sessions come with their titles, which are often the first thing you typed.
-To get a new key, delete the file and start `agentmon web` again. An application that should have
-answers from a model and not your sessions has no use for this key.
+To get a new key, delete the file and start `agentmon web` again. For an app
+that should have [answers from a model](#answers-for-an-app-you-are-building), this is the wrong key.
 
 ### On the site, without installing anything
 
@@ -152,6 +152,44 @@ it on. agentmon keeps no copy. `agentmon handoff off` ends it.
 | Grok Build | from its published source, not yet tried on a real session | no |
 | Antigravity | no, its format is not published | yes |
 
+## Answers for an app you are building
+
+`agentmon serve` puts the agents you already have behind two addresses of OpenAI's API, so that an
+app on your computer can use them while you build it:
+
+```bash
+npx agentmon@latest serve
+```
+
+```js
+const client = new OpenAI({ baseURL: "http://127.0.0.1:4479/v1", apiKey: process.env.OPENAI_API_KEY });
+await client.chat.completions.create({ model: "codex/gpt-5.5", messages: [{ role: "user", content: "Say hello." }] });
+```
+
+The key is in `~/.agentmon/serve-token`. `/v1/models` lists what is installed and signed in, as `codex/…` and
+`opencode/…`, and `/v1/chat/completions` answers, streaming included. It runs until you press Ctrl-C, on macOS
+and Linux.
+
+- **An answer, not an agent on your disk.** Each request starts the agent's own program in an empty
+  folder, with no tools, no files, no MCP servers, no hooks and none of your instructions.
+- **Your prompt goes to the company behind the model,** and counts against your plan, or your API bill if
+  the program is set up that way. The start says which. The program signs in by itself, and agentmon never
+  reads a login. It notes what each answer used, and no prompt or answer.
+- **Nothing is passed over in silence.** An agent has no setting for `temperature`, `max_tokens`, tools or
+  pictures, so a request with one is refused by name. So is a model that is not there; no other one answers.
+- **It is slower to start than an API,** since a program starts each time: on a Mac with an M-series chip
+  about 0.05 s for Codex, 0.4 s for Claude Code and 1.3 s for OpenCode, before the model's own time.
+- **Ask from your app's server.** Web pages are refused, as they are everywhere in agentmon.
+
+**Claude Code is off until you start it with `--claude`.** Anthropic does not let other developers route
+requests through a person's Claude plan, and [its terms](https://code.claude.com/docs/en/legal-and-compliance)
+do not say whether a local tool that runs your own `claude` for you counts. With an API key it is not in question.
+Antigravity is not offered, because [Google's terms](https://antigravity.google/terms) forbid this use. Nor are
+OpenCode 2 and Grok Build, which have not been tested: only OpenCode 1 answers for now.
+
+**This is for you, on your machine.** An app you give to others needs API keys of its own. The same code
+works: change `baseURL`, the key and the model's name.
+
 ## How it works
 
 - **Reading** (`src/lib/sources/`): each tool has a loader that finds its logs and a parser
@@ -194,6 +232,9 @@ it on. agentmon keeps no copy. `agentmon handoff off` ends it.
 
 - **Handoffs** (`src/lib/handoff/`) read one session again, from its own log, when a brief is asked
   for. Nothing from it goes into the ledger.
+- **Answers for apps** (`cli/src/serve/`) come from the agents' own programs. What they used is in
+  `~/.agentmon/serve`, one line for each request, and shows up as "agentmon serve" and nowhere else:
+  the agents are told to save no session.
 
 Why each of these works the way it does is in [docs/decisions.md](docs/decisions.md).
 
@@ -206,7 +247,7 @@ Environment variables, for every command:
 - `OPENCODE_HOME` — alternate OpenCode data dir (defaults to
   `~/.local/share/opencode`).
 - `ANALYTICS_SOURCES` — comma-separated list of tools to ingest
-  (e.g. `claude,codex,opencode`; defaults to all). Set `ANALYTICS_SOURCES=claude`
+  (e.g. `claude,codex,opencode,serve`; defaults to all). Set `ANALYTICS_SOURCES=claude`
   for the Claude-only view.
 - `AGENTMON_HOME`: where the ledger lives (defaults to `~/.agentmon`).
 - `AGENTMON_LEDGER=off`: neither read nor write the ledger.

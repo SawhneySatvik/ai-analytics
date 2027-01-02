@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 
 import { GROUP_SORTS, GROUPINGS, PRIVATE_NAMES, PROJECT_SORTS, SESSION_SORTS, type Group } from "../lib/explore";
 import { fmtCompact, fmtNum, fmtUSD } from "../lib/format";
-import { sourceLabel } from "../lib/models";
+import { isAgent, sourceLabel } from "../lib/models";
 import { byName, capped, chartNote, clock, goneWords, groupNote, groupSize, habitWords, holdsReported, LOGS_GONE, logsOnly, NOUNS, price, priceWords, rowsNote, sessionLength, sessionName, sessionTimes, shortDay, spendWords, unpricedWords } from "../lib/phrases";
 import { fmtDay, pct, plural } from "../lib/tokenYear/words";
 import type { ProjectRecord, SessionRecord, Source } from "../lib/types";
@@ -280,7 +280,7 @@ function SessionPage({ s }: { s: SessionRecord }) {
           {s.userPromptCount > 0 && ` to ${plural(s.userPromptCount, "prompt")}`}
         </p>
         {s.unpriced > 0 && s.unpriced < tokens && <Unpriced tokens={s.unpriced} />}
-        {!HOSTED && (
+        {!HOSTED && isAgent(s.source) && (
           <To className="button" to={{ open: s.sessionId, over: "handoff" }}>
             Hand this to another agent
           </To>

@@ -1,9 +1,11 @@
 // agentmon ledger: agentmon's own record of what your logs held.
 
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
 import { fmtBytes, fmtNum } from "@core/format";
 import { deleteLedger, ledgerBytes, ledgerContents, LEDGER_FILE, ledgerSetting, ledgerStatus, setLedger } from "@core/ledger/store";
+import { SERVE_DIR } from "@core/paths";
 import { dateKey } from "@core/aggregate";
 import { fmtDate, plural } from "@core/tokenYear/words";
 import { closest, describeOptions, parse, UsageError, type Options } from "../args.js";
@@ -75,8 +77,10 @@ export async function ledger(argv: string[]): Promise<number> {
   }
 
   if (action === "delete") {
+    // Another thing than the ledger, which holds what logs added up to. These are the only record there is.
+    const served = existsSync(SERVE_DIR) ? ` What answers of agentmon serve used is not in it, but in ${SERVE_DIR.replace(homedir(), "~")}. Delete that folder to forget it too.` : "";
     if (!ledgerBytes()) {
-      say("There is no ledger to delete.");
+      say(`There is no ledger to delete.${served}`);
       return 0;
     }
     if (!args.has("yes")) {
@@ -92,7 +96,7 @@ export async function ledger(argv: string[]): Promise<number> {
       }
     }
     deleteLedger();
-    say(`Deleted ${file}.${ledgerSetting().on ? " The next run starts a new one. To stop that: agentmon ledger off" : ""}`);
+    say(`Deleted ${file}.${ledgerSetting().on ? " The next run starts a new one. To stop that: agentmon ledger off" : ""}${served}`);
     return 0;
   }
 

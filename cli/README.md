@@ -112,6 +112,18 @@ Or say "pick up what Claude did here" to an agent that has the MCP server, or pr
 
 **Handoffs are off until you allow them, for each project, by typing its name in a terminal.** The agent that gets a brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI. Keys, tokens, passwords and the values in your `.env` files are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.
 
+## Answers for an app you are building
+
+```bash
+npx agentmon@latest serve
+```
+
+This puts the agents you already have behind `/v1/models` and `/v1/chat/completions` of OpenAI's API, at `http://127.0.0.1:4479/v1`, until you press Ctrl-C. OpenAI's client libraries work with that base URL and the key in `~/.agentmon/serve-token`, streaming included. Models are named `codex/…` and `opencode/…`. It runs on macOS and Linux, and takes OpenCode 1 but not yet 2.
+
+Each request starts the agent's own program in an empty folder, with no tools, no files, no MCP servers, no hooks and none of your instructions. The program signs in by itself; agentmon never reads a login. Your prompt goes to the company behind the model and counts against your plan, or your API bill if the program is set up that way. What an agent has no setting for, such as `temperature` or tools, is refused by name. Web pages are refused, so ask from your app's server.
+
+**Claude Code is off until you start it with `--claude`.** Anthropic does not let other developers route requests through a person's Claude plan, and [its terms](https://code.claude.com/docs/en/legal-and-compliance) do not say whether a local tool that runs your own `claude` for you counts. This is for your own use: an app you give to others needs API keys of its own, and the same code works with them.
+
 ## Options
 
 ```
@@ -123,9 +135,10 @@ agentmon doctor             what the numbers cover, and what they leave out
 agentmon ledger             the record that outlives your logs: read, daily, on, off, delete
 agentmon handoff            a brief of a session, for another agent to carry on; list, on, off
 agentmon mcp                figures for your coding agent, over MCP
+agentmon serve              answers your own apps with the agents you have; --claude, --port
 
   --from <when>     all, an age like 7d, 24h or 6w, or a date like 2026-11-18
-  --source <tool>   claude | codex | opencode     (default: all)
+  --source <tool>   claude | codex | opencode | serve   (default: all)
   --scope <scope>   all | main | subagent         (default: all)
   --json            print a JSON summary and exit (great for scripts/CI)
   --theme <look>    dark | light | none           (default: found from the terminal)
@@ -164,9 +177,9 @@ The ledger holds token counts, times, project folders, session titles, and the n
 
 ## Privacy
 
-Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards, to the agent that asked or to a program you gave its key. It writes the cards you ask for, and in `~/.agentmon` its own record, that key and what you allowed. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
+Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards, to the agent that asked or to a program you gave its key. It writes the cards you ask for, and in `~/.agentmon` its own record, its keys, what you allowed and what answers of `agentmon serve` used. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
 
-What an agent is told becomes part of its conversation and goes to the company behind its model. Answers about usage hold totals, dates and model names. A handoff holds text from your session, which is why it is off until you allow it for that project.
+What an agent is told becomes part of its conversation and goes to the company behind its model. Answers about usage hold totals, dates and model names. A handoff holds text from your session, which is why it is off until you allow it for that project. While `agentmon serve` runs, what your app asks goes the same way, through the agent that answers; agentmon keeps neither the prompt nor the answer.
 
 ## Author
 

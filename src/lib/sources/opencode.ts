@@ -62,7 +62,7 @@ interface SessionRow {
 
 /** Hosts that run on the user's own machine, and models the host gives away. */
 const LOCAL_HOST = /^(ollama|lmstudio|lm-studio|llama\.?cpp|vllm|local)/i;
-const isFree = (provider: string, model: string) => LOCAL_HOST.test(provider) || /[-:]free$/i.test(model);
+export const isFree = (provider: string, model: string) => LOCAL_HOST.test(provider) || /[-:]free$/i.test(model);
 
 function columns(db: Database, table: string): Set<string> {
   return new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((r) => str(r.name)));

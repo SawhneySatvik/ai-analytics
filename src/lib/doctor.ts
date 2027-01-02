@@ -11,9 +11,10 @@ import { allTokens, deletedEarlier, gapsIn, includedIn, NOTHING_MISSED, type Che
 import { fmtBytes, fmtNum } from "./format";
 import { ledgerBytes, ledgerContents, ledgerSetting, ledgerStatus, LEDGER_FILE } from "./ledger/store";
 import { SOURCE_ORDER, sourceLabel } from "./models";
-import { CLAUDE_HOME, CODEX_HOME, enabledSources, OPENCODE_DATA_DIR } from "./paths";
+import { CLAUDE_HOME, CODEX_HOME, enabledSources, OPENCODE_DATA_DIR, SERVE_DIR } from "./paths";
 import { PRICES_AS_OF } from "./pricing";
 import { getEnabledLoaders } from "./sources";
+import { servedUncounted } from "./sources/serve";
 import { fmtDate, fmtDay, plural } from "./tokenYear/words";
 import type { Snapshot, Source } from "./types";
 
@@ -28,7 +29,7 @@ export interface Checkup {
   groups: { title: string; checks: Check[] }[];
 }
 
-const HOMES: Record<Source, string> = { claude: CLAUDE_HOME, codex: CODEX_HOME, opencode: OPENCODE_DATA_DIR };
+const HOMES: Record<Source, string> = { claude: CLAUDE_HOME, codex: CODEX_HOME, opencode: OPENCODE_DATA_DIR, serve: SERVE_DIR };
 const tilde = (p: string) => (p === homedir() || p.startsWith(homedir() + path.sep) ? `~${p.slice(homedir().length)}` : p);
 
 const json = (file: string): Promise<Record<string, unknown> | null> => readFile(file, "utf8").then((t) => JSON.parse(t), () => null);
@@ -54,22 +55,26 @@ async function logChecks(snap: Snapshot): Promise<Check[]> {
     s.sessions.add(m.sessionId);
     bySource.set(m.source, s);
   }
-  return SOURCE_ORDER.map((source): Check => {
+  const checks = SOURCE_ORDER.map((source): Check | null => {
     const label = sourceLabel(source);
     const home = tilde(HOMES[source]);
-    if (!enabledSources().includes(source)) return { state: "note", label, text: "Left out by ANALYTICS_SOURCES." };
+    if (!enabledSources().includes(source)) return source === "serve" ? null : { state: "note", label, text: "Left out by ANALYTICS_SOURCES." };
     const logs = found.get(source) ?? [];
     const s = bySource.get(source);
     const unread = snap.health.unread.filter((u) => u.source === source);
-    if (!logs.length && !s) return { state: "note", label, text: `No history in ${home}.` };
+    if (!logs.length && !s) return source === "serve" ? null : { state: "note", label, text: `No history in ${home}.` };
     const size = logs.length ? `${source === "opencode" ? "one database" : plural(logs.length, "log")} in ${home}, ${fmtBytes(logs.reduce((n, l) => n + l.size, 0))}` : `no logs left in ${home}`;
     const sessions = s && Number.isFinite(s.first) ? `. ${plural(s.sessions.size, "session")}, ${span(dateKey(s.first), dateKey(s.last))}.` : ", with no usage in them.";
     return { state: unread.length ? "problem" : "ok", label, text: `${size[0].toUpperCase()}${size.slice(1)}${sessions}` };
   });
+  // Most people never start agentmon serve, and need not hear that it has no history.
+  return checks.filter((c) => c !== null);
 }
 
-function gapChecks(snap: Snapshot): Check[] {
+async function gapChecks(snap: Snapshot): Promise<Check[]> {
   const out = gapsIn(snap);
+  const stopped = enabledSources().includes("serve") ? await servedUncounted() : 0;
+  if (stopped) out.push({ state: "note", label: sourceLabel("serve"), text: `${plural(stopped, "request")} ended early, before the agent said what ${stopped === 1 ? "it" : "they"} had used.`, detail: "Those tokens are in no total." });
   return [...(out.length ? out : [NOTHING_MISSED]), deletedEarlier(snap)];
 }
 
@@ -116,7 +121,7 @@ export async function checkup(): Promise<Checkup> {
     span: dated.length ? span(dateKey(dated[0].ts), dateKey(dated.at(-1)!.ts)) : null,
     groups: [
       { title: "What was read", checks: await logChecks(snap) },
-      { title: "What could be missing", checks: gapChecks(snap) },
+      { title: "What could be missing", checks: await gapChecks(snap) },
       { title: "Keeping your history", checks: await keepChecks(snap) },
       { title: "This copy", checks: [{ state: "ok", label: "Prices", text: `API list prices as of ${fmtDate(PRICES_AS_OF)}. What you pay may differ.` }, { state: "ok", label: "Node", text: process.versions.node }] },
     ],

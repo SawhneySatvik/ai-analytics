@@ -2,8 +2,8 @@
 // Shared types for the coding-CLI usage analytics app.
 // ───────────────────────────────────────────────────────────────────────────
 
-/** Which CLI tool a record came from. */
-export type Source = "claude" | "codex" | "opencode";
+/** Which CLI tool a record came from. "serve" is what `agentmon serve` passed on to the others, which keep no log of it. */
+export type Source = "claude" | "codex" | "opencode" | "serve";
 
 /** Who makes the model. "none" is for placeholder lines that never reached a model. */
 export type Vendor =

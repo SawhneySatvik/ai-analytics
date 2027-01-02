@@ -4,6 +4,7 @@
 
 import { dateKey } from "../aggregate";
 import { decodeYear, encodeYear } from "./code";
+import { isAgent } from "../models";
 import type { AgentTypeId, TokenYear } from "../tokenYear/types";
 import type { Source } from "../types";
 import { TOP_LEVEL, type Mark } from "./lettering";
@@ -50,6 +51,9 @@ export function dayLevel(tokens: number, most: number): number {
   return Math.min(TOP_LEVEL - 1, Math.max(1, Math.round(TOP_LEVEL * (tokens / most))));
 }
 
+/** The coding agents among them. agentmon serve is only named when there is nothing else. */
+const agentsOf = (all: Source[]): Source[] => (all.some(isAgent) ? all.filter(isAgent) : all);
+
 export const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 
 /** Null when the period has no activity: there is nothing to draw. */
@@ -81,7 +85,7 @@ export function toShared(y: TokenYear, handle: string | null = null): SharedYear
     cacheHitRate: y.totals.cacheHitRate,
     models: y.models.length,
     longestRun: y.longestRun?.replies ?? 0,
-    tools: y.tools.map((x) => x.source),
+    tools: agentsOf(y.tools.map((x) => x.source)),
   };
   // Drawn from what a link would hold, so your picture and a friend's are one. Only
   // periods too long for a link are drawn from the full figures.

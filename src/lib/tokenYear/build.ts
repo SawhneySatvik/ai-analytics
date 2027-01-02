@@ -3,7 +3,7 @@
 // copied over from a log record as a whole.
 
 import { dateKey, dateRange } from "../aggregate";
-import { SOURCE_ORDER, sourceLabel } from "../models";
+import { isAgent, SOURCE_ORDER, sourceLabel } from "../models";
 import { isPriced, uncachedCost } from "../pricing";
 import { take } from "../reported";
 import type { MessageRecord, Snapshot, Source } from "../types";
@@ -42,6 +42,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   let listPrice = 0;
   let listPriceUncached = 0;
   let replies = 0;
+  let served = 0; // replies to apps, which say nothing about how this person works
   let toolCalls = 0;
   let helperTokens = 0;
   const sessions = new Set<string>();
@@ -73,6 +74,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
     listPrice += m.cost;
     listPriceUncached += m.priced ? uncachedCost(m.usage, m) : 0;
     replies += reply;
+    if (!isAgent(m.source)) served += reply;
     toolCalls += m.toolCalls.length;
     if (m.isSidechain) helperTokens += tokens;
     sessions.add(m.sessionId);
@@ -80,7 +82,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
     replyHours[hour] += reply;
     replyWeekdays[at.getDay()] += reply;
     (hoursOfDay.get(date) ?? hoursOfDay.set(date, new Set()).get(date)!).add(hour);
-    day.tools = (toolsOfDay.get(date) ?? toolsOfDay.set(date, new Set()).get(date)!).add(m.source).size;
+    if (isAgent(m.source)) day.tools = (toolsOfDay.get(date) ?? toolsOfDay.set(date, new Set()).get(date)!).add(m.source).size;
     if (reply) (own.get(m.sessionId) ?? own.set(m.sessionId, []).get(m.sessionId)!).push(m.ts);
 
     const name = publicModel(m);
@@ -223,7 +225,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
     longestRun,
     type: replies
       ? agentType({
-          repliesPerPrompt: prompts ? replies / prompts : replies / Math.max(1, sessions.size),
+          repliesPerPrompt: prompts ? (replies - served) / prompts : replies / Math.max(1, sessions.size),
           peakShare: peakShare(active.map((d) => d.tokens), extra.undated),
           lateShare: hours.reduce((n, count, h) => n + (isLate(h) ? count : 0), 0) / Math.max(1, hours.reduce((a, b) => a + b, 0)),
         })

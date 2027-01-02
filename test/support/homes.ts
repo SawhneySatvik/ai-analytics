@@ -1,13 +1,17 @@
 // A home folder of its own, read by a fresh copy of the loaders.
 
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { vi } from "vitest";
+import { afterAll, vi } from "vitest";
+
+const homes: string[] = [];
+afterAll(() => homes.forEach((h) => rmSync(h, { recursive: true, force: true, maxRetries: 3 })));
 
 export function newHome(): string {
   vi.unstubAllEnvs();
   const home = mkdtempSync(join(tmpdir(), "agentmon-home-"));
+  homes.push(home);
   pointAt(home);
   return home;
 }
