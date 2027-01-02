@@ -112,6 +112,16 @@ the page is open on. The command stands beside it as the easier way, never above
 is said right under the button, in the words of what was found; only something that went wrong is
 outlined in the warning color.
 
+## Handing a session over
+
+The brief is a sheet of paper, set in the typeface of a receipt because every character counts, and it
+is the largest thing there. What was quoted is ink, what agentmon worked out is grey, and what was taken
+out is a black bar with its name on it, as on a page someone has gone over with a marker. The line above
+it says how many bars there are, and pressing that walks from one to the next.
+
+The mascot stands at the agent that has the session, holding the sheet. When the brief is copied it
+walks over to the other one. That is the only thing that moves, and it moves because something happened.
+
 ## The mascot
 
 One drawing, from `src/lib/cards/frame.ts`. It stands on whatever the card is about:

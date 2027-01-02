@@ -18,6 +18,8 @@ import { MOVED } from "../../../src/web/address.js";
 import { dashboardPage, SECURITY } from "../../../src/web/page.js";
 import { ledgerIsOn, loadSnapshot } from "../data.js";
 import { keptStory } from "../draw.js";
+import { ApiError, localApi, ROOT } from "./api.js";
+import { hasToken } from "./token.js";
 
 const HOST = "127.0.0.1";
 const TYPES: Record<string, string> = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
@@ -41,14 +43,27 @@ interface Answer {
   status?: number;
   headers?: Record<string, string>;
   body?: string | Buffer;
+  /** Takes over the connection, for an answer that stays open. */
+  stream?: (res: ServerResponse) => void;
 }
 const json = (value: unknown, headers: Record<string, string> = {}, status = 200): Answer => ({ status, headers: { "content-type": "application/json", ...headers }, body: typeof value === "string" ? value : JSON.stringify(value) });
 const text = (status: number, body: string, headers: Record<string, string> = {}): Answer => ({ status, headers: { "content-type": "text/plain; charset=utf-8", ...headers }, body: `${body}\n` });
 
-export function dashboard(dir = WEB_DIR) {
+export interface Keys {
+  /** For programs, kept from run to run. */
+  api: string;
+  /** For the page, and only as long as this runs. */
+  page: string;
+  /** Gets the page its key, once. */
+  code: string;
+}
+
+/** The keys open /api/v1, which can hold text from sessions. */
+export function dashboard(keys: Keys, dir = WEB_DIR) {
   const files = filesIn(dir);
   const page = dashboardPage();
   const run = Date.now().toString(36);
+  let codes = [keys.code];
 
   const sizes = new Map<string, ParseProgress>();
   setParseProgress((p) => sizes.set(p.source, p));
@@ -72,6 +87,11 @@ export function dashboard(dir = WEB_DIR) {
       await loadSnapshot();
       return json(await checkup());
     },
+    "/api/page-key": (_, query) => {
+      if (!hasToken(`Bearer ${query.get("code")}`, codes)) return json({ error: "That code has been used, or never was one." }, {}, 403);
+      codes = [];
+      return json({ key: keys.page });
+    },
     "/api/words": async (_, query) => {
       const period = parsePeriod(query.get("period") ?? "");
       if (!period?.days) return json({ error: "That is not a period." }, {}, 400);
@@ -80,6 +100,22 @@ export function dashboard(dir = WEB_DIR) {
     },
   };
 
+  const v1 = localApi(loadSnapshot);
+  const refused = (e: ApiError, headers: Record<string, string> = {}) => json({ error: { code: e.code, message: e.message, ...e.more } }, headers, e.status);
+  async function answerV1(req: IncomingMessage, url: URL, local: boolean): Promise<Answer> {
+    if (!local) return refused(new ApiError(403, "forbidden", "agentmon does not answer other websites."));
+    if (url.pathname === `${ROOT}/openapi.json`) return json(v1.openapi);
+    if (!hasToken(req.headers.authorization, [keys.api, keys.page])) return refused(new ApiError(401, "unauthorized", "This needs a key: Authorization: Bearer, and what is in ~/.agentmon/api-token."), { "www-authenticate": 'Bearer realm="agentmon"' });
+    try {
+      const a = v1.answer(url.pathname, url.searchParams);
+      if (a === null) return refused(new ApiError(404, "not_found", `There is nothing at this address. ${ROOT}/openapi.json says what there is.`));
+      if (a !== "listen") return json(await a);
+      return { headers: { "content-type": "text/event-stream" }, stream: v1.listen };
+    } catch (e) {
+      return refused(e instanceof ApiError ? e : e instanceof URIError ? new ApiError(400, "bad_request", "The address is not written correctly.") : new ApiError(500, "failed", e instanceof Error ? e.message : String(e)));
+    }
+  }
+
   async function answer(req: IncomingMessage): Promise<Answer> {
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
@@ -87,6 +123,7 @@ export function dashboard(dir = WEB_DIR) {
     if (req.method !== "GET" && req.method !== "HEAD") return text(405, "agentmon only reads.", { allow: "GET, HEAD" });
     const url = new URL(req.url ?? "/", `http://${HOST}`);
     const at = url.pathname;
+    if (at === ROOT || at.startsWith(`${ROOT}/`)) return answerV1(req, url, isLocalRequest(headers));
     if (Object.hasOwn(api, at)) return isLocalRequest(headers) ? api[at](req, url.searchParams) : text(403, "agentmon does not answer other websites.");
     const file = files.get(at);
     if (file) return { headers: { "content-type": file.type }, body: file.body };
@@ -104,6 +141,7 @@ export function dashboard(dir = WEB_DIR) {
       a = json({ error: e instanceof Error ? e.message : String(e) }, {}, 500);
     }
     res.writeHead(a.status ?? 200, { "cache-control": "no-store", ...SECURITY, ...a.headers });
+    if (a.stream && req.method === "GET") return a.stream(res);
     res.end(req.method === "HEAD" ? undefined : a.body);
   };
 }

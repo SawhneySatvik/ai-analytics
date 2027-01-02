@@ -1,3 +1,4 @@
+import "./key"; // first, so that the key is out of the address before anything reads it
 import { createRoot } from "react-dom/client";
 
 import { App, Guard } from "./App";

@@ -1,0 +1,34 @@
+// A brief as the page shows it: every character as it is, with what each line is.
+
+import type { Agent } from "../lib/handoff/session";
+
+export interface BriefLine {
+  /** quote: from the log or from git. head: a heading. gap: something left out. own: worked out. */
+  kind: "quote" | "head" | "gap" | "own";
+  /** Text, and at every second place a secret that was taken out. */
+  parts: string[];
+}
+
+const MARK = /(\[removed: [^\]\n]{1,40}\])/;
+
+export const briefLines = (text: string): BriefLine[] =>
+  text.replace(/\n$/, "").split("\n").map((line) => ({
+    kind: line.startsWith(">") ? "quote" : line.startsWith("## ") || line.startsWith("Handoff from ") ? "head" : /^\(.*\)$/.test(line) ? "gap" : "own",
+    parts: line.startsWith(">") ? line.split(MARK) : [line],
+  }));
+
+/** Agents that can be started with a message. The same as `agentmon handoff --to`. */
+export const TAKERS = [
+  { id: "codex", label: "Codex" },
+  { id: "claude", label: "Claude Code" },
+  { id: "opencode", label: "OpenCode" },
+  { id: "antigravity", label: "Antigravity" },
+] as const satisfies readonly { id: Agent | "antigravity"; label: string }[];
+export type Taker = (typeof TAKERS)[number]["id"];
+
+/** The companies that a session's text can reach, besides the one that has it. */
+export const reaches = (from: Agent) => (from === "claude" ? "OpenAI or Google" : from === "codex" ? "Anthropic or Google" : "Anthropic, OpenAI or Google");
+
+/** A word of a command, as the shell takes it: PowerShell on Windows. */
+export const quoted = (word: string, windows: boolean) => (/^[\w./~:\\-]+$/.test(word) && (windows || !word.includes("\\")) ? word : `'${word.replaceAll("'", windows ? "''" : "'\\''")}'`);
+export const inFolder = (folder: string, command: string, windows: boolean) => `cd ${quoted(folder, windows)}${windows ? "; " : " && "}${command}`;

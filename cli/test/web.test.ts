@@ -1,9 +1,7 @@
 // `agentmon web`, started as a person would start it and asked as a browser would,
 // then asked the way another website, another address or a curious script might.
 
-import { spawn, type ChildProcess } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
 import { createServer, type Server } from "node:net";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
@@ -11,43 +9,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { PROFILES, synthesize, writeHome } from "../../scripts/synth";
 import { fromWire } from "../../src/lib/wire";
+import { dashboard, listen } from "../src/web/server";
 import { newHome, remove, run } from "./home";
-
-interface Reply {
-  status: number;
-  headers: Record<string, string | string[] | undefined>;
-  body: string;
-}
-/** Node's own client: fetch would not let us send a false Host or an unresolved path. */
-const ask = (port: number, path: string, headers: Record<string, string> = {}, method = "GET") =>
-  new Promise<Reply>((done, fail) => {
-    const req = request({ host: "127.0.0.1", port, path, method, headers }, (res) => {
-      const parts: Buffer[] = [];
-      res.on("data", (d) => parts.push(d));
-      res.on("end", () => done({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(parts).toString("utf8") }));
-    });
-    req.on("error", fail);
-    req.end();
-  });
-
-const running: ChildProcess[] = [];
-async function start(home: string, ...args: string[]) {
-  const child = spawn(process.execPath, [join(import.meta.dirname, "../dist/index.js"), "web", "--no-open", ...args], {
-    cwd: home,
-    env: { PATH: process.env.PATH, TZ: "America/Los_Angeles", HOME: home, USERPROFILE: home },
-  });
-  running.push(child);
-  let out = "";
-  const port = await new Promise<number>((done, fail) => {
-    child.stdout.on("data", (d) => {
-      out += d;
-      const m = out.match(/http:\/\/127\.0\.0\.1:(\d+)/);
-      if (m) done(Number(m[1]));
-    });
-    child.once("exit", (code) => fail(new Error(`stopped with ${code}: ${out}`)));
-  });
-  return { child, port, said: () => out };
-}
+import { ask, start, stopAll } from "./support/server";
 
 let home: string;
 let port: number;
@@ -57,7 +21,7 @@ beforeAll(async () => {
   ({ port } = await start(home, "--port", "0"));
 });
 afterAll(() => {
-  for (const c of running) if (c.exitCode === null) c.kill();
+  stopAll();
   remove(home);
 });
 
@@ -154,7 +118,23 @@ describe("starting and stopping", () => {
     const code = new Promise((done) => child.once("exit", done));
     child.kill("SIGINT");
     expect(await code).toBe(0);
-    expect(said()).toMatch(/^agentmon is running at http:\/\/127\.0\.0\.1:\d+\nOnly this computer can reach it\. Press Ctrl-C to stop\.\n\nStopped\.\n$/);
+    expect(said()).toMatch(/^agentmon is running at http:\/\/127\.0\.0\.1:\d+\/year#key=agentmon_[\w-]{43}\nOnly this computer can reach it\. Programs on it can use http:\/\/127\.0\.0\.1:\d+\/api\/v1; the key is in ~\/\.agentmon\/api-token\.\nPress Ctrl-C to stop\.\n\nStopped\.\n$/);
+  });
+
+  it("gives the page its key once, for the code that the browser was opened with", async () => {
+    const code = "agentmon_".padEnd(52, "c");
+    const { server, port } = await listen(0, true, dashboard({ api: "agentmon_api", page: "agentmon_page", code }, join(import.meta.dirname, "../dist/web")));
+    try {
+      expect((await ask(port, "/api/page-key")).status).toBe(403);
+      expect((await ask(port, "/api/page-key?code=agentmon_page")).status).toBe(403);
+      expect((await ask(port, `/api/page-key?code=${code}`, { "sec-fetch-site": "cross-site" })).status).toBe(403);
+      const given = await ask(port, `/api/page-key?code=${code}`);
+      expect([given.status, JSON.parse(given.body)]).toEqual([200, { key: "agentmon_page" }]);
+      const again = await ask(port, `/api/page-key?code=${code}`);
+      expect([again.status, again.body]).toEqual([403, expect.not.stringContaining("agentmon_page")]);
+    } finally {
+      server.close();
+    }
   });
 
   it("refuses a port that is taken when it was asked for by number", async () => {

@@ -21,6 +21,8 @@ import { Habits, Projects, Sessions, Spend } from "./sections";
 
 const Year = lazy(() => import("./Year"));
 const Connect = HOSTED ? lazy(() => import("./Connect")) : () => null;
+// It asks the command for the text of a session, which the site has no way to.
+const Handoff = HOSTED ? () => null : lazy(() => import("./Handoff"));
 const More = HOSTED ? lazy(() => import("./More")) : () => null;
 const hosted = HOSTED ? () => import("./hosted") : null;
 
@@ -357,6 +359,11 @@ export function App() {
       {finding && <Finder snap={snap} readAgain={again ? readAgain : null} onClose={() => setFinding(false)} />}
       {over === "coverage" && <Coverage />}
       {over === "keys" && <Keys />}
+      {over === "handoff" && (
+        <Suspense>
+          <Handoff />
+        </Suspense>
+      )}
     </ShownContext>
   );
 }

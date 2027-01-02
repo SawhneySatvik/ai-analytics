@@ -40,7 +40,7 @@ export interface Address {
   /** A page over the page. */
   over: Over | null;
 }
-export const OVERS = ["coverage", "link", "keys", "add"] as const;
+export const OVERS = ["coverage", "link", "keys", "add", "handoff"] as const;
 export type Over = (typeof OVERS)[number];
 
 export const HOME: Address = {

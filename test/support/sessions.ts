@@ -8,7 +8,7 @@ import { zstdCompressSync } from "node:zlib";
 
 import type { Agent } from "@/lib/handoff/session";
 import { encodeProjectDir } from "@/lib/projectPath";
-import { lines } from "./logs";
+import { claudeUsage, codexUsage, event, lines, T0 } from "./logs";
 
 export type Step =
   | { ask: string }
@@ -52,6 +52,9 @@ export const WORK = (cwd: string, at: number, id = "0f9b2c1e-1111-4222-8333-4444
   ],
 });
 
+/** What every reply of an agent comes to. */
+const USAGE = claudeUsage({ in: 100, out: 20, read: 1000 });
+
 const write = (file: string, body: string | Buffer) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, body);
@@ -71,18 +74,18 @@ export function claudeRows(t: Talk, from: string | null = null, prefix = "c"): R
   };
   const call = (i: number, name: string, input: object, content: string, more: object, isError = false) => {
     const id = `toolu_${prefix}${rows.length}`;
-    add("assistant", i, { message: { id: `msg_${prefix}${rows.length}`, role: "assistant", model: "claude-opus-5-6", content: [{ type: "tool_use", id, name, input }] } });
+    add("assistant", i, { message: { id: `msg_${t.id.slice(0, 8)}_${prefix}${rows.length}`, role: "assistant", model: "claude-opus-5-6", usage: USAGE, content: [{ type: "tool_use", id, name, input }] } });
     add("user", i, { message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content, is_error: isError }] }, toolUseResult: more });
   };
   t.steps.forEach((s, i) => {
     if ("ask" in s) add("user", i, { message: { role: "user", content: s.ask }, origin: { kind: "human" } });
-    else if ("say" in s) add("assistant", i, { message: { id: `msg_${prefix}${rows.length}`, role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: s.say }] } });
+    else if ("say" in s) add("assistant", i, { message: { id: `msg_${t.id.slice(0, 8)}_${prefix}${rows.length}`, role: "assistant", model: "claude-opus-5-6", usage: USAGE, content: [{ type: "text", text: s.say }] } });
     else if ("run" in s) call(i, "Bash", { command: s.run }, s.exit ? `Exit code ${s.exit}\n${s.out}` : s.out, s.exit ? `Error: Exit code ${s.exit}` as never : { stdout: s.out, stderr: "", interrupted: false, ...(s.exit == null ? { backgroundTaskId: "b1" } : {}), ...(s.hidden ? { hiddenRunFailure: "tests" } : {}) }, !!s.exit);
     else if ("edit" in s) call(i, s.how ? "Write" : "Edit", { file_path: s.edit }, "done", { type: s.how ? "create" : "update", filePath: s.edit });
     else if ("question" in s) call(i, "AskUserQuestion", { questions: [{ question: s.question }] }, "answered", { questions: [{ question: s.question }], answers: { [s.question]: s.answer } });
     else if ("todos" in s) call(i, "TodoWrite", { todos: s.todos.map(([content, status]) => ({ content, status })) }, "ok", {});
     else if ("stop" in s) add("user", i, { message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] } });
-    else add("assistant", i, { isApiErrorMessage: true, message: { id: `msg_${prefix}${rows.length}`, role: "assistant", model: "<synthetic>", content: [{ type: "text", text: s.failed }] } });
+    else add("assistant", i, { isApiErrorMessage: true, message: { id: `msg_${t.id.slice(0, 8)}_${prefix}${rows.length}`, role: "assistant", model: "<synthetic>", content: [{ type: "text", text: s.failed }] } });
   });
   return rows;
 }
@@ -114,6 +117,7 @@ export function writeCodex(home: string, t: Talk, packed = false): string {
     } else if ("say" in s) {
       item(i, { type: "AgentMessage", phase: "final_answer", content: [{ type: "Text", text: s.say }] });
       add(i, "event_msg", { type: "task_complete", last_agent_message: s.say });
+      rows.push(event("token_usage_record", { response_id: `${t.id}-${i}`, usage: codexUsage(1100, 1000, 20) }, time(t, i) - T0));
     } else if ("run" in s) item(i, { type: "CommandExecution", command: ["/bin/zsh", "-lc", s.run], cwd: t.cwd, status: s.exit ? "failed" : "completed", aggregated_output: s.out, exit_code: s.exit });
     else if ("edit" in s) item(i, { type: "FileChange", status: "completed", changes: { [s.edit]: s.how ? { type: "add", content: "" } : { type: "update", unified_diff: "", move_path: null } } });
     else if ("question" in s) {
@@ -166,7 +170,7 @@ export function writeOpenCode(home: string, ...talks: Talk[]): string {
       db.prepare("INSERT INTO message VALUES (?,?,?,?)").run(message, id, time(t, i), JSON.stringify({ time: { created: time(t, i) }, ...data }));
     };
     const part = (data: object) => db.prepare("INSERT INTO part VALUES (?,?,?,?)").run(`prt_${id}_${String(n++).padStart(4, "0")}`, message, id, JSON.stringify(data));
-    const agent = { role: "assistant", modelID: "gemma-4-31b-it", providerID: "google" };
+    const agent = { role: "assistant", modelID: "gemma-4-31b-it", providerID: "google", tokens: { input: 100, output: 20, reasoning: 0, cache: { read: 1000, write: 0 } } };
     const tool = (i: number, name: string, input: object, metadata: object, output = "") => {
       say(i, { ...agent, finish: "tool-calls" });
       part({ type: "tool", tool: name, state: { status: "completed", input, output, metadata, time: { start: time(t, i), end: time(t, i) + 500 } } });

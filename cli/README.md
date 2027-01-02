@@ -88,8 +88,18 @@ Choose for yourself with `--theme dark`, `light` or `none`, or with `AGENTMON_TH
 
 In a browser, `agentmon web` serves the same sections at `http://127.0.0.1:4477`, or the next free
 port, until you press Ctrl-C. Only this computer can reach it, it answers no other website, and it
-only reads. While it runs, other accounts on the same computer can open it too. Filters, searches
-and opened rows are in the address, so Back, reload and bookmarks work.
+only reads. While it runs, other accounts on the same computer can open it too and see totals,
+projects and session titles. What was said in a session takes the key in the address it opens or
+prints. Filters, searches and opened rows are in the address, so Back, reload and bookmarks work.
+
+Your own programs can read the same at `/api/v1`, with the key in `~/.agentmon/api-token`:
+
+```bash
+curl -H "Authorization: Bearer $(cat ~/.agentmon/api-token)" "http://127.0.0.1:4477/api/v1/usage?by=month"
+```
+
+There are `/sessions`, `/sessions/:id`, `/usage`, `/handoff/:id` and `/events`, a stream of changes.
+`/api/v1/openapi.json` describes them.
 
 ## Hand a session to another agent
 
@@ -98,7 +108,7 @@ npx agentmon@latest handoff              # a brief of the session you last typed
 npx agentmon@latest handoff --to codex   # the same, and start Codex with it
 ```
 
-Or say "pick up what Claude did here" to an agent that has the MCP server. The brief holds what you asked for, what was decided, files changed, commands and tests with how they ended, what failed, what is unfinished and git as it is now, in about 2,000 tokens. No model writes it. It reads sessions of Claude Code, Codex and OpenCode; the reader for Grok Build has not been tried on a real session.
+Or say "pick up what Claude did here" to an agent that has the MCP server, or press "Hand this to another agent" next to a session in `agentmon web`. The brief holds what you asked for, what was decided, files changed, commands and tests with how they ended, what failed, what is unfinished and git as it is now, in about 2,000 tokens. No model writes it. It reads sessions of Claude Code, Codex and OpenCode; the reader for Grok Build has not been tried on a real session.
 
 **Handoffs are off until you allow them, for each project, by typing its name in a terminal.** The agent that gets a brief sends it to the company behind its model, so text from a Claude Code session can reach OpenAI. Keys, tokens, passwords and the values in your `.env` files are taken out where agentmon recognizes them, which is not everywhere, so read a brief before you pass it on.
 
@@ -154,7 +164,7 @@ The ledger holds token counts, times, project folders, session titles, and the n
 
 ## Privacy
 
-Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards or to the agent that asked. It writes the cards you ask for and its own record in `~/.agentmon`. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
+Everything runs locally. `agentmon` reads your own usage files and shows them in your terminal, in a page only your computer can open, in your cards, to the agent that asked or to a program you gave its key. It writes the cards you ask for, and in `~/.agentmon` its own record, that key and what you allowed. It makes no network call and uploads nothing. A Token Year link is made on your machine and goes only where you send it.
 
 What an agent is told becomes part of its conversation and goes to the company behind its model. Answers about usage hold totals, dates and model names. A handoff holds text from your session, which is why it is off until you allow it for that project.
 

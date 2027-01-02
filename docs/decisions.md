@@ -710,3 +710,38 @@ a brief, since starting it with a message is documented.
 **`--to` passes the brief as the first message,** the way each agent documents. Other accounts on the
 same computer can see the arguments of a running program. `--out` writes a file that only you can read.
 On Windows an agent installed as a `.cmd` file is not started, since a shell would read the brief.
+
+## The local API
+
+**One server.** `/api/v1` is answered by the server behind `agentmon web`. A second program would have
+to read every log again and could give other totals. `/v1`, without `api`, is kept for answers from
+models, because that is the address their client libraries expect.
+
+**It only reads.** There is no way to write, start or stop anything, so the worst that a mistake in it
+can do is to show something. What it would take to control a session is written down and not built.
+
+**Every address in it takes a key, and the older ones still do not.** The checks on the address, the
+host and the page that asks keep out other computers and other websites. They do not keep out another
+account on the same computer, and that did not matter much while there were only counts. The pages that
+were there before hold no more than they did, and people have bookmarks to them, so they stay open.
+
+**The key is a file that only its owner can read,** and it stays the same, so that a script works
+tomorrow. The page gets another one, for that run only. It comes after the `#` of the address that is
+printed, which is not sent to any server, and the page takes it out at once. When agentmon opens the
+browser itself, other accounts could read the address from the list of running programs, so that address
+holds a code instead, which gets the key once.
+
+**The key does not allow a handoff.** Permission is per project and is given in a terminal. Without it
+the answer is 403 and says what to type. The page shows the same words and waits, and the brief appears
+when the person is done. A button on the page would have been easier, and would have been a permission
+that any program with the key can press.
+
+**An option it does not know is an error.** `?agnet=codex` that quietly counts everything is a wrong
+total that looks right.
+
+**The description is checked against the answers.** `docs/openapi.json` is written by hand and served as
+it is. Each test that asks for something also holds the answer to it, in both directions: nothing
+missing and nothing that is not described.
+
+**The brief on the page is the brief.** The page marks lines and covers secrets with style alone. Its
+text is the same as what is copied, character for character, which was checked in Chrome.

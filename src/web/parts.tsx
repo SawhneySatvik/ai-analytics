@@ -1,6 +1,6 @@
 // The small pieces everything else is made of.
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefCallback } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefCallback } from "react";
 
 import { MASCOT, MASCOT_H, MASCOT_W } from "../lib/cards/frame";
 
@@ -32,6 +32,23 @@ export const Mascot = ({ className }: { className?: string }) => (
     {MASCOT.flatMap((row, y) => [...row].map((c, x) => (c === "#" || c === ":" ? <rect key={`${x} ${y}`} x={x} y={y} width="1" height="1" fill="currentColor" opacity={c === ":" ? 0.5 : undefined} /> : null)))}
   </svg>
 );
+
+/** A command or a path. A click copies it. */
+export function CopyThis({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(t);
+  }, [copied]);
+  // If the browser refuses, the text is still there to select.
+  const copy = () => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});
+  return (
+    <button type="button" className="button code" onClick={copy} aria-label={`Copy ${text}`}>
+      <Icon name={copied ? "tick" : "copy"} /> {text}
+    </button>
+  );
+}
 
 /** One of a few, all in sight. Real radio buttons, so the arrow keys work. */
 export function Segmented<T extends string>({ name, value, options, onChange, className = "" }: { name: string; value: T | null; options: { id: T; label: string; short?: string }[]; onChange: (id: T) => void; className?: string }) {
