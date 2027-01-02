@@ -13,7 +13,7 @@ import { writeClaude, writeCodex, writeOpenCode } from "../../test/support/sessi
 import { DECIDED, half, HALF_AT, id, talkOf } from "../../test/support/shop";
 import { guidePage, GUIDES } from "@/lib/guides/page";
 import { landingPage } from "@/lib/landing/page";
-import { newHome, remove } from "./home";
+import { newHome } from "./home";
 
 const DIST = join(import.meta.dirname, "../dist/index.js");
 /** Sessions of long ago have their year with the date, so the examples are all from one evening. */
@@ -26,6 +26,8 @@ const pages = [landingPage().html, ...[null, ...GUIDES.map((g) => g.id)].map((g)
 /** Whatever stands on a page as code and is a command of ours, or of an agent about us. */
 const commands = [...new Set(pages.flatMap((html) => [...html.matchAll(/<code[^>]*>([\s\S]*?)<\/code>/g)].map((m) => unescape(m[1]))).filter((c) => /^(npx agentmon|agentmon |curl |(claude|codex) mcp )/.test(c)))];
 
+/** A brief says how long it is, and the path of its log stands in it. So the home is as long on every computer. */
+const HOME_LENGTH = 96;
 let home: string;
 let shop: string;
 /** Without colors and the moves of the cursor, and as if the home were anybody's. */
@@ -59,7 +61,8 @@ async function serve(args: string[]) {
 }
 
 beforeAll(() => {
-  home = realpathSync(newHome());
+  const outer = realpathSync(newHome());
+  home = join(outer, "h".repeat(HOME_LENGTH - outer.length - 1));
   shop = join(home, "work/lemonade-shop");
   mkdirSync(join(shop, "src"), { recursive: true });
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Ana", "-c", "user.email=ana@example.com", "-c", "commit.gpgsign=false", "-C", shop, ...args], { env: { ...env(), NODE_OPTIONS: "", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null", GIT_AUTHOR_DATE: "2026-12-17T15:20:00-0800", GIT_COMMITTER_DATE: "2026-12-17T15:20:00-0800" } });
@@ -87,7 +90,6 @@ beforeAll(() => {
 });
 afterAll(() => {
   for (const c of running) if (c.exitCode === null) c.kill("SIGKILL");
-  remove(home);
 });
 
 describe("what the guides tell people to type", () => {
