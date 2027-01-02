@@ -184,6 +184,11 @@ describe("with OpenAI's client library", () => {
       expect(s.asked().length, model).toBe(before + 1);
     }
   }, 30_000);
+  it("waits for the reason when OpenCode ends without an answer, and does not pass on an empty one", async () => {
+    const e = await failing(s.client.chat.completions.create({ model: ALL.find((m) => m.startsWith("opencode"))!, messages: user("FAIL late") }));
+    expect(e).toBeInstanceOf(NotFoundError);
+    expect(e.code).toBe("model_not_found");
+  });
   it("passes on when a limit ends, where the agent says so", async () => {
     expect((await failing(s.client.chat.completions.create({ model: CODEX, messages: user("FAIL limit") }))).message).toContain("Try again at 7:08 AM");
   });
@@ -220,7 +225,8 @@ describe("with OpenAI's client library", () => {
       c.abort();
       await over;
       await until(() => !left(s.home).length);
-      expect(readdirSync(join(s.home, "tmp"))).toEqual([]);
+      // Their folder goes right after the last of them.
+      await until(() => !readdirSync(join(s.home, "tmp")).length);
     }
   }, 30_000);
 
