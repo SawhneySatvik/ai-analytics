@@ -53,8 +53,11 @@ export function resumeCommand(agent: Agent, id: string): string | null {
 
 // Escape codes, control characters, and the invisible ones that can hide or reorder text.
 const ESCAPES = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])/g;
-const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]/gu;
-export const plain = (s: string) => s.replace(ESCAPES, "").replace(/\r\n?|[\u2028\u2029\u0085]/g, "\n").replace(HIDDEN, "");
+const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]/gu;
+/** Two that join letters are part of how Persian, Hindi and a family of emoji are written. Anywhere else they only hide something. */
+const JOINED = "\\p{Script=Arabic}\\p{Script=Syriac}\\p{Script=Mongolian}\\p{Script=Devanagari}\\p{Script=Bengali}\\p{Script=Gurmukhi}\\p{Script=Gujarati}\\p{Script=Oriya}\\p{Script=Tamil}\\p{Script=Telugu}\\p{Script=Kannada}\\p{Script=Malayalam}\\p{Script=Sinhala}\\p{Script=Khmer}\\p{Extended_Pictographic}";
+const JOINERS = new RegExp(`(?<![${JOINED}\\p{Emoji_Modifier}\\ufe0f])[\\u200c\\u200d]|[\\u200c\\u200d](?![${JOINED}])`, "gu");
+export const plain = (s: string) => s.replace(ESCAPES, "").replace(/\r\n?|[\u2028\u2029\u0085]/g, "\n").replace(HIDDEN, "").replace(JOINERS, "");
 
 const TEST_RUN = /\b(?:vitest|jest|mocha|ava|pytest|tox|nox|playwright|cypress|rspec|phpunit|pest|ctest|go (?:test|vet|build)|cargo (?:test|nextest|build|check|clippy)|tsc|eslint|biome|oxlint|prettier|ruff|mypy|pyright|flake8|pylint|golangci-lint|rubocop|gradlew?|mvn|dotnet (?:test|build)|xcodebuild|swift (?:test|build)|next build|vite build|(?:npm|pnpm|yarn|bun)(?: --\S+| -C \S+| --prefix \S+)*(?: run)?(?: --\S+)* (?:t|test|tests|lint|build|check|typecheck|type-check|types|verify|ci|validate|e2e)(?::\S+)?|make(?: (?:test|check|lint|build|all|ci))?|just (?:test|check|lint|build)|deno (?:test|check|lint)|node --test)\b(?![./-]\w)/;
 /** Searching and comparing end with 1 when there is nothing to find, which is an answer and not a failure. */
@@ -241,13 +244,14 @@ export function makeBrief(input: BriefInput): Brief {
   const decided: Section = {
     share: 9,
     write: (room) => {
-      const items = log.answers.map((a) => ({ head: `${from} asked, and they answered, ${when(a.at)}:`, text: `${said(a.question)}\n${said(a.answer)}` }));
+      const plan = log.plans.at(-1);
+      const items = log.answers.map((a) => ({ head: `${from} asked, and they answered, ${when(a.at)}:`, text: said(`${a.question}\n${a.answer}`) })); // together: the question can say that the answer is a password
       return [
         "## What was decided",
         "",
-        ...(log.plan ? [`They agreed to this plan, ${when(log.plan.at)}:`, ...quoted(said(log.plan.text), items.length ? room * 0.5 : room - 90, 0)] : []),
-        ...(items.length ? newest(items, log.plan ? room * 0.4 : room - 40, 500, (n) => `(${plural(n, "earlier answer")} left out here)`) : []),
-        ...(log.plan || items.length ? [] : ["The log marks no decision: no plan was agreed and no question answered. Anything decided along the way is only in the messages."]),
+        ...(plan ? [`They agreed to this plan, ${when(plan.at)}:`, ...quoted(said(plan.text), items.length ? room * 0.5 : room - 90, 0)] : []),
+        ...(items.length ? newest(items, plan ? room * 0.4 : room - 40, 500, (n) => `(${plural(n, "earlier answer")} left out here)`) : []),
+        ...(plan || items.length ? [] : ["The log marks no decision: no plan was agreed and no question answered. Anything decided along the way is only in the messages."]),
       ];
     },
   };

@@ -125,10 +125,16 @@ export function newParsedFile(source: Source, file: string, sessionId: string): 
   };
 }
 
-/** One log line, as text or raw bytes. `has` lets a parser skip lines without decoding them. */
+/** One log line, as text or raw bytes. All but `text` let a parser skip lines without decoding them. */
 export interface Line {
   has(needle: string): boolean;
   text(): string;
+  /** Ends as an object does. One that does not was cut off. */
+  whole(): boolean;
+  /** Its first characters, for a log whose lines say early what they are. */
+  start(length: number): string;
+  /** What stands between the needle and the next quote. Undefined when it is not there, null when it is there twice. */
+  after(needle: string): string | null | undefined;
 }
 
 export interface FileParser<T = ParsedFile> {

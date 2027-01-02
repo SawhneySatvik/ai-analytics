@@ -18,6 +18,27 @@ export const briefLines = (text: string): BriefLine[] =>
     parts: line.startsWith(">") ? line.split(MARK) : [line],
   }));
 
+export interface Piece {
+  /** hit: a word that was asked for. bar: a secret that was taken out. */
+  kind: "plain" | "hit" | "bar";
+  text: string;
+}
+
+/** A quote in pieces that add up to it, by where the words of the question are. */
+export function pieces(text: string, marks: [number, number][] = []): Piece[] {
+  const out: Piece[] = [];
+  const plain = (s: string) => s.split(MARK).forEach((t, i) => t && out.push({ kind: i % 2 ? "bar" : "plain", text: t }));
+  let at = 0;
+  for (const [from, to] of marks) {
+    if (from < at || to <= from || to > text.length) continue;
+    plain(text.slice(at, from));
+    out.push({ kind: "hit", text: text.slice(from, to) });
+    at = to;
+  }
+  plain(text.slice(at));
+  return out;
+}
+
 /** Agents that can be started with a message. The same as `agentmon handoff --to`. */
 export const TAKERS = [
   { id: "codex", label: "Codex" },

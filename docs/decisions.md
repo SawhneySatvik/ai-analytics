@@ -724,6 +724,63 @@ permission says that an agent can then take a brief without asking again, which 
 same computer can see the arguments of a running program. `--out` writes a file that only you can read.
 On Windows an agent installed as a `.cmd` file is not started, since a shell would read the brief.
 
+**Two projects can share a folder of logs.** Claude Code names a folder after the path with every sign as
+a dash, so `web-shop` and `web/shop` are one folder. One session used to speak for all of them, which
+could hand over a session of a project that nobody had allowed. Now each log says where it ran.
+
+## Asking past sessions
+
+**It reads the logs each time, and keeps nothing.** An index would be faster and would be a copy of
+everything a person ever typed, in one file, for good. Measured before choosing: 200 sessions with 500 MB
+take 1 to 2 seconds on an M2 and 1.5 GB in large sessions 2.3, with about 160 MB of memory in both cases.
+Nearly all of a log is what commands printed, and a line of that is passed over without being decoded.
+
+**Ordinary text search, not a model.** A model would cost tokens, need the network or a download, and
+could answer with something nobody said. So an answer is a quote or nothing. Rare words count for more
+than common ones, and a name such as `checkoutTotal` is found whole and by its parts. Word endings are
+cut by rule. What the person typed or decided goes before what an agent wrote, and a later date only
+settles a close call, by 4%.
+
+**No weak guesses.** An answer needs at least half of what the question's words say, by how rare they
+are, near each other. The best of nothing is nothing, and then the command says what it searched, so
+that "it was never said" can be told from "its log is gone".
+
+**A permission of its own.** A yes to handoffs was a yes to one session at a time, chosen by the person or
+the last one. This reaches every session, as far back as the logs go. So the file has a second version
+that says what was allowed, and the first version means handoffs alone. The question in the terminal is
+still one question, because two in a row are answered without reading.
+
+**A search must not confirm a secret.** Secrets go before anything is compared, so a search for one finds
+the same as a search for one that never was: nothing. The counts of how rare a word is are made from the
+cleaned text too, since they decide the order of answers. At first only messages that held a word of the
+question were cleaned, which is faster. But then a search took 40 ms longer when a secret was there, which
+is enough to guess it letter by letter. Now every message is cleaned first, whatever the question. That costs
+about 50 ms per megabyte of conversation, and the times above include it. An answer is cleaned together with
+the question before it, because "Database password:" is what says that the next word is one.
+
+**Opening a place shows no more than its permission covers.** With handoffs allowed alone it shows what a
+brief can hold: what the person typed, answered and agreed to, and the agent's last answer. What the agent
+wrote along the way needs the permission for searching. A place could otherwise be opened minute by minute
+until the whole session was out.
+
+**"Said again" means the same words.** Nearly the same is not enough. In two decisions of forty words the
+one word that differs can be Redis or Postgres.
+
+**Quotation marks mean these very words.** Only capitals and the width of a space make no difference.
+
+**Chinese, Japanese, Korean and Thai are searched by pairs of letters,** since spaces do not say where a
+word begins. Node's own word breaker takes the question apart. Nothing is downloaded for it.
+
+**A source is short enough to read and type.** `[codex 7f3a21, 14 Oct 16:20]` and `--open 7f3a21@16:20`.
+The id is at least six characters and as long as it takes to be the only one in the project: Codex makes
+ids out of the time, so two of the same day begin alike.
+
+**The question is not in the address of the page,** unlike everything else in `agentmon web`. A browser
+remembers addresses, and agentmon says that it keeps no question.
+
+**What is not searched is said.** Commands, files and reasoning are left out because what they hold was
+not said by anybody, and because they are where most of the secrets are.
+
 ## The local API
 
 **One server.** `/api/v1` is answered by the server behind `agentmon web`. A second program would have

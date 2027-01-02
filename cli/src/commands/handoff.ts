@@ -14,6 +14,7 @@ import { projectOf } from "@core/handoff/project";
 import { plural } from "@core/tokenYear/words";
 import { findProgram, insideAgent, TARGETS, type Target } from "../agents.js";
 import { closest, describeOptions, oneOf, parse, UsageError, type Options } from "../args.js";
+import { callerHere } from "../caller.js";
 
 const AGENTS = Object.keys(AGENT_NAMES) as Agent[];
 const TO = Object.keys(TARGETS) as Target[];
@@ -34,8 +35,8 @@ Usage
   agentmon handoff               print a brief of the session you last typed in here
   agentmon handoff --to codex    start Codex with it, after asking you
   agentmon handoff list          the sessions of this project
-  agentmon handoff on            allow handoffs for this project
-  agentmon handoff off           stop allowing them
+  agentmon handoff on            allow handoffs for this project, and searching its past sessions
+  agentmon handoff off           stop allowing both
 
 Options
 ${describeOptions(OPTIONS)}
@@ -75,50 +76,56 @@ function nobodyToAsk(): string | null {
   return process.stdin.isTTY && process.stderr.isTTY ? null : "It asks you a question, so it needs a terminal.";
 }
 
-/** Asks the person to allow handoffs for the project. There is no other way to allow them. */
+const SEARCHING = [
+  "- Searching: agentmon may look through everything that you and the agents said to each other",
+  "  in all sessions of this project, as far back as the logs go, and pass on what fits a question.",
+];
+const passedOn = (what: string) => [
+  `- The agent that gets ${what} sends it to the company behind its model. Text from a Claude Code`,
+  "  session can so reach OpenAI or Google, and text from a Codex session Anthropic.",
+];
+const REST = ["- Keys, tokens and passwords that agentmon recognizes are taken out. It cannot catch them all.", ""];
+
+/** Asks the person to allow what is still off for the project. There is no other way to allow it. */
 async function askToAllow(dir: string): Promise<boolean> {
   const project = projectOf(dir);
   const name = path.basename(project) || project;
+  const had = !!allowedSince(dir);
   const no = nobodyToAsk();
   if (no) {
-    say(`Handoffs are off for ${short(project)}, and only you can turn them on. ${no}`, "", `  cd ${JSON.stringify(project)}`, "  npx agentmon handoff on");
+    say(`${had ? `Searching past sessions is off for ${short(project)}, and only you can turn it on` : `Handoffs are off for ${short(project)}, and only you can turn them on`}. ${no}`, "", `  cd ${JSON.stringify(project)}`, "  npx agentmon handoff on");
     return false;
   }
   if (project === projectOf(homedir()) || path.dirname(project) === project) {
     say(`${short(project)} is not a project. Go to the folder of one first.`);
     return false;
   }
-  say(
-    `Handoffs are off for ${name}. If you turn them on:`,
-    "",
-    "- agentmon may read this project's agent sessions and make briefs of them. A brief holds your",
-    "  messages, the agent's last answer, commands, the ends of failed output, and file names.",
-    "- The agent that gets a brief sends it to the company behind its model. Text from a Claude Code",
-    "  session can so reach OpenAI or Google, and text from a Codex session Anthropic.",
-    "- Any agent that has agentmon's MCP server can then take a brief of this project without",
-    "  asking you again.",
-    "- Keys, tokens and passwords that agentmon recognizes are taken out. It cannot catch them all.",
-    "",
-    `This is for ${short(project)} and its git worktrees, until you run: npx agentmon handoff off`,
-    "",
-  );
-  const answer = await question(`To turn them on, type the project's name, ${name}: `);
-  if (answer !== name) {
+  if (had) {
+    say(`Handoffs are on for ${name}. Searching its past sessions is off. If you turn that on too:`, "", ...SEARCHING, ...passedOn("an answer"), "- Any agent that has agentmon's MCP server can then search this project without asking you again.", ...REST);
+  } else {
+    say(
+      `Handoffs and searching past sessions are off for ${name}. If you turn them on:`,
+      "",
+      "- Handoffs: agentmon may make a brief of a session of this project, for another agent to carry",
+      "  on from. It holds your messages, the agent's last answer, commands, the ends of failed",
+      "  output, and file names.",
+      ...SEARCHING,
+      ...passedOn("either"),
+      "- Any agent that has agentmon's MCP server can then do both in this project without asking",
+      "  you again.",
+      ...REST,
+    );
+  }
+  say(`This is for ${short(project)} and its git worktrees, until you run: npx agentmon handoff off`, "");
+  const answer = await question(had ? `To turn it on, type the project's name, ${name}: ` : `For both, type the project's name, ${name}. For handoffs alone, type ${name} handoffs: `);
+  if (answer !== name && (had || answer !== `${name} handoffs`)) {
     say("Still off.");
     return false;
   }
-  allow(dir);
-  say(`On for ${name}. The permission is in ${short(CONSENT_FILE)}.`, "");
+  const both = answer === name;
+  allow(dir, both ? "ask" : "handoff");
+  say(`${had ? "Searching is on" : both ? "Handoffs and searching are on" : "Handoffs are on, and searching is off,"} for ${name}. The permission is in ${short(CONSENT_FILE)}.`, "");
   return true;
-}
-
-/** The session that is running this command, if an agent is. */
-function caller(env = process.env): Caller | null {
-  if (env.CLAUDE_CODE_SESSION_ID) return { agent: "claude", id: env.CLAUDE_CODE_SESSION_ID };
-  if (env.CODEX_THREAD_ID) return { agent: "codex", id: env.CODEX_THREAD_ID };
-  const by = insideAgent(env);
-  const agent = AGENTS.find((a) => AGENT_NAMES[a] === by);
-  return agent ? { agent, since: Date.now() - 60_000 } : null;
 }
 
 const describe = (f: Found) => `${AGENT_NAMES[f.agent]}, last typed in ${fmtDateTime(f.typed)}: ${labelOf(f, 70)}`;
@@ -163,7 +170,7 @@ export async function handoff(argv: string[]): Promise<number> {
   if (to && args.has("out")) throw new UsageError("Use --to or --out, not both.");
 
   if (!allowedSince(dir) && !(await askToAllow(dir))) return 1;
-  const who = caller();
+  const who = callerHere();
   try {
     if (action === "list") return await list(dir, from, who);
     const program = to ? findProgram(to) : null;
@@ -224,8 +231,8 @@ async function start(to: Target, program: string, text: string, cwd: string): Pr
 }
 
 async function on(dir: string): Promise<number> {
-  if (allowedSince(dir)) {
-    say(`Handoffs are on for ${short(projectOf(dir))} already.`);
+  if (allowedSince(dir, "ask")) {
+    say(`Handoffs and searching are on for ${short(projectOf(dir))} already.`);
     return 0;
   }
   return (await askToAllow(dir)) ? 0 : 1;
@@ -234,7 +241,7 @@ async function on(dir: string): Promise<number> {
 function off(dir: string): number {
   const was = withdraw(dir);
   const rest = allowedProjects();
-  say(`Handoffs ${was ? "are now" : "were already"} off for ${short(projectOf(dir))}.${rest.length ? ` They are on for ${rest.map(short).join(", ")}.` : " They are on for no project."}`);
+  say(`Handoffs and searching ${was ? "are now" : "were already"} off for ${short(projectOf(dir))}.${rest.length ? ` Handoffs are still on for ${rest.map(short).join(", ")}.` : " They are on for no project."}`);
   return 0;
 }
 

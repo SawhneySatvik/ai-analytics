@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import { makeBrief, plain, resumeCommand, type Brief } from "./brief";
-import { allowedSince } from "./consent";
+import { allowedSince, type Permission } from "./consent";
 import { findSessions, withoutCaller, type Caller, type Found } from "./find";
 import { gitState } from "./git";
 import { projectOf } from "./project";
@@ -27,9 +27,18 @@ export class HandoffError extends Error {
 
 export const HOW_TO_ALLOW = "npx agentmon handoff on";
 
-function mustBeAllowed(dir: string): void {
-  if (allowedSince(dir)) return;
-  throw new HandoffError("not-allowed", `Handoffs are off for ${projectOf(dir)}. They pass text from one coding agent's sessions to another, so only the person can turn them on, for each project, by answering a question in their own terminal:\n\n  cd ${JSON.stringify(projectOf(dir))}\n  ${HOW_TO_ALLOW}\n\nAn agent cannot do this for them.`);
+/** The same words wherever it is asked for: what is off, why, and the one way to turn it on. */
+function whyOff(dir: string, what: Permission): string {
+  const project = projectOf(dir);
+  const off = {
+    handoff: `Handoffs are off for ${project}. They pass text from one coding agent's sessions to another, so only the person can turn them on`,
+    ask: `Searching past sessions is off for ${project}. It reads everything that was said there and passes on what fits, so only the person can turn it on`,
+  }[what];
+  return `${off}, for each project, by answering a question in their own terminal:\n\n  cd ${JSON.stringify(project)}\n  ${HOW_TO_ALLOW}\n\nAn agent must leave this to them.`;
+}
+
+export function mustBeAllowed(dir: string, what: Permission = "handoff"): void {
+  if (!allowedSince(dir, what)) throw new HandoffError("not-allowed", whyOff(dir, what));
 }
 
 export interface Wanted {
@@ -74,7 +83,7 @@ async function choose(dir: string, w: Wanted): Promise<{ one: Found; all: Found[
 const SKIP = new Set(["node_modules", "vendor", "dist", "build", "target"]);
 
 /** What the project's own .env files hold. They are read so that it can be taken out. */
-function knownSecrets(dirs: string[]): string[] {
+export function knownSecrets(dirs: string[]): string[] {
   const out = new Set(secretEnv(process.env));
   const look = (dir: string, depth: number) => {
     let entries;

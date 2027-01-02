@@ -7,7 +7,7 @@
 // where `update` is the Agent Client Protocol's. Older files have no envelope.
 
 import type { Line } from "../sources/types";
-import { clock, list, newSession, obj, parseJson, str, tail, touch, type Json, type SessionLog, type SessionReader, type Todo } from "./session";
+import { clock, list, newSession, obj, parseJson, str, tail, touch, type Depth, type Json, type SessionLog, type SessionReader, type Todo } from "./session";
 
 export interface GrokSummary {
   id: string;
@@ -51,7 +51,11 @@ export class GrokSession implements SessionReader {
   private prompts: number[] = [];
   private tools = new Map<string, Json>();
 
-  constructor(summary: GrokSummary, file: string) {
+  constructor(
+    summary: GrokSummary,
+    file: string,
+    private depth: Depth = "all",
+  ) {
     this.log = newSession("grok", summary.id, file);
     this.log.cwd = summary.cwd;
     this.log.title = summary.title;
@@ -60,6 +64,10 @@ export class GrokSession implements SessionReader {
 
   line(l: Line): void {
     if (!l.has('"sessionUpdate"')) return;
+    if (this.depth === "talk" && l.whole() && l.has('"sessionUpdate":"tool_call')) {
+      this.parts.push({ kind: "tool", at: 0, call: {} }); // what is said before it and after it stays apart
+      return;
+    }
     const o = parseJson(l.text());
     if (!o) {
       this.log.unread++;
@@ -128,7 +136,7 @@ export class GrokSession implements SessionReader {
       } else if (p.kind === "reply") {
         if (p.text.trim()) log.replies.push({ at: p.at, text: p.text.trim() });
         log.ending = "answered";
-      } else if (p.kind === "tool") this.tool(p.call, p.at);
+      } else if (p.kind === "tool" && this.depth === "all") this.tool(p.call, p.at);
     }
     return log;
   }

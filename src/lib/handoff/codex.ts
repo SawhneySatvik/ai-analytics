@@ -5,11 +5,16 @@
 // code N". One file can hold both, so a command that has an item is not read twice.
 
 import type { Line } from "../sources/types";
-import { clock, list, newSession, obj, parseJson, patchFiles, str, tail, textOf, touch, type Json, type SessionLog, type SessionReader, type Todo } from "./session";
+import { clock, list, newSession, obj, parseJson, patchFiles, str, tail, textOf, touch, type Depth, type Json, type SessionLog, type SessionReader, type Todo } from "./session";
 
 const WANTED = ['"type":"session_meta"', '"type":"turn_context"', '"type":"item_completed"', '"type":"user_message"', '"type":"agent_message"', '"type":"thread_settings_applied"', '"type":"task_complete"', '"type":"turn_aborted"', '"type":"error"', '"type":"function_call', '"type":"custom_tool_call', '"type":"compacted"', '"type":"thread_rolled_back"'];
 const STEP: Record<string, Todo["state"]> = { completed: "done", in_progress: "doing" };
 const ASKS = /^request_user_input/;
+
+/** Lines that hold what was said, as far as their first characters tell. */
+const TALK = /"type":"(?:session_meta|user_message|agent_message|task_complete|thread_rolled_back|UserMessage|AgentMessage)"|"name":"request_user_input/;
+/** An item says what it is a little later than a line does. */
+const START = 600;
 
 /** `/bin/zsh -lc "npm test"` was typed as `npm test`. */
 const shell = (command: unknown): string => {
@@ -30,12 +35,25 @@ export class CodexSession implements SessionReader {
   /** where each prompt began, to undo turns that were rolled back */
   private marks: { asks: number; replies: number; answers: number; runs: number }[] = [];
 
-  constructor(id: string, file: string) {
+  constructor(
+    id: string,
+    file: string,
+    private depth: Depth = "all",
+  ) {
     this.log = newSession("codex", id, file);
   }
 
+  /** True for a line in which nothing was said. */
+  private passBy(l: Line): boolean {
+    if (!l.whole()) return false;
+    const start = l.start(START);
+    if (TALK.test(start)) return false;
+    if (start.includes('_output"')) return ![...this.calls.keys()].some((id) => l.has(id));
+    return start.includes('"type":"') && !(start.includes('"type":"item_completed"') && !/"type":"[A-Z]/.test(start));
+  }
+
   line(l: Line): void {
-    if (!WANTED.some((w) => l.has(w))) return;
+    if (this.depth === "talk" ? this.passBy(l) : !WANTED.some((w) => l.has(w))) return;
     const o = parseJson(l.text());
     if (!o) {
       this.log.unread++;
@@ -103,11 +121,14 @@ export class CodexSession implements SessionReader {
     log.runs.length = mark.runs;
   }
 
+  /** how many questions there were when it last answered */
+  private repliedTo = 0;
+
   private ask(text: string | null, id: string | null, at: number, images = 0): void {
     const { log } = this;
     const t = text?.trim();
     // Older versions log what they add themselves (<environment_context>…) as the person's turn.
-    if (!t || /^<[a-z_]+[ >]/.test(t) || /^# AGENTS\.md instructions/.test(t) || (id && this.seen.has(id))) return;
+    if (!t || /^<([a-z_]+)[ >][\s\S]*<\/\1[^>]*>$/.test(t) || /^# AGENTS\.md instructions/.test(t) || (id && this.seen.has(id))) return;
     if (id) this.seen.add(id);
     // The same prompt as an event and as an item.
     if (log.asks.at(-1)?.text === t && Math.abs(log.asks.at(-1)!.at - at) < 5000) return;
@@ -121,8 +142,10 @@ export class CodexSession implements SessionReader {
   private say(text: string | null, id: string | null, at: number): void {
     const { log } = this;
     const t = text?.trim();
-    if (!t || (id && this.seen.has(id)) || log.replies.at(-1)?.text === t) return;
+    // The same answer comes as an item and again at the end of the turn. In another turn it was said again.
+    if (!t || (id && this.seen.has(id)) || (log.replies.at(-1)?.text === t && this.repliedTo === log.asks.length)) return;
     if (id) this.seen.add(id);
+    this.repliedTo = log.asks.length;
     log.replies.push({ at, text: t });
     log.ending = "answered";
     log.error = null;

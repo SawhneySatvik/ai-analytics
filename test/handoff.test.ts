@@ -2,7 +2,7 @@
 // promises around that: who allows it, what is taken out, and how the rest is marked.
 
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -159,6 +159,19 @@ describe("permission", () => {
 });
 
 describe("the right session", () => {
+  it("is never one of another project that Claude Code keeps in the same folder", async () => {
+    // It writes every sign of a path as a dash, so these two are one folder.
+    const [ours, other] = [join(home, "work/web-shop"), join(home, "work/web/shop")];
+    for (const dir of [ours, other]) mkdirSync(join(dir, ".git"), { recursive: true });
+    writeClaude(home, { ...WORK(ours, NOON - 1e6) });
+    const secret = writeClaude(home, { ...WORK(other, NOON), id: "0f9b2c1e-7777-4222-8333-444455556666" });
+    expect(readdirSync(join(secret, ".."))).toHaveLength(2);
+    await allow(ours);
+    const { sessionsOf, handoff } = await load();
+    expect((await sessionsOf(ours)).map((f) => f.cwd)).toEqual([ours]);
+    await expect(handoff(ours, { id: "0f9b2c1e-7777" })).rejects.toMatchObject({ why: "unknown" });
+  });
+
   const talk = (n: number, at: number, steps: Talk["steps"], more: Partial<Talk> = {}): Talk => ({ id: `0f9b2c1e-${n}${n}${n}${n}-4222-8333-444455556666`, cwd: shop, at, steps, ...more });
 
   it("is the one the person last typed in, not the one that wrote last", async () => {

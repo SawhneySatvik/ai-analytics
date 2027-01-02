@@ -2,8 +2,10 @@
 // Described in docs/openapi.json, which is served next to it and checked by the tests.
 
 import type { ServerResponse } from "node:http";
+import { isAbsolute } from "node:path";
 
-import { HandoffError, handoff, HOW_TO_ALLOW } from "@core/handoff";
+import { ask, openPlace, type Answers, type Place, type Source as Spot } from "@core/ask";
+import { AGENT_NAMES, HandoffError, handoff, HOW_TO_ALLOW, type Agent } from "@core/handoff";
 import { plain, TOKENS } from "@core/handoff/brief";
 import { allowedSince } from "@core/handoff/consent";
 import { removeSecrets } from "@core/handoff/secrets";
@@ -158,6 +160,43 @@ async function brief(snap: Snapshot, id: string, query: URLSearchParams) {
   }
 }
 
+// ── what was said ────────────────────────────────────────────────────────────
+
+const TALKERS = Object.keys(AGENT_NAMES) as Agent[];
+const spot = (s: Spot) => ({ agent: s.agent, session: s.session, at: iso(s.at), source: s.source, place: s.open });
+
+const answersOf = (r: Answers) => ({
+  question: r.question,
+  project: r.project,
+  answers: r.answers.map((a) => ({ ...spot(a), who: a.who, question: a.question, quote: a.quote, marks: a.marks, also: a.also.map(spot) })),
+  searched: {
+    sessions: r.searched.sessions,
+    agents: Object.entries(r.searched.byAgent).map(([agent, sessions]) => ({ agent, sessions })),
+    from: iso(r.searched.from),
+    to: iso(r.searched.to),
+    unreached: r.searched.unreached && { sessions: r.searched.unreached.sessions, from: iso(r.searched.unreached.from), to: iso(r.searched.unreached.to) },
+    unread: r.searched.unread,
+  },
+});
+const placeIn = (p: Place) => ({ agent: p.agent, session: p.session, project: p.project, before: p.before, after: p.after, left: p.left, said: p.said.map((s) => ({ ...spot(s), who: s.who, question: s.question, text: s.text, here: s.here })) });
+
+/** Questions are not written down anywhere, and neither are the answers. */
+async function said(place: string, query: URLSearchParams) {
+  const get = options(query, place ? ["project"] : ["project", "q", "agent", "from"]);
+  const project = get("project");
+  if (!project || !isAbsolute(project)) throw bad("project must be the full path of a project's folder, as /sessions gives it.");
+  const q = get("q")?.trim();
+  if (!place && !q) throw bad("q is missing: what to look for.");
+  try {
+    if (place) return placeIn(await openPlace(project, place));
+    return answersOf(await ask(project, q!, { from: oneOf("agent", get("agent"), TALKERS), since: moment("from", get("from"), false) }));
+  } catch (e) {
+    if (!(e instanceof HandoffError)) throw e;
+    if (e.why === "not-allowed") throw new ApiError(403, place ? "handoff_not_allowed" : "ask_not_allowed", e.message, { project, howToAllow: [`cd ${JSON.stringify(project)}`, HOW_TO_ALLOW] });
+    throw place ? new ApiError(404, "not_found", e.message) : bad(e.message);
+  }
+}
+
 // ── changes ──────────────────────────────────────────────────────────────────
 
 const LOOK_EVERY = 2000;
@@ -239,6 +278,7 @@ export function localApi(load: () => Promise<Snapshot>): Api {
       }
       if (what === "sessions") return load().then((snap) => (name ? session(snap, name, query) : sessions(snap, query)));
       if (what === "usage" && !id) return load().then((snap) => usage(snap, query));
+      if (what === "ask") return said(name, query);
       if (what === "handoff" && name) return load().then((snap) => brief(snap, name, query));
       return null;
     },

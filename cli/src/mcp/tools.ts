@@ -1,7 +1,7 @@
 // What an agent may ask. The questions about usage are answered with totals, dates and
 // model names. Project names, and those of skills, MCP servers and subagents, are given
 // only for one of them and only when asked for. Prompts, code and session titles are read
-// out by the two tools for handoffs alone, in projects where the person has allowed that.
+// out by the three tools in handoffTools.ts alone, in projects where the person has allowed that.
 //
 // The logs, and the code that reads them, load on the first question, so a client
 // that only wants the list gets it at once.

@@ -29,9 +29,10 @@ nothing. While it runs, other accounts on this computer can open it too and see 
 totals, projects and session titles. What was said in a session takes the key in the
 address it prints.
 
-Programs on this computer can read sessions, usage and handoffs at ${ROOT}, with
-the key in ~/.agentmon/api-token. ${ROOT}/openapi.json describes it. To get
-a new key, delete that file and start again.
+Programs on this computer can read sessions and usage, and ask past sessions or for
+a handoff where you allowed it, at ${ROOT} with the key in ~/.agentmon/api-token.
+${ROOT}/openapi.json describes it. To get a new key, delete that file and start
+again.
 `;
 
 export async function web(argv: string[]): Promise<number> {

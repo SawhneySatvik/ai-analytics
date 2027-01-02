@@ -281,9 +281,14 @@ function SessionPage({ s }: { s: SessionRecord }) {
         </p>
         {s.unpriced > 0 && s.unpriced < tokens && <Unpriced tokens={s.unpriced} />}
         {!HOSTED && isAgent(s.source) && (
-          <To className="button" to={{ open: s.sessionId, over: "handoff" }}>
-            Hand this to another agent
-          </To>
+          <p className="doors">
+            <To className="button" to={{ open: s.sessionId, over: "handoff" }}>
+              Hand this to another agent
+            </To>
+            <To className="button" to={{ open: s.sessionId, over: "ask" }}>
+              Ask past sessions
+            </To>
+          </p>
         )}
       </header>
       {replies.length > 2 && (
@@ -353,6 +358,13 @@ function ProjectPage({ r }: { r: ProjectRecord }) {
           {fmtCompact(tokens)} tokens in {plural(r.sessionCount, "session")}, {shortDay(r.firstTs)} to {shortDay(r.lastTs)}
         </p>
         {r.unpriced > 0 && r.unpriced < tokens && <Unpriced tokens={r.unpriced} />}
+        {!HOSTED && (
+          <p className="doors">
+            <To className="button" to={{ over: "ask" }}>
+              Ask past sessions
+            </To>
+          </p>
+        )}
       </header>
       {span && <Bars name={`${name}, ${address.measure === "cost" ? "list price" : "tokens"}`} days={cut.days()} first={span[0]} last={span[1]} measure={address.measure} height={96} onPick={pickDays} />}
       <MadeOf cut={cut} by="model" />

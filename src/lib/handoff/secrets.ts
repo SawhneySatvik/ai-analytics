@@ -161,3 +161,13 @@ export function envValues(file: string): string[] {
   }
   return [...new Set(out)].sort((a, b) => b.length - a.length);
 }
+
+/**
+ * An answer with the question before it, each without secrets. They are cleaned as one
+ * text, since "Database password:" is what says that "hunter22" is one.
+ */
+export function cleanAnswer(question: string, answer: string, clean: (text: string) => string): { question: string; answer: string } {
+  const asked = clean(question);
+  const both = clean(`${question}\n${answer}`);
+  return { question: asked, answer: both.startsWith(`${asked}\n`) ? both.slice(asked.length + 1) : mark("value") };
+}

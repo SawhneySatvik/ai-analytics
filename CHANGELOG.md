@@ -38,6 +38,13 @@ agentmon reads local logs and uploads nothing.
   it after asking, and the MCP tools `list_sessions` and `pick_up` do the same from inside an agent.
   Works between Claude Code, Codex and OpenCode. Grok Build is read from its published format and is
   untested.
+- **`agentmon ask`: what was said in your past sessions.** "Why did we drop Redis?" gives the exact words,
+  with who said them, to which agent, when, and a command that opens that place. It searches what you
+  typed, your answers, plans you agreed to and what the agents wrote to you, in all sessions of the
+  project whose logs are left. No model, no index and nothing kept. Also as the MCP tool
+  `ask_sessions`, in `agentmon web` and at `/api/v1/ask`.
+- Searching has a permission of its own. `agentmon handoff on` asks about it together with handoffs, and
+  you can choose handoffs alone. A permission from before means handoffs only.
 - **"Hand this to another agent" in `agentmon web`.** It shows the brief as the other agent will get it,
   with black bars where secrets were taken out.
 - **A local API.** While `agentmon web` runs, programs on your computer can read sessions, usage,

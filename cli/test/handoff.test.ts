@@ -39,6 +39,7 @@ function allow() {
   mkdirSync(join(home, ".agentmon"), { recursive: true });
   writeFileSync(permission(), JSON.stringify({ version: 1, projects: { [shop]: { since: "2026-12-30T00:00:00.000Z" } } }));
 }
+const allowed = () => Object.fromEntries(Object.entries(JSON.parse(readFileSync(permission(), "utf8")).projects as Record<string, object>).map(([p, given]) => [p, Object.keys(given).sort()]));
 const started = () => JSON.parse(readFileSync(join(home, "started.json"), "utf8")) as { name: string; args: string[]; cwd: string };
 const here = (...args: string[]) => run(home, ["handoff", ...args], { cwd: shop });
 
@@ -88,19 +89,40 @@ describe("permission", () => {
 
   it("is given by typing the project's name in a terminal, and by nothing shorter", () => {
     WRITERS.claude(home, WORK(shop, NOON));
-    const ASK = "type the project's name, shop: ";
+    const ASK = "For handoffs alone, type shop handoffs: ";
     const no = inTerminal(["on"], [{ until: ASK }, { send: "y\r" }]);
     expect(no).toMatchObject({ code: 1, text: expect.stringContaining("Still off.") });
-    for (const said of ["can so reach OpenAI or Google", "text from a Codex session Anthropic", "It cannot catch them all", "Any agent that has agentmon's MCP server can then take a brief of this project without", "asking you again", "agentmon handoff off"]) expect(no.text).toContain(said);
+    for (const said of ["can so reach OpenAI or Google", "text from a Codex session Anthropic", "It cannot catch them all", "Any agent that has agentmon's MCP server can then do both in this project without asking", "as far back as the logs go", "agentmon handoff off"]) expect(no.text).toContain(said);
     expect(existsSync(permission())).toBe(false);
     const yes = inTerminal([], [{ until: ASK }, { send: "shop\r" }]);
     expect(yes.code).toBe(0);
-    expect(yes.text).toContain("On for shop.");
+    expect(yes.text).toContain("Handoffs and searching are on for shop.");
     expect(yes.text).toContain("> Round half up, not half to even."); // and straight on with what was asked
     expect(statSync(permission()).mode & 0o777).toBe(0o600);
-    expect(Object.keys(JSON.parse(readFileSync(permission(), "utf8")).projects)).toEqual([shop]);
+    expect(allowed()).toEqual({ [shop]: ["ask", "handoff"] });
     expect(here("off")).toMatchObject({ code: 0, err: expect.stringContaining("now off for ~/work/shop") });
     expect(here().code).toBe(1);
+  });
+
+  it("can be given for handoffs alone, and for searching later", () => {
+    WRITERS.claude(home, WORK(shop, NOON));
+    const alone = inTerminal(["on"], [{ until: "type shop handoffs: " }, { send: "shop handoffs\r" }]);
+    expect(alone).toMatchObject({ code: 0, text: expect.stringContaining("Handoffs are on, and searching is off, for shop.") });
+    expect(allowed()).toEqual({ [shop]: ["handoff"] });
+    expect(here().code).toBe(0);
+    const no = run(home, ["ask", "discount"], { cwd: shop, input: "shop\n" });
+    expect(no).toMatchObject({ code: 1, out: "", err: expect.stringContaining("Searching past sessions is off for") });
+    expect(no.err).toContain("npx agentmon handoff on");
+    // Only what is missing is asked for, and silence or the old word is no yes to it.
+    const ASK = "To turn it on, type the project's name, shop: ";
+    expect(inTerminal(["on"], [{ until: ASK }, { send: "shop handoffs\r" }])).toMatchObject({ code: 1, text: expect.stringContaining("Still off.") });
+    expect(allowed()).toEqual({ [shop]: ["handoff"] });
+    expect(inTerminal(["on"], [{ until: ASK }, { send: "shop\r" }])).toMatchObject({ code: 0, text: expect.stringContaining("Searching is on for shop.") });
+    expect(allowed()).toEqual({ [shop]: ["ask", "handoff"] });
+    expect(run(home, ["ask", "discount", "code"], { cwd: shop })).toMatchObject({ code: 0, out: expect.stringContaining("> Add a discount code field to the checkout page.") });
+    expect(here("on").err).toContain("Handoffs and searching are on for");
+    expect(here("off").err).toContain("Handoffs and searching are now off for");
+    expect(run(home, ["ask", "discount"], { cwd: shop }).code).toBe(1);
   });
 
   it("is not asked for when an agent runs the command, even in a terminal", () => {
@@ -236,7 +258,7 @@ describe("the MCP tools", () => {
     await c.ask("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "1" } });
     for (const tool of ["list_sessions", "pick_up"]) {
       const r = await c.call(tool);
-      expect(r).toMatchObject({ isError: true, text: expect.stringContaining("An agent cannot do this for them.") });
+      expect(r).toMatchObject({ isError: true, text: expect.stringContaining("An agent must leave this to them.") });
       expect(r.text).not.toContain("discount");
       for (const extra of [{ allow: true }, { consent: "yes" }, { allowed: shop }]) expect(await c.call(tool, extra)).toMatchObject({ isError: true, text: expect.stringMatching(/^arguments has no /) });
     }

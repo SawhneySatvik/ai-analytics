@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { briefLines, inFolder, quoted, reaches, TAKERS } from "@/web/brief";
+import { briefLines, inFolder, pieces, quoted, reaches, TAKERS } from "@/web/brief";
 import { TARGETS } from "../cli/src/agents";
 
 describe("the brief on a page", () => {
@@ -27,6 +27,15 @@ describe("the brief on a page", () => {
     expect(inFolder("C:\\Users\\me\\shop", "npx x", true)).toBe("cd C:\\Users\\me\\shop; npx x");
     expect(inFolder("C:\\it's $(here)", "npx x", true)).toBe("cd 'C:\\it''s $(here)'; npx x");
     expect(quoted("a\\b", false)).toBe("'a\\b'");
+  });
+
+  it("marks the words of an answer, and bars what was taken out of it", () => {
+    const text = "Then drop Redis, with [removed: API key] gone";
+    const all = pieces(text, [[5, 9], [10, 15]]);
+    expect(all.map((p) => p.text).join("")).toBe(text);
+    expect(all.filter((p) => p.kind === "hit").map((p) => p.text)).toEqual(["drop", "Redis"]);
+    expect(all.filter((p) => p.kind === "bar").map((p) => p.text)).toEqual(["[removed: API key]"]);
+    for (const odd of [[[9, 5]], [[0, 99]], [[5, 9], [7, 12]]] as [number, number][][]) expect(pieces(text, odd).map((p) => p.text).join("")).toBe(text);
   });
 
   it("offers the agents that the command can start", () => {
