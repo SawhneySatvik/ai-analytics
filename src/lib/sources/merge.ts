@@ -3,6 +3,7 @@
 // copies earlier lines into the new transcript.
 
 import { decodeProjectDir, projectRoot } from "../projectPath";
+import type { StatsRecord } from "../reported";
 import { totalTokens } from "../usage";
 import type { HistoryEntry, KeptLogs, SessionMeta } from "../types";
 import {
@@ -44,7 +45,7 @@ function nameServers(f: ParsedFile): void {
 
 export function mergeFiles(
   files: ParsedFile[],
-  extra: { history?: HistoryEntry[]; names?: Map<string, string>; unread?: UnreadFile[]; kept?: KeptLogs | null } = {},
+  extra: { history?: HistoryEntry[]; names?: Map<string, string>; unread?: UnreadFile[]; kept?: KeptLogs | null; stats?: StatsRecord | null } = {},
 ): LoaderResult {
   const diagnostics = emptyDiagnostics();
   const ordered = inOrder(files);
@@ -127,6 +128,7 @@ export function mergeFiles(
     history: extra.history ?? [],
     unread: extra.unread ?? [],
     kept: extra.kept ?? null,
+    stats: extra.stats ?? null,
     diagnostics,
   };
 }

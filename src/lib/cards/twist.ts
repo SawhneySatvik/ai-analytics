@@ -6,8 +6,8 @@ import type { TokenYear, Twist } from "../tokenYear/types";
 import { fmtDay, fmtHour, pct, twistWords } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { TOP_LEVEL } from "./lettering";
-import { PALETTES, type Palette } from "./palette";
-import { block, dates, factsLine, GRID, hourKeys, strip, type Key } from "./parts";
+import { paletteOf, type Palette } from "./palette";
+import { block, dates, GRID, hourKeys, strip, underLine, type Key } from "./parts";
 import { dayAt, type SharedYear } from "./shared";
 import { clockHour, hourAxis, hourMarks, isLate } from "./typeCard";
 import { capHeight, drawText, fitSize } from "./type";
@@ -162,7 +162,7 @@ export function twistAlt(t: Twist, s: SharedYear): string {
 export function twist(y: TokenYear, s: SharedYear, size: Size, command: string, detail?: string): string {
   const G = GRID[size];
   const L = LAYOUT[size];
-  const p = PALETTES[s.type];
+  const p = paletteOf(s.type);
   const t = y.twists[0];
   const words = twistWords(t, "me");
   const width = SIZES[size].w - G.m * 2;
@@ -171,6 +171,6 @@ export function twist(y: TokenYear, s: SharedYear, size: Size, command: string, 
   const say = block(detail ?? words.detail, G.m, head.bottom + gap + capHeight("text", L.detail) * 0.4, width, L.detail * 2.4, { max: L.detail, fill: p.ink, face: "text", leading: 1.24 });
   const proof = evidence(t, y, s);
   const line = `The plot twist of ${s.handle ? `@${s.handle}'s` : "my"} ${called(s.period).title}`;
-  const out = head.svg + say.svg + draw(proof, s, size, p) + strip(size, p, { line, facts: factsLine(s), command, keys: keysFor(proof, p) });
+  const out = head.svg + say.svg + draw(proof, s, size, p) + strip(size, p, { line, ...underLine(s), command, keys: keysFor(proof, p) });
   return card(size, p, twistAlt(t, s), out);
 }

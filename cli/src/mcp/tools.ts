@@ -51,7 +51,7 @@ export const TOOLS: readonly Tool[] = [
       name: "token_year",
       title: "Token Year",
       description:
-        "The person's year with coding agents (Claude Code, Codex, OpenCode), counted from the logs on this machine: tokens, agent type, plot twist, busiest day, streaks, top model and list price, plus the rules and figures for writing captions. Use it when they ask for their Token Year, a recap, a wrapped or a roast of their year, and for the same of a month. Then call render_card with the same period.",
+        "The person's year with coding agents (Claude Code, Codex, OpenCode), from the logs on this machine and, for days whose logs are gone, Claude Code's own count: tokens, agent type, plot twist, busiest day, streaks, top model and list price, plus the rules and figures for writing captions. Use it when they ask for their Token Year, a recap, a wrapped or a roast of their year, and for the same of a month. Then call render_card with the same period.",
       inputSchema: object({ period: { ...PERIOD, description: `${PERIOD.description} Left out, it is this year, or last year in January and February.` } }),
       annotations: READS,
     },
@@ -101,7 +101,7 @@ export const TOOLS: readonly Tool[] = [
         { templates: card && [card, ...(rival ? (["versus"] as const) : [])], handle: core.readHandle(a.handle as string | undefined, "handle"), rival: rival ?? undefined },
         told,
       );
-      if (!cards.length) throw new ToolError("There is no receipt for this period, because none of its models has a public price.");
+      if (!cards.length) throw new ToolError(core.noCards(y));
       return [
         ...cards.flatMap((c) => [`${c.name}: ${c.files.wide}`, `  Shows: ${c.alt}`, `  Post: ${c.post.replace(link ?? "\0", "<the link below>").replace(/\s+/g, " ")}`]),
         "",
@@ -142,7 +142,7 @@ export const TOOLS: readonly Tool[] = [
     {
       name: "usage_summary",
       title: "Usage summary",
-      description: "Tokens, list price, prompts, sessions, cache use, and a split by model and tool for one period, from the coding agent logs on this machine.",
+      description: "Tokens, list price, prompts, sessions, cache use, and a split by model and tool for one period, from the coding agent logs on this machine. Tokens include what Claude Code itself reports for days whose logs are gone, and the answer says how much that is; the rest is from logs alone.",
       inputSchema: object({ period: { ...PERIOD, description: `${PERIOD.description} Left out, it is last-30d.` } }),
       annotations: READS,
     },
@@ -152,7 +152,7 @@ export const TOOLS: readonly Tool[] = [
     {
       name: "what_drove_spend",
       title: "What drove the spend",
-      description: "Where the list-price cost of a period came from: models, kinds of tokens, tools, subagents, skills, MCP servers, effort levels, the most expensive days, sessions and projects.",
+      description: "Where the list-price cost of a period came from, by the logs that are left: models, kinds of tokens, tools, subagents, skills, MCP servers, effort levels, the most expensive days, sessions and projects.",
       inputSchema: object({
         period: { ...PERIOD, description: `${PERIOD.description} Left out, it is last-30d.` },
         names: { type: "boolean", description: "Name the projects, skills, MCP servers and subagents instead of numbering them. Only when the person asks, since the names then become part of this conversation." },
@@ -168,7 +168,7 @@ export const TOOLS: readonly Tool[] = [
     {
       name: "compare_periods",
       title: "Compare two periods",
-      description: "How usage changed from one period to another: tokens, list price, days, prompts, cache use and top model.",
+      description: "How usage changed from one period to another: tokens, list price, days, prompts, cache use and top model. Says when part of a total is only reported by Claude Code, whose logs for those days are gone.",
       inputSchema: object({ from: { ...PERIOD, description: `The earlier or base period. ${PERIOD.description}` }, to: { ...PERIOD, description: `The period to compare with it. ${PERIOD.description}` } }, ["from", "to"]),
       annotations: READS,
     },

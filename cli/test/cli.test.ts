@@ -30,7 +30,7 @@ describe("agentmon --json", () => {
     const r = run(["--json"]);
     expect([r.code, r.err]).toEqual([0, ""]);
     const d = JSON.parse(r.out);
-    expect(d).toMatchObject({ version: 1, health: { unread: [], unpriced: [], malformedLines: 0 }, warnings: [], prices: { basis: "API list prices" } });
+    expect(d).toMatchObject({ version: 2, health: { unread: [], unpriced: [], malformedLines: 0 }, warnings: [], prices: { basis: "API list prices" } });
     expect(d.models.every((m: { cost: number; tokens: number }) => m.cost > 0 && m.tokens > 0)).toBe(true);
     expect(d.sources.map((s: { source: string }) => s.source)).toEqual(["claude", "codex"]);
   });

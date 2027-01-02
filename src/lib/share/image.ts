@@ -4,7 +4,7 @@
 
 import { forLink } from "../cards/frame";
 import { poster } from "../cards/poster";
-import { versus, versusCard } from "../cards/versus";
+import { tieNote, versus, versusCard } from "../cards/versus";
 import { plural } from "../tokenYear/words";
 import { readCodes } from "./link";
 
@@ -14,6 +14,6 @@ export function linkImage(codes: readonly string[]): string | null {
   if (!shared) return null;
   const { mine, theirs } = shared;
   if (!theirs) return forLink(poster(mine, "wide", "Put yours next to it"));
-  const tied = versus(mine, theirs).rounds.filter((r) => !r.winner).length;
-  return forLink(versusCard(mine, theirs, "wide", `${plural(7, "round")}${tied ? `, ${tied} tied` : ""}. See who took which.`, true));
+  const open = tieNote(versus(mine, theirs)).replace(/ rounds?/, "");
+  return forLink(versusCard(mine, theirs, "wide", `${plural(7, "round")}${open ? `, ${open}` : ""}. See who took which.`, true));
 }

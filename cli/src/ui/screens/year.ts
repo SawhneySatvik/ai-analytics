@@ -63,14 +63,15 @@ export function year(p: YearProps): Screen {
   const chart: Line[] = [];
   if (picture) art.push(line(...picture.keys.flatMap(({ color, name }) => [span("■ ", { color }), span(`${name}   `, theme.muted)]), span(picture.note, theme.muted)));
   else {
-    const days: Days = new Map(y.days.filter((d) => d.tokens).map((d) => [d.date, { cost: 0, tokens: d.tokens }]));
+    const days: Days = new Map(y.days.filter((d) => d.tokens).map((d) => [d.date, { cost: 0, tokens: d.tokens, reported: d.reported }]));
     const { first, last } = y.coverage;
     const today = dateKey(Date.now());
     if (first && last) chart.push(...dayBars(theme, { days, first, last: today > last && today.slice(0, 4) === last.slice(0, 4) ? today : last, width: inner, height: Math.max(2, Math.min(8, height - 14)), measure: "tokens" }));
   }
 
-  const [type, twist] = h.rows;
-  const [name, ...saying] = type.text.split(/(?<=^[^.]+\.)/);
+  // Neither can be told without logs.
+  const [type, twist] = ["Agent type", "Plot twist"].map((label) => h.rows.find((r) => r.label === label));
+  const [name, ...saying] = type?.text.split(/(?<=^[^.]+\.)/) ?? [];
   // A short window gives up its blank rows first.
   const gap = height < 18 && !beside ? [] : [BLANK];
   const about: Line[] = [];
@@ -82,13 +83,14 @@ export function year(p: YearProps): Screen {
     // The card on show comes first; without one, the total does.
     ...(chart.length || !about.length ? [] : [...about, BLANK]),
     ...wrap(line(span(h.title, theme.strong), span(`, ${unbroken(countedLine(toShared(y)!))}`, theme.muted)), inner),
+    ...(h.includes ? wrap(line(span(h.includes, theme.muted)), inner) : []),
     ...(chart.length ? [...gap, ...chart, ...gap] : [BLANK]),
-    ...wrap(line(span(name, theme.strong), saying.join("")), inner),
-    ...wrap(line(twist.text, " ", span(twist.detail ?? "", theme.muted)), inner),
+    ...(type ? wrap(line(span(name, theme.strong), saying.join("")), inner) : []),
+    ...(twist ? wrap(line(twist.text, " ", span(twist.detail ?? "", theme.muted)), inner) : []),
   ];
   if (chart.length && about.length) text.push(...gap, ...about);
 
-  const rest = h.rows.slice(2);
+  const rest = h.rows.filter((r) => r !== type && r !== twist);
   const label = Math.max(...rest.map((r) => r.label.length)) + 2;
   text.push(BLANK, ...rest.flatMap((r) => wrap(line(span(r.label.replace(/ /g, "\u00a0").padEnd(label - 1, "\u00a0"), theme.muted), " ", r.text, r.detail && span(` (${r.detail.replace(/\.$/, "")})`, theme.muted)), inner, label)));
 

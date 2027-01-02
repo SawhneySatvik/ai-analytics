@@ -1,6 +1,7 @@
 // Six cards from one Token Year.
 
 import { called } from "../tokenYear/period";
+import { countedOnly } from "../tokenYear/counted";
 import type { TokenYear } from "../tokenYear/types";
 import { roastLines } from "../tokenYear/words";
 import type { Size } from "./frame";
@@ -56,7 +57,8 @@ export const commandFor = (period: string) => `npx agentmon ${called(period).com
 
 /**
  * Null when there is nothing to draw: an empty period, a Receipt when no model has a
- * price ("$0.00" would be false), or Versus with nobody to face.
+ * price ("$0.00" would be false), a Type or a twist when no log is left to tell one
+ * from, or Versus with nobody to face.
  */
 export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card | null {
   const s = toShared(y, o.handle ?? null);
@@ -67,11 +69,11 @@ export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card |
     case "poster":
       return { svg: poster(s, size, command), alt: posterAlt(s), post: posterPost(s, command) };
     case "type":
-      return { svg: typeCard(y, s, size, command, words?.type), alt: typeAlt(y, s), post: typePost(y, s, command) };
+      return s.type && { svg: typeCard(y, s, size, command, words?.type), alt: typeAlt(y, s), post: typePost(y, s, command) };
     case "receipt":
-      return y.totals.listPrice < 0.005 ? null : { svg: receipt(y, s, size, command), alt: receiptAlt(y, s), post: receiptPost(y, command) };
+      return y.totals.listPrice < 0.005 ? null : priced(countedOnly(y), o.handle ?? null, size, command, y.totals.reported > 0);
     case "twist":
-      return { svg: twist(y, s, size, command, words?.twist), alt: twistAlt(y.twists[0], s), post: twistPost(y, command, words?.twist) };
+      return y.twists.length ? { svg: twist(y, s, size, command, words?.twist), alt: twistAlt(y.twists[0], s), post: twistPost(y, command, words?.twist) } : null;
     case "roast": {
       const r = words?.roast ?? { lines: roastLines(y), by: null };
       return { svg: roast(y, s, size, command, r), alt: roastAlt(r, s), post: roastPost(r, s.period, command) };
@@ -79,6 +81,12 @@ export function renderCard(id: TemplateId, y: TokenYear, o: CardOptions): Card |
     case "versus":
       return o.rival ? { svg: versusCard(s, o.rival, size, command), alt: versusAlt(s, o.rival), post: versusPost(s, o.rival, o.link ?? command) } : null;
   }
+}
+
+/** Its days, dates and models are those with a price. `partial` when there were more. */
+function priced(y: TokenYear, handle: string | null, size: Size, command: string, partial: boolean): Card {
+  const s = toShared(y, handle)!;
+  return { svg: receipt(y, s, size, command, partial), alt: receiptAlt(y, s, partial), post: receiptPost(y, command, partial) };
 }
 
 export { SIZES, SIZE_IDS, type Size } from "./frame";

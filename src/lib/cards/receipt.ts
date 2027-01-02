@@ -6,7 +6,7 @@ import { called } from "../tokenYear/period";
 import type { TokenYear } from "../tokenYear/types";
 import { card, mascot, MASCOT_H, MASCOT_W, SIZES, type Size } from "./frame";
 import { drawSwell } from "./lettering";
-import { PALETTES } from "./palette";
+import { paletteOf } from "./palette";
 import { block, datesLine, dollars, factsLine, GRID, spanLine, strip } from "./parts";
 import { busiestIndex, type SharedYear } from "./shared";
 import { drawText, fitSize, measure } from "./type";
@@ -48,16 +48,20 @@ const LAYOUT: Record<Size, { base: number; top: number; left: number; slip: numb
   story: { base: 610, top: 310, left: 952, slip: 820, cut: 1430, rows: 7, mono: 33 },
 };
 
-export function receiptAlt(y: TokenYear, s: SharedYear): string {
+export function receiptAlt(y: TokenYear, s: SharedYear, partial = false): string {
   const { items, total } = itemise(y, 6);
-  return `Receipt${s.handle ? ` for @${s.handle}` : ""}, ${datesLine(s)}: ${items.map((i) => `${i.label} ${i.cents == null ? "no public price" : fmtCents(i.cents)}`).join(", ")}. Total at API list prices ${fmtCents(total)}. This is not a bill.`;
+  return `Receipt${s.handle ? ` for @${s.handle}` : ""}, ${datesLine(s)}: ${items.map((i) => `${i.label} ${i.cents == null ? "no public price" : fmtCents(i.cents)}`).join(", ")}. Total at API list prices ${fmtCents(total)}. This is not a bill.${partial ? ` ${LEFT}` : ""}`;
 }
 
-export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string): string {
+/** Said when other tokens are only reported by Claude Code, and so have no price. */
+const LEFT = "It covers only logs that are left.";
+
+/** `partial` when there was more than these figures, which are of counted tokens alone. */
+export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string, partial = false): string {
   const { w } = SIZES[size];
   const G = GRID[size];
   const L = LAYOUT[size];
-  const p = PALETTES[s.type];
+  const p = paletteOf(s.type);
   const wide = size === "wide";
   const { items, total } = itemise(y, L.rows);
 
@@ -86,6 +90,7 @@ export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string
     ["API LIST PRICE", fmtCents(total)],
     ...(uncached > total ? ([["Without caching", fmtCents(uncached)]] as [string, string][]) : []),
     ["NOT A BILL"],
+    ...(partial ? ([["Only logs that are left"]] as [string][]) : []),
   ];
   // Rows share the height that the barcode leaves.
   const code = wide ? 62 : 84;
@@ -134,6 +139,6 @@ export function receipt(y: TokenYear, s: SharedYear, size: Size, command: string
   out += drawText(exact, x + L.slip / 2, codeY + code + mono * 1.2, { face: "mono", size: mono * 0.86, fill: TONER, anchor: "middle" });
 
   if (wide) out += block("at API list prices, not my bill", G.m, L.base + 40, L.left, 40, { max: 36, fill: p.ink }).svg;
-  out += strip(size, p, { line: wide ? `What ${s.handle ? `@${s.handle}'s` : "my"} agents used ${spanLine(s)}` : `${s.handle ? `@${s.handle}: at` : "At"} API list prices, not my bill`, facts: factsLine(s), command });
+  out += strip(size, p, { line: wide ? `What ${s.handle ? `@${s.handle}'s` : "my"} agents used ${partial ? "in the logs that are left" : spanLine(s)}` : `${s.handle ? `@${s.handle}: at` : "At"} API list prices, not my bill`, facts: factsLine(s), command });
   return card(size, p, receiptAlt(y, s), out);
 }

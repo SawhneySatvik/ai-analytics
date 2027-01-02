@@ -9,7 +9,7 @@ import { bar, dayBars } from "../charts.js";
 import { clean, ends, line, span, wrap, type Line } from "../line.js";
 import type { Column } from "../table.js";
 import { heading, listScreen, nameWidth, pair, priceLine, stack, unpricedNote, type Props, type Screen } from "./common.js";
-import { madeOf, nothing } from "./spend.js";
+import { madeOf, nothing, onlyLogs } from "./spend.js";
 
 function detail(p: Props, r: ProjectRecord, name: string, width: number): Line[] {
   const { theme, view } = p;
@@ -50,7 +50,7 @@ export function projects(p: Props): Screen {
   ];
   return listScreen(p, {
     id: "projects",
-    head: [],
+    head: onlyLogs(p),
     rows,
     sorts: PROJECT_SORTS,
     columns,

@@ -1,13 +1,14 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 
-import { PROJECTS_DIR, HISTORY_FILE } from "../paths";
+import { PROJECTS_DIR, HISTORY_FILE, STATS_FILE } from "../paths";
 import type { HistoryEntry } from "../types";
 import { classifyClaudePath, parseAgentMeta, parseClaudeHistory } from "./claudeParse";
 import { statAll, walk } from "./fsutil";
 import { mergeFiles } from "./merge";
 import type { ParseJob } from "./parseFile";
 import { readLogs } from "../ledger/readLogs";
+import { readReported } from "../ledger/readReported";
 import type { DiscoverResult, LoaderResult, LogFile, SourceLoader } from "./types";
 
 async function load(discovered?: DiscoverResult): Promise<LoaderResult> {
@@ -25,7 +26,7 @@ async function load(discovered?: DiscoverResult): Promise<LoaderResult> {
   } catch {
     /* no history file: command counts stay empty */
   }
-  return mergeFiles(files, { history, unread, kept });
+  return mergeFiles(files, { history, unread, kept, stats: await readReported() });
 }
 
 async function listTranscripts(): Promise<LogFile[]> {
@@ -44,7 +45,7 @@ async function agentTypeOf(file: string): Promise<string | null> {
 export const claudeLoader: SourceLoader = {
   source: "claude",
   async discover(): Promise<DiscoverResult> {
-    return { source: "claude", logs: await listTranscripts(), extra: await statAll([HISTORY_FILE]) };
+    return { source: "claude", logs: await listTranscripts(), extra: await statAll([HISTORY_FILE, STATS_FILE]) };
   },
   load,
 };

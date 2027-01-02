@@ -42,6 +42,7 @@ describe("palettes", () => {
       expect(contrast(p.ink, p.paper)).toBeGreaterThanOrEqual(7);
       expect(contrast(p.day, p.paper)).toBeGreaterThanOrEqual(3);
       expect(contrast(p.night, p.paper)).toBeGreaterThanOrEqual(3);
+      expect(contrast(p.gone, p.paper)).toBeGreaterThanOrEqual(3);
       // Bars must not be mistaken for the lettering they stand on.
       for (const bar of [p.day, p.night]) expect(distance(bar, p.ink)).toBeGreaterThan(100);
       expect(distance(p.day, p.night)).toBeGreaterThan(100);

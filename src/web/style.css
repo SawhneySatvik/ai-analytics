@@ -521,6 +521,14 @@ progress::-moz-progress-bar {
   gap: 4px 28px;
   color: var(--muted);
 }
+/* What the total is made of, right under it. */
+.includes {
+  margin: -12px 0 20px;
+  color: var(--muted);
+}
+.headline .includes {
+  margin: 0;
+}
 .warning {
   margin-bottom: 20px;
   padding: 8px 14px;
@@ -580,6 +588,19 @@ progress::-moz-progress-bar {
 }
 .key-rest::before {
   background: var(--rest);
+}
+/* Reported by Claude Code, not counted: the same color, in stripes. */
+.key-gone::before,
+.stalks [data-gone] b,
+.stalks [data-gone] i {
+  background: repeating-linear-gradient(135deg, var(--stripe) 0 2px, color-mix(in oklab, var(--stripe), var(--bg) 62%) 2px 4px);
+}
+.key-gone,
+.stalks b {
+  --stripe: var(--accent);
+}
+.stalks i {
+  --stripe: var(--rest);
 }
 .plot {
   position: relative;
@@ -824,7 +845,8 @@ table {
   display: block;
 }
 .name {
-  max-width: 280px;
+  /* The two figures beside it need the rest of a narrow list. */
+  max-width: min(280px, 100cqw - 190px);
 }
 .list tbody tr[data-on] {
   background: var(--panel);
@@ -1043,6 +1065,10 @@ table {
 .heat[data-level="4"] {
   background: var(--accent);
 }
+.heat[data-gone] {
+  border: 1px dashed var(--rest);
+  background: none;
+}
 .weeks .heat:not([data-level="0"]) {
   cursor: pointer;
 }
@@ -1066,6 +1092,14 @@ table {
 }
 .heat-key .heat:first-of-type {
   margin-left: 6px;
+}
+.heat-key span {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 14px;
+}
+.heat-key span .heat {
+  margin-left: 0;
 }
 .heat-key .heat:last-of-type {
   margin-right: 6px;

@@ -11,10 +11,12 @@ import {
 import { CodexParser, parseCodexHistory, parseCodexNames } from "../sources/codexParse";
 import { parseStream } from "../sources/lines";
 import { mergeFiles } from "../sources/merge";
+import { readStats, recordOf, rowsOf, type Row, type StatsRecord } from "../reported";
 import { finalizeSnapshot } from "../snapshot";
 import type { HistoryEntry, Snapshot, Source } from "../types";
 import type { LoaderResult, ParsedFile, UnreadFile } from "../sources/types";
 import type { SourceFile } from "./collect";
+import { isStats } from "./places";
 
 /** Bytes of the logs themselves, so that one large log does not look like no progress. */
 export interface Progress {
@@ -145,6 +147,23 @@ function onlyOnce(logs: Log[]): Log[] {
   return [...kept.values()];
 }
 
+/** Claude Code's own count. From two folders, the later figures win, as they do in the ledger. */
+async function readCounts(files: SourceFile[]): Promise<StatsRecord | null> {
+  const rows: Row[] = [];
+  let problem: string | null = null;
+  for (const f of files) {
+    try {
+      const blob = await f.open();
+      const read = readStats(await blob.text(), (blob as File).lastModified || Date.now());
+      if ("problem" in read) problem = read.problem;
+      else rows.push(...rowsOf(read));
+    } catch {
+      problem = "could not be opened";
+    }
+  }
+  return recordOf(rows, rows.length ? null : problem);
+}
+
 /**
  * Read a set of files one at a time and in pieces, so memory stays small however large a
  * log is. The oldest comes first, so a year fills in from January.
@@ -152,6 +171,7 @@ function onlyOnce(logs: Log[]): Log[] {
 export async function readSourceFiles(files: SourceFile[], watch: Watch = {}): Promise<{ source: "claude" | "codex"; result: LoaderResult }[]> {
   const agentTypes = new Map<string, string>();
   const histories: SourceFile[] = [];
+  const counts: SourceFile[] = [];
   const names = new Map<string, string>();
   const found: Log[] = [];
   const textOf = (sf: SourceFile) => sf.open().then((b) => b.text(), () => "");
@@ -162,7 +182,8 @@ export async function readSourceFiles(files: SourceFile[], watch: Watch = {}): P
     const projects = segIndex(relPath, "projects");
     const inCodex = segIndex(relPath, "sessions") >= 0 || segIndex(relPath, "archived_sessions") >= 0;
     const log = (kind: Source | null, rel: string) => found.push({ sf, kind, rel, size: 0, written: 0 });
-    if (name === "history.jsonl") histories.push(sf);
+    if (isStats(name)) counts.push(sf);
+    else if (name === "history.jsonl") histories.push(sf);
     else if (name === "session_index.jsonl") for (const [id, n] of parseCodexNames(await textOf(sf))) names.set(id, n);
     else if (relPath.endsWith(".meta.json")) {
       const type = parseAgentMeta(await textOf(sf));
@@ -224,9 +245,10 @@ export async function readSourceFiles(files: SourceFile[], watch: Watch = {}): P
     for (const e of parseCodexHistory(text)) history.codex.push(e);
   }
 
+  const stats = { claude: await readCounts(counts), codex: null };
   return (["claude", "codex"] as const)
-    .filter((source) => parsed[source].length || unread[source].length)
-    .map((source) => ({ source, result: mergeFiles(parsed[source], { history: history[source], names, unread: unread[source] }) }));
+    .filter((source) => parsed[source].length || unread[source].length || stats[source]?.days.size)
+    .map((source) => ({ source, result: mergeFiles(parsed[source], { history: history[source], names, unread: unread[source], stats: stats[source] }) }));
 }
 
 /** The same as one Snapshot. */

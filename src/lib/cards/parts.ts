@@ -4,9 +4,11 @@
 import { fmtCompact, fmtNum } from "../format";
 import { sourceLabel } from "../models";
 import { parsePeriod } from "../tokenYear/period";
-import { coverageDates, fmtDay, MONTH_SHORT, plural, spanLabel } from "../tokenYear/words";
+import type { TokenYear } from "../tokenYear/types";
+import { coverageDates, fmtDay, MONTH_SHORT, pct, plural, spanLabel } from "../tokenYear/words";
 import type { Source } from "../types";
 import { SIZES, type Size } from "./frame";
+import type { Mark } from "./lettering";
 import type { Palette } from "./palette";
 import { dayAt, type SharedYear } from "./shared";
 import { capHeight, drawText, fitSize, measure, wrap, type Face } from "./type";
@@ -27,10 +29,20 @@ export const totalLine = (s: SharedYear) => `${fmtCompact(s.tokens)} tokens ${sp
 /** The same with whose they are: `@mia used 1.97B tokens in 2026`. */
 export const whoLine = (s: SharedYear) => (s.handle ? `@${s.handle} used ${totalLine(s)}` : totalLine(s));
 export const datesLine = (s: SharedYear) => coverageDates(cover(s));
+/** Tokens without a date are from days that have no bar, so the days that do are only some of them. */
+const daysUsed = (s: SharedYear) => `${s.undated ? "at least " : ""}${plural(s.activeDays, "day")}`;
 /** Under a total. Most of it is text read again from cache, so that is said, and the line above already has the year or the first day. */
 export const countedLine = (s: SharedYear) =>
-  `cache included, ${withTools(s.tools)} on ${plural(s.activeDays, "day")}${!s.first || !s.last || s.first === s.last ? "" : s.complete ? `, ${fmtDay(s.first)} to ${fmtDay(s.last)}` : `, up to ${fmtDay(s.last)}`}`;
-export const factsLine = (s: SharedYear) => `${withTools(s.tools)} on ${plural(s.activeDays, "day")}, ${datesLine(s)}`;
+  `cache included, ${withTools(s.tools)} on ${daysUsed(s)}${!s.first || !s.last || s.first === s.last ? "" : s.complete ? `, ${fmtDay(s.first)} to ${fmtDay(s.last)}` : `, up to ${fmtDay(s.last)}`}`;
+export const factsLine = (s: SharedYear) => `${withTools(s.tools)} on ${daysUsed(s)}, ${datesLine(s)}`;
+/** The two in as few words as fit under a total on a card. */
+const madeOf = (s: SharedYear) => `cache included, ${fmtCompact(s.reported)} of it reported by Claude Code for days without logs`;
+export const cardFacts = (s: SharedYear): { facts: string; more?: string } => (s.reported ? { facts: madeOf(s), more: factsLine(s) } : { facts: countedLine(s) });
+/** The same on a card about something else than the total, which therefore has to be said first. */
+export const underLine = (s: SharedYear): { facts: string; more?: string } =>
+  s.reported ? { facts: `${fmtCompact(s.tokens)} tokens, ${fmtCompact(s.reported)} of them reported by Claude Code for days without logs`, more: factsLine(s) } : { facts: factsLine(s) };
+/** Where a card is about what only logs can tell. */
+export const fromLogs = (y: TokenYear) => (y.totals.reported ? `from the logs that are left, ${pct(y.totals.counted / y.totals.tokens)} of all tokens` : null);
 
 /** `$1,848`, `$24.6K`, or `$1.04` when cents matter. */
 export function dollars(usd: number): string {
@@ -47,7 +59,11 @@ export function withTools(tools: Source[]): string {
 /** What a bar colour means. */
 export type Key = [fill: string, name: string];
 /** A day is coloured by when most of its work happened. */
-export const dayKeys = (p: Palette): Key[] => [[p.day, "mostly before 8pm"], [p.night, "after"]];
+export const dayKeys = (p: Palette, days: Mark[] = []): Key[] => [
+  [p.day, "mostly before 8pm"],
+  [p.night, "after"],
+  ...(days.some((d) => d.gone) ? ([[p.gone, "hours unknown"]] as Key[]) : []),
+];
 export const hourKeys = (p: Palette): Key[] => [[p.day, "before 8pm"], [p.night, "after 8pm"]];
 
 const SWATCH = 1.05;
@@ -104,6 +120,8 @@ export interface Strip {
   /** Whose card it is and what it says, once more, in plain type. */
   line: string;
   facts: string;
+  /** Said below that where there is room for one more line. */
+  more?: string;
   /** How to make your own. Anything but a command is set as words. */
   command: string;
   /** What the bar colours mean, and words to go before that. */
@@ -133,7 +151,12 @@ export function strip(size: Size, p: Palette, o: Strip): string {
   out += drawText(o.line, G.m, y, { face: "bold", size: fitSize(o.line, "bold", room, G.line, -0.01), fill: p.ink, tracking: -0.01 });
   y += G.small * 1.6;
   out += drawText(o.facts, G.m, y, { face: "text", size: fitSize(o.facts, "text", room, G.small), fill: p.ink });
-  if (keys.length) out += drawKeys(keys, G.m, (y += G.small * 1.45), G.small, p.ink, o.lead);
+  if (o.more) out += drawText(o.more, G.m, (y += G.small * 1.45), { face: "text", size: fitSize(o.more, "text", room, G.small), fill: p.ink });
+  if (keys.length) {
+    // Three colours leave no room for the words before them.
+    const lead = o.lead && keysWidth(keys, G.small, o.lead) <= room ? o.lead : "";
+    out += drawKeys(keys, G.m, (y += G.small * 1.45), Math.min(G.small, (G.small * room) / keysWidth(keys, G.small, lead)), p.ink, lead);
+  }
   const call = G.small * 1.3;
   return out + drawText(o.command, G.m, y + G.small * 2, { face, size: fitSize(o.command, face, room, call), fill: p.ink });
 }

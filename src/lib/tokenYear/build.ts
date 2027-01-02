@@ -5,10 +5,11 @@
 import { dateKey, dateRange } from "../aggregate";
 import { SOURCE_ORDER, sourceLabel } from "../models";
 import { isPriced, uncachedCost } from "../pricing";
+import { take } from "../reported";
 import type { MessageRecord, Snapshot, Source } from "../types";
 import { cacheHitRate, emptyUsage, addUsage, totalTokens } from "../usage";
 import { agentType, peakShare } from "./agentType";
-import { defaultPeriod, parsePeriod, type Period } from "./period";
+import { defaultPeriod, isWhole, parsePeriod, type Period } from "./period";
 import { findTwists } from "./twists";
 import { GRACE_DAYS } from "./words";
 import { TOKEN_YEAR_VERSION, type TokenYear, type YearDay, type YearModel, type YearTool } from "./types";
@@ -21,10 +22,12 @@ const PUBLIC_FAMILY = /^(opus|sonnet|haiku|fable|mythos)-\d+(-\d+)?$|^gpt-\d+(\.
 /** A model whose name is public knowledge. Anything else may name a client or a private endpoint. */
 const isPublicModel = (key: string) => PUBLIC_FAMILY.test(key) || isPriced(key);
 const OTHER = { key: "other", label: "Other models" };
-export const publicModel = (m: MessageRecord) => (isPublicModel(m.model) ? { key: m.model, label: m.modelLabel } : OTHER);
+export const publicModel = (m: Pick<MessageRecord, "model" | "modelLabel">) => (isPublicModel(m.model) ? { key: m.model, label: m.modelLabel } : OTHER);
 
 /** Missing prompts, as a share of all, from which the logs count as patchy. */
 const PATCHY = 0.05;
+/** Up to this share of reported tokens, what the logs say about habits still holds for the whole. */
+const NEARLY_ALL = 0.1;
 /** A pause longer than this ends a run: the agent was waiting, not working. */
 const PAUSE_MS = 10 * 60_000;
 
@@ -32,7 +35,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
   const inPeriod = (day: string) => day >= period.from && day <= period.to;
   const days = new Map<string, YearDay>();
   if (period.days) {
-    for (const date of dateRange(period.from, period.to)) days.set(date, { date, tokens: 0, late: 0, replies: 0, prompts: 0, tools: 0 });
+    for (const date of dateRange(period.from, period.to)) days.set(date, { date, tokens: 0, reported: 0, late: 0, replies: 0, prompts: 0, tools: 0 });
   }
 
   const usage = emptyUsage();
@@ -81,7 +84,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
     if (reply) (own.get(m.sessionId) ?? own.set(m.sessionId, []).get(m.sessionId)!).push(m.ts);
 
     const name = publicModel(m);
-    const model = models.get(name.key) ?? { ...name, tokens: 0, replies: 0, listPrice: 0, share: 0 };
+    const model = models.get(name.key) ?? { ...name, tokens: 0, reported: 0, replies: 0, listPrice: 0, share: 0 };
     model.tokens += tokens;
     model.replies += 1;
     model.listPrice = m.priced && model.listPrice != null ? model.listPrice + m.cost : null;
@@ -95,13 +98,43 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
     month.set(name.key, (month.get(name.key) ?? 0) + tokens);
     monthModels.set(date.slice(0, 7), month);
 
-    const tool = tools.get(m.source) ?? { source: m.source, label: sourceLabel(m.source), tokens: 0, replies: 0, listPrice: 0, share: 0, first: date, last: date };
+    const tool = tools.get(m.source) ?? { source: m.source, label: sourceLabel(m.source), tokens: 0, reported: 0, replies: 0, listPrice: 0, share: 0, first: date, last: date };
     tool.tokens += tokens;
     tool.replies += reply;
     tool.listPrice += m.cost;
     if (date < tool.first) tool.first = date;
     if (date > tool.last) tool.last = date;
     tools.set(m.source, tool);
+  }
+
+  // What Claude Code reports on top of that. Its tokens have a model and mostly a day, and nothing else.
+  const extra = take(snap.reported, { from: period.from, to: period.to, whole: isWhole(period) });
+  for (const d of extra.days) {
+    const day = days.get(d.date);
+    if (!day) continue;
+    day.tokens += d.tokens;
+    day.reported += d.tokens;
+    day.tools = (toolsOfDay.get(d.date) ?? toolsOfDay.set(d.date, new Set()).get(d.date)!).add("claude").size;
+    const { key } = publicModel({ model: d.model, modelLabel: d.label });
+    const month = monthModels.get(d.date.slice(0, 7)) ?? new Map<string, number>();
+    month.set(key, (month.get(key) ?? 0) + d.tokens);
+    monthModels.set(d.date.slice(0, 7), month);
+  }
+  for (const m of extra.models) {
+    const name = publicModel({ model: m.model, modelLabel: m.label });
+    const model = models.get(name.key) ?? { ...name, tokens: 0, reported: 0, replies: 0, listPrice: isPriced(m.model) ? 0 : null, share: 0 };
+    model.tokens += m.tokens;
+    model.reported += m.tokens;
+    models.set(name.key, model);
+  }
+  if (extra.tokens) {
+    const known = [...extra.days.map((d) => d.date), ...(extra.since ? [extra.since] : [])].sort();
+    const tool = tools.get("claude") ?? { source: "claude" as const, label: sourceLabel("claude"), tokens: 0, reported: 0, replies: 0, listPrice: 0, share: 0, first: known[0], last: known.at(-1)! };
+    tool.tokens += extra.tokens;
+    tool.reported += extra.tokens;
+    if (known[0] < tool.first) tool.first = known[0];
+    if (known.at(-1)! > tool.last) tool.last = known.at(-1)!;
+    tools.set("claude", tool);
   }
 
   const promptHours = new Array<number>(24).fill(0);
@@ -121,19 +154,27 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
     promptWeekdays[at.getDay()]++;
   }
 
-  const tokens = totalTokens(usage);
+  const counted = totalTokens(usage);
+  const tokens = counted + extra.tokens;
   const list = [...days.values()];
   const active = list.filter((d) => d.tokens > 0);
-  const first = active[0]?.date ?? null;
+  // Tokens without a date are from the first day Claude Code knows of, or later.
+  const first = active.length && extra.since && extra.since < active[0].date ? extra.since : (active[0]?.date ?? null);
   const share = <T extends { tokens: number; share: number }>(items: T[]) =>
     items.map((i) => ({ ...i, share: tokens ? i.tokens / tokens : 0 })).sort((a, b) => b.tokens - a.tokens);
   const yearModels = share([...models.values()]);
   const busiest = active.reduce<YearDay | null>((a, d) => (!a || d.tokens > a.tokens ? d : a), null);
   const hours = prompts ? promptHours : replyHours;
   const weekdays = prompts ? promptWeekdays : replyWeekdays;
-  const lost = lostPromptDays(snap).filter(inPeriod);
+  const typed = lostPromptDays(snap).filter(inPeriod);
+  // A prompt whose log is gone is not missing from the total when Claude Code still reports what its day used.
+  const known = new Set(snap.reported?.known);
+  const lost = typed.filter((d) => !known.has(d) && !(extra.since && d >= extra.since && d <= extra.upto!));
+  const blank = new Set((snap.reported?.bare ?? []).filter((d) => inPeriod(d) && !days.get(d)?.tokens));
   const lostSinceFirst = lost.filter((d) => first != null && d >= first).length;
-  const gaps = lostSinceFirst > (lostSinceFirst + prompts) * PATCHY;
+  const gaps = lostSinceFirst > (lostSinceFirst + prompts) * PATCHY || (extra.undated > 0 && !blank.size);
+  // Too little is left in the logs for a share of prompts or helpers to speak for the whole.
+  const partial = extra.tokens > tokens * NEARLY_ALL;
   const longestRun = findLongestRun(promptTimes, own);
   const streak = longestStreak(list);
 
@@ -146,11 +187,17 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
       complete: first != null && list.findIndex((d) => d.date === first) < GRACE_DAYS,
       lostPrompts: lost.length,
       gaps,
+      blankDays: blank.size,
+      reported: extra.tokens ? { asOf: dateKey(snap.reported!.at), problem: snap.reported!.problem } : null,
+      undatedElsewhere: extra.elsewhere,
       unreadFiles: snap.health.unread.reduce((n, u) => n + u.count, 0),
       unpriced: [...unpriced.values()].sort((a, b) => b.tokens - a.tokens),
     },
     totals: {
       tokens,
+      counted,
+      reported: extra.tokens,
+      undated: extra.undated,
       input: usage.input,
       output: usage.output,
       cacheRead: usage.cacheRead,
@@ -177,14 +224,16 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
     type: replies
       ? agentType({
           repliesPerPrompt: prompts ? replies / prompts : replies / Math.max(1, sessions.size),
-          peakShare: peakShare(active.map((d) => d.tokens)),
+          peakShare: peakShare(active.map((d) => d.tokens), extra.undated),
           lateShare: hours.reduce((n, count, h) => n + (isLate(h) ? count : 0), 0) / Math.max(1, hours.reduce((a, b) => a + b, 0)),
         })
       : null,
     twists: findTwists({
       days: list,
-      lostDays: new Set(lost),
+      lostDays: new Set([...typed, ...blank]),
+      present: active.length + blank.size,
       gaps,
+      partial,
       hours,
       weekdays,
       tokens,
@@ -195,7 +244,7 @@ export function buildTokenYear(snap: Snapshot, period: Period): TokenYear {
       longestRun,
       streak,
       modelShares: yearModels.filter((m) => m.key !== OTHER.key).map((m) => ({ key: m.key, share: m.share })),
-      modelSwitches: countSwitches(monthModels),
+      modelSwitches: countSwitches(monthModels, [...blank]),
       bothToolsDays: active.filter((d) => d.tools > 1).length,
       fullestDay: fullest(hoursOfDay),
     }),
@@ -239,8 +288,9 @@ function findLongestRun(prompts: Map<string, number[]>, replies: Map<string, num
   return best;
 }
 
-function countSwitches(months: Map<string, Map<string, number>>): number {
-  const mains = [...months].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, m]) => [...m].sort((a, b) => b[1] - a[1])[0][0]);
+/** A month with several blank days has no known favourite, so it is passed over. */
+function countSwitches(months: Map<string, Map<string, number>>, blank: string[]): number {
+  const mains = [...months].filter(([month]) => blank.filter((d) => d.startsWith(month)).length < 4).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, m]) => [...m].sort((a, b) => b[1] - a[1])[0][0]);
   return mains.filter((m, i) => i > 0 && m !== mains[i - 1]).length;
 }
 
@@ -253,16 +303,18 @@ function fullest(hoursOfDay: Map<string, Set<number>>): { hours: number; date: s
 /** The day of each prompt whose session log is gone: a sign that there was more to this period. */
 export const lostPromptDays = (snap: Snapshot): string[] => snap.lostPrompts.map(dateKey);
 
+type Used = Pick<Snapshot, "messages" | "reported">;
 /** The years with anything in them, latest first. */
-export function yearsIn(snap: Pick<Snapshot, "messages">): string[] {
-  const years = new Set<string>();
+export function yearsIn(snap: Used): string[] {
+  const years = new Set<string>(snap.reported?.days.map((d) => d.date.slice(0, 4)));
   for (const m of snap.messages) if (m.ts) years.add(String(new Date(m.ts).getFullYear()));
   return [...years].sort().reverse();
 }
 
 /** The years and then the months with something in them, newest first. */
-export function periodsIn(snap: Pick<Snapshot, "messages">): string[] {
+export function periodsIn(snap: Used): string[] {
   const months = new Set(snap.messages.filter((m) => m.ts > 0 && totalTokens(m.usage)).map((m) => dateKey(m.ts).slice(0, 7)));
+  for (const d of snap.reported?.days ?? []) months.add(d.date.slice(0, 7));
   return [...yearsIn(snap), ...[...months].sort().reverse()];
 }
 

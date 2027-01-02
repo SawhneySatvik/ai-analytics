@@ -44,6 +44,11 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)
 
 // ── what the logs cover ──────────────────────────────────────────────────────
 
+/** What a total is made of, in a sentence, or nothing when all of it was counted. */
+export const includesLine = (s: { reported: number }) => (s.reported ? `Includes ${fmtCompact(s.reported)} reported by Claude Code for days whose logs are gone.` : null);
+/** Beside bars that come to less than the total. */
+export const undatedLine = (undated: number) => (undated ? `${fmtCompact(undated)} of the tokens have no date, so no bar shows them.` : null);
+
 /** Logs that start this soon into a period still count as the whole of it. */
 export const GRACE_DAYS = 7;
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
@@ -66,8 +71,15 @@ export function coverageDates(y: Pick<TokenYear, "period" | "coverage">): string
 
 /** What someone should know before trusting the totals, most important first. */
 export function coverageNotes(y: TokenYear): string[] {
-  const { coverage: c, tools } = y;
+  const { coverage: c, tools, totals: t } = y;
   const out: string[] = [];
+  if (t.reported) {
+    out.push(`${fmtCompact(t.reported)} of these tokens are Claude Code's own count, for days whose logs are gone. agentmon cannot check them, and Claude Code's release notes say that old days may be too high.`);
+    if (t.undated) out.push(`${fmtCompact(t.undated)} of those have no date. They are in the total, but in no bar, day or month.`);
+    if (t.counted) out.push(`Prices, prompts, sessions, projects and hours come only from logs, which hold ${fmtCompact(t.counted)} tokens.`);
+    if (c.reported?.problem) out.push(`Claude Code's statistics file ${c.reported.problem}, so its count is the one agentmon saved on ${fmtDate(c.reported.asOf)}.`);
+  }
+  if (c.undatedElsewhere) out.push(`Claude Code reports another ${fmtCompact(c.undatedElsewhere)} tokens without a date. Nothing proves that they are from this period, so they are only in the total for all time.`);
   if (c.lostPrompts) {
     out.push(`${plural(c.lostPrompts, "earlier prompt")} had their session logs deleted, so this is less than you really did.`);
   }
@@ -164,7 +176,7 @@ export function twistWords(t: Twist, voice: "you" | "me" = "you"): { headline: s
     case "roundTheClock":
       return { headline: `On ${fmtDay(s("date"))} it worked in ${n("hours")} of the 24 hours.`, detail: `${I} presumably slept through some of them.` };
     case "rereading":
-      return { headline: `It read ${fmtNum(Math.round(n("ratio")))} tokens from cache for every one it wrote.`, detail: "Most of a coding agent's life is rereading." };
+      return { headline: `It read ${fmtNum(Math.round(n("ratio")))} tokens from cache for every one it wrote.`, detail: t.values.partial ? "Going by the logs that are left." : "Most of a coding agent's life is rereading." };
   }
 }
 
@@ -180,6 +192,9 @@ export const busiestLine = (d: YearDay) => `Busiest day: ${weekdayOf(d.date)} ${
  */
 export function roastLines(y: TokenYear): string[] {
   const { totals: t, models } = y;
+  // With most logs gone, what is left is not all of anyone's prompts or replies.
+  const left = t.reported > t.tokens / 10;
+  const loggedDays = t.reported ? y.days.filter((d) => d.tokens > d.reported).length : t.activeDays;
   const axis = (id: Axis["id"]) => y.type?.axes.find((a) => a.id === id);
   const leash = axis("leash");
   const rhythm = axis("rhythm");
@@ -195,16 +210,16 @@ export function roastLines(y: TokenYear): string[] {
     [!!leash && !leash.high && leash.value >= 2 && leash.value < 10, `You check in every ${Math.round(leash?.value ?? 2)} replies. ${pick("Toddlers with scissors get more space.", "I was just about to say something.", "The kettle has never boiled, either.", "I can hear you scrolling.")}`],
     [!!leash && leash.high, `${fmtNum(Math.round(leash?.value ?? 0))} replies per prompt. ${pick("You say one thing and leave the room.", "You delegate like someone leaving the country.", "I have started leaving notes for myself.", "Send a postcard.")}`],
     [y.streak.days >= 21, `${y.streak.days} days in a row. ${pick("Houseplants have been shown less commitment.", "Your gym would love to hear how.", "I was not told there would be no weekends.", "Blink if you need help.")}`],
-    [!!clock && clock.high, `${pct(clock?.value ?? 0)} of your prompts came after 8pm. ${pick("Morning-you has questions.", "The day was for meetings, I assume.", "We are what the kitchen light sees.", "The daytime sends its regards.")}`],
+    [!!clock && clock.high, `${pct(clock?.value ?? 0)} of ${left ? "the prompts I still have" : "your prompts"} came after 8pm. ${pick("Morning-you has questions.", "The day was for meetings, I assume.", "We are what the kitchen light sees.", "The daytime sends its regards.")}`],
     [!!rhythm && rhythm.high, `${pct(rhythm?.value ?? 0)} of the tokens went on a tenth of your days. ${pick("The rest was planning, presumably.", "Deadlines remain undefeated.", "The other days were for suspense.", "Subtle.")}`],
     [models.length >= 8, `${models.length} models tried. ${pick("They compare notes.", "Somewhere a benchmark chart has your fingerprints on it.", "None of us were told it was an audition.", "I try not to take it personally.")}`],
-    [t.prompts / t.activeDays >= 40, `${fmtNum(Math.round(t.prompts / t.activeDays))} prompts on an ordinary day. ${pick("Your keyboard would like a word.", "I dream in your punctuation.")}`],
+    [t.prompts / loggedDays >= 40, `${fmtNum(Math.round(t.prompts / loggedDays))} prompts on an ordinary day. ${pick("Your keyboard would like a word.", "I dream in your punctuation.")}`],
   ];
   // True of anyone, and only here to fill a card.
   const filler: [boolean, string][] = [
     [!!y.busiest, `Our busiest day was a ${weekdayOf(y.busiest?.date ?? y.period.from)}. ${pick("Of course it was.", "There were witnesses.", "We do not talk about it.")}`],
     [models.length > 1, `${models[0]?.label} did ${pct(models[0]?.share ?? 0)} of the work. ${pick("The others are being very nice about it.", "There was no vote.")}`],
-    [true, `${plural(t.activeDays, "day")} together. ${pick("We should get matching hoodies.", "I kept count. You are welcome.")}`],
+    [true, `${t.undated ? "At least " : ""}${plural(t.activeDays, "day")} together. ${pick("We should get matching hoodies.", "I kept count. You are welcome.")}`],
   ];
   const said = (list: [boolean, string][]) => list.filter(([ok]) => ok).map(([, line]) => line);
   // Any habit may open, or every card would start with the same one.

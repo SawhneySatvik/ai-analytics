@@ -19,12 +19,17 @@ export interface SharedYear {
   last: string;
   /** False when the logs start well after the period does. */
   complete: boolean;
-  /** True when so many logs are missing that an empty day may not have been a day off. */
+  /** True when so much is missing that an empty day may not have been a day off. */
   gaps: boolean;
+  /** Counted and reported together. */
   tokens: number;
+  /** The part that only Claude Code reports, and the part of that which has no date and no bar. */
+  reported: number;
+  undated: number;
   busiestTokens: number;
   activeDays: number;
-  type: AgentTypeId;
+  /** Null when no log is left to tell it from. */
+  type: AgentTypeId | null;
   lateShare: number;
   streak: number;
   cacheHitRate: number;
@@ -50,23 +55,28 @@ export const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 /** Null when the period has no activity: there is nothing to draw. */
 export function toShared(y: TokenYear, handle: string | null = null): SharedYear | null {
   const { first, last, complete } = y.coverage;
-  if (!first || !last || !y.type || !y.busiest) return null;
+  if (!first || !last || !y.busiest) return null;
   const start = complete ? y.period.from : first;
   const most = y.busiest.tokens;
   const s: SharedYear = {
     handle,
     period: y.period.id,
     start,
-    days: y.days.filter((d) => d.date >= start).map((d) => ({ level: dayLevel(d.tokens, most), late: d.late * 2 > d.tokens })),
+    days: y.days.filter((d) => d.date >= start).map((d) => {
+      const gone = d.reported * 2 > d.tokens;
+      return { level: dayLevel(d.tokens, most), late: !gone && d.late * 2 > d.tokens - d.reported, ...(gone ? { gone } : {}) };
+    }),
     first,
     last,
     complete,
-    gaps: y.coverage.gaps,
+    gaps: y.coverage.gaps || y.coverage.blankDays > 0,
     tokens: y.totals.tokens,
+    reported: y.totals.reported,
+    undated: y.totals.undated,
     busiestTokens: most,
     activeDays: y.totals.activeDays,
-    type: y.type.id,
-    lateShare: y.type.axes.find((a) => a.id === "clock")!.value,
+    type: y.type?.id ?? null,
+    lateShare: y.type?.axes.find((a) => a.id === "clock")!.value ?? 0,
     streak: y.streak.days,
     cacheHitRate: y.totals.cacheHitRate,
     models: y.models.length,

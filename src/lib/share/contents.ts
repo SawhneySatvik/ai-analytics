@@ -3,7 +3,7 @@
 
 import { dayAt, type SharedYear, busiestIndex } from "../cards/shared";
 import { datesLine } from "../cards/parts";
-import { ranked } from "../cards/versus";
+import { ranked, starNote, UNKNOWN } from "../cards/versus";
 import { fmtCompact } from "../format";
 import { sourceLabel } from "../models";
 import { parsePeriod } from "../tokenYear/period";
@@ -18,9 +18,10 @@ export function linkContents(link: string): { label: string; text: string }[] {
   return [
     { label: "Name", text: s.handle ? `@${s.handle}` : "none" },
     { label: "Period", text: `${parsePeriod(s.period)?.label ?? s.period}, with activity ${datesLine(s)}${s.gaps ? ", some logs missing" : ""}` },
-    { label: "Every day", text: "how busy it was, in 31 steps, and whether most of it was after 8pm" },
+    { label: "Every day", text: `how busy it was, in 31 steps, and whether most of it was after 8pm${s.reported ? " or only reported by Claude Code" : ""}` },
     { label: "Tokens", text: `${fmtCompact(s.tokens)}, and ${fmtCompact(s.busiestTokens)} on the busiest day, ${fmtDay(dayAt(s, busiestIndex(s)))}` },
-    { label: "Agent type", text: TYPE_WORDS[s.type].name },
+    ...(s.reported ? [{ label: "Reported", text: `${fmtCompact(s.reported)} of the tokens, by Claude Code for days whose logs are gone${s.undated ? `, ${fmtCompact(s.undated)} of them without a date` : ""}` }] : []),
+    { label: "Agent type", text: s.type ? TYPE_WORDS[s.type].name : "not known" },
     { label: "Tools", text: s.tools.map(sourceLabel).join(", ") },
     { label: "And", text: `${pct(s.lateShare)} after 8pm, ${pct(s.cacheHitRate)} read from cache, ${plural(s.models, "model")} tried, ${plural(s.longestRun, "reply", "replies")} to one prompt at most` },
   ];
@@ -33,13 +34,14 @@ export function columns(rows: { label: string; text: string }[]): string[] {
 }
 
 /** The result of a match, for a terminal or an agent. */
-export function matchText(mine: SharedYear, theirs: SharedYear): { line: string; dates: string; rows: { label: string; text: string }[] } {
+export function matchText(mine: SharedYear, theirs: SharedYear): { line: string; dates: string; rows: { label: string; text: string }[]; note: string | null } {
   const [first, second, v] = ranked(mine, theirs);
   const width = Math.max(...v.rounds.map((r) => r.a.length));
   return {
     line: v.line,
     dates: `Counted: ${v.names[0]} ${datesLine(first)}, ${v.names[1]} ${datesLine(second)}`,
-    rows: v.rounds.map((r) => ({ label: r.label, text: `${r.a.padStart(width)} to ${r.b}${r.winner ? `, ${v.names[r.winner === "a" ? 0 : 1]}` : ", tied"}` })),
+    rows: v.rounds.map((r) => ({ label: r.label, text: `${r.a.padStart(width)} to ${r.b}${r.winner ? `, ${v.names[r.winner === "a" ? 0 : 1]}` : [r.a, r.b].includes(UNKNOWN) ? ", not played" : ", tied"}` })),
+    note: starNote(mine, theirs) || null,
   };
 }
 

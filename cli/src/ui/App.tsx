@@ -103,7 +103,7 @@ export function App({ filters, from, theme, depth, input, motion, printLater }: 
     [snap, state.range, state.source, state.scope, state.model, state.project, filters.from],
   );
   const finding = state.overlay === "find";
-  const everything = useMemo(() => (snap && finding ? places(look(snap, {}, null)) : null), [snap, finding]);
+  const everything = useMemo(() => (snap && finding ? places(look(snap, {}, null), snap) : null), [snap, finding]);
 
   // ── the year ───────────────────────────────────────────────────────────────
   const recaps = useMemo(() => (snap ? periodsIn(snap) : []), [snap]);

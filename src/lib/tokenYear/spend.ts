@@ -10,6 +10,7 @@ import { costByKind, KINDS, uncachedCost } from "../pricing";
 import { projectDisplayName } from "../projectPath";
 import type { Snapshot } from "../types";
 import { publicModel } from "./build";
+import { countedOnly } from "./counted";
 import type { Period } from "./period";
 import type { TokenYear } from "./types";
 import { coverageDates, fmtDay, pct, plural } from "./words";
@@ -113,7 +114,8 @@ export function spendText(s: Spend, y: TokenYear, names = false): string {
   const cut = (title: string, { rows: items, rest }: Named, what: string | null) =>
     items.length ? [...rows(title, what ? numbered(items, what) : items, 5), ...(rest ? rows("", [rest], 1).slice(1) : [])] : [];
   return [
-    `${dollars(s.total)} at API list prices, ${coverageDates(y)}. This is not a bill: people on a plan pay the plan's price.`,
+    `${dollars(s.total)} at API list prices, ${coverageDates(countedOnly(y))}. This is not a bill: people on a plan pay the plan's price.`,
+    ...(y.totals.reported ? [`It covers the ${fmtCompact(y.totals.counted)} tokens in logs. Claude Code reports another ${fmtCompact(y.totals.reported)} for days whose logs are gone, and those have no price.`] : []),
     "",
     ...rows("By model", s.models, 6),
     ...rows("By kind of use", s.kinds, 5),
@@ -136,12 +138,14 @@ export function spendText(s: Spend, y: TokenYear, names = false): string {
 export function compareText(a: TokenYear, b: TokenYear): string {
   const change = (x: number, y: number) => (x > 0 ? (y === x ? "no change" : `${y > x ? "+" : "-"}${pct(Math.abs(y - x) / x)}`) : "");
   const perDay = (y: TokenYear, v: number) => v / Math.max(1, y.totals.activeDays);
+  // Only days with logs have a price, and tokens without a date are of no day.
+  const logged = (y: TokenYear) => Math.max(1, y.days.filter((d) => d.tokens > d.reported).length);
   const rows: [string, (y: TokenYear) => number, (v: number) => string][] = [
     ["Tokens", (y) => y.totals.tokens, fmtCompact],
     ["List price", (y) => y.totals.listPrice, dollars],
     ["Active days", (y) => y.totals.activeDays, fmtNum],
-    ["Tokens per active day", (y) => perDay(y, y.totals.tokens), fmtCompact],
-    ["List price per active day", (y) => perDay(y, y.totals.listPrice), dollars],
+    ["Tokens per active day", (y) => perDay(y, y.totals.tokens - y.totals.undated), fmtCompact],
+    [`List price per ${a.totals.reported || b.totals.reported ? "day with logs" : "active day"}`, (y) => y.totals.listPrice / logged(y), dollars],
     ["Prompts", (y) => y.totals.prompts, fmtNum],
     ["Replies per prompt", (y) => (y.totals.prompts ? y.totals.replies / y.totals.prompts : 0), (v) => v.toFixed(1)],
     ["Models", (y) => y.models.length, fmtNum],
@@ -153,7 +157,8 @@ export function compareText(a: TokenYear, b: TokenYear): string {
   if (Math.abs(a.period.days - b.period.days) > 3) notes.push(`The periods differ in length (${plural(a.period.days, "day")} and ${plural(b.period.days, "day")}), so the per-day rows compare more fairly.`);
   for (const y of [a, b]) {
     if (!y.totals.activeDays) notes.push(`There is no activity in ${y.period.label}.`);
-    else if (!y.coverage.complete || y.coverage.gaps) notes.push(`Logs for ${y.period.label} are not complete, so it was more than this.`);
+    if (y.totals.reported) notes.push(`${y.period.label}: ${fmtCompact(y.totals.reported)} of the tokens are reported by Claude Code for days whose logs are gone. Prices, prompts, replies and cache use cover only the ${fmtCompact(y.totals.counted)} in logs.`);
+    if (y.totals.activeDays && (!y.coverage.complete || y.coverage.gaps)) notes.push(`Logs for ${y.period.label} are not complete, so it was more than this.`);
   }
   return [
     `${a.period.label} (${coverageDates(a)}) compared with ${b.period.label} (${coverageDates(b)})`,

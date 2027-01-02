@@ -6,7 +6,7 @@ import type { AgentTypeId } from "../tokenYear/types";
 import { pct, plural } from "../tokenYear/words";
 import { card, mascot, MASCOT_H, MASCOT_W, OVERSCAN, SIZES, type Size } from "./frame";
 import { drawSwell, TOP_LEVEL, type Mark } from "./lettering";
-import { PALETTES, type Palette } from "./palette";
+import { PALETTES, paletteOf, type Palette } from "./palette";
 import { block, datesLine } from "./parts";
 import { dayAt, type SharedYear } from "./shared";
 import { capHeight, drawText, fitSize, measure } from "./type";
@@ -15,7 +15,7 @@ export interface Round {
   label: string;
   a: string;
   b: string;
-  /** 0 for a tie. */
+  /** 0 for a tie, and for a round that cannot be judged. */
   winner: "a" | "b" | 0;
 }
 export interface Verdict {
@@ -40,6 +40,10 @@ function daysOff(s: SharedYear): number | null {
   return 1 - s.activeDays / Math.max(1, span);
 }
 
+/** Said for a figure that the logs left cannot tell. Nobody wins that round, and it is no tie. */
+export const UNKNOWN = "unknown";
+const LOGS_ONLY = new Set(["From cache", "Longest run", "Done by 8pm"]);
+
 export function versus(a: SharedYear, b: SharedYear): Verdict {
   const measures: [string, (s: SharedYear) => number | null, (v: number) => string][] = [
     ["Tokens", (s) => s.tokens, fmtCompact],
@@ -53,10 +57,12 @@ export function versus(a: SharedYear, b: SharedYear): Verdict {
     ["Done by 8pm", (s) => 1 - s.lateShare, pct],
   ];
   // Judged as printed: two figures that read the same are a tie.
+  const logs = [a, b].every((s) => s.type); // hours, cache and runs are only in logs
   const rounds = measures.map(([label, of, print]): Round => {
-    const [x, y] = [of(a), of(b)];
-    const [px, py] = [x, y].map((v) => (v == null ? "unknown" : print(v)));
-    return { label, a: px, b: py, winner: x == null || y == null || px === py ? 0 : x > y ? "a" : "b" };
+    const [x, y] = !logs && LOGS_ONLY.has(label) ? [a, b].map((s) => (s.type ? of(s) : null)) : [of(a), of(b)];
+    const [px, py] = [x, y].map((v) => (v == null ? UNKNOWN : print(v)));
+    const mark = (text: string, s: SharedYear) => (label === "Tokens" && s.reported ? `${text}*` : text);
+    return { label, a: mark(px, a), b: mark(py, b), winner: x == null || y == null || px === py ? 0 : x > y ? "a" : "b" };
   });
   const won = (who: "a" | "b") => rounds.filter((r) => r.winner === who).length;
   const [na, nb] = [won("a"), won("b")];
@@ -106,7 +112,10 @@ const luminous = (hex: string) => rgb(hex).reduce((n, v, k) => n + v * [0.3, 0.6
 export const BOARD = "#16131F";
 
 /** Two people of the same type still get a colour each. */
-export const palettesFor = (a: AgentTypeId, b: AgentTypeId): [Palette, Palette] => [PALETTES[a], PALETTES[a === b ? TWIN[b] : b]];
+export const palettesFor = (a: AgentTypeId | null, b: AgentTypeId | null): [Palette, Palette] => {
+  const [x, y] = [a ?? "editor", b ?? "editor"];
+  return [paletteOf(x), PALETTES[x === y ? TWIN[y] : y]];
+};
 
 /**
  * The colour each person is written in on the dark board. Where two are alike, the
@@ -132,9 +141,15 @@ const TEASER = { ...LAYOUT.wide, from: 236, to: 440, score: 150, name: 50, small
 export const ROUND_NOTES = "The higher figure wins each round. From cache is the share of what the agents read that was cached. Longest run is the most replies, subagents included, before the person typed or answered anything. Touched grass is days without any agent, between the first day counted and the last. Done by 8pm is prompts typed between 5am and 8pm.";
 /** Why the two scores do not make seven, or nothing when they do. */
 export const tieNote = (v: Verdict) => {
-  const tied = v.rounds.filter((r) => !r.winner).length;
-  return tied ? `${plural(tied, "round")} tied` : "";
+  const open = v.rounds.filter((r) => !r.winner);
+  const unplayed = open.filter((r) => [r.a, r.b].includes(UNKNOWN)).length;
+  const tied = open.length - unplayed;
+  return [tied ? `${plural(tied, "round")} tied` : "", unplayed ? `${tied ? unplayed : plural(unplayed, "round")} not played` : ""].filter(Boolean).join(", ");
 };
+/** What the star next to a total means. */
+export const starNote = (a: SharedYear, b: SharedYear) => (a.reported || b.reported ? "* includes tokens Claude Code reports for days without logs" : "");
+/** Everything a match says about its figures, after the rounds. */
+export const matchNotes = (a: SharedYear, b: SharedYear) => (starNote(a, b) ? `${ROUND_NOTES} ${starNote(a, b).replace("* includes", "A star marks a total that includes")}, which are in no other round but the streak and the models.` : ROUND_NOTES);
 /** Each year is drawn to its own scale, and this is what its tallest bar stands for. */
 export const tallest = (s: SharedYear) => `up to ${fmtCompact(s.busiestTokens)} a day`;
 
@@ -146,7 +161,7 @@ export function ranked(a: SharedYear, b: SharedYear): [SharedYear, SharedYear, V
 
 export function versusAlt(x: SharedYear, y: SharedYear): string {
   const [, , v] = ranked(x, y);
-  return `${v.line}. ${v.rounds.map((r) => `${r.label}: ${r.a} to ${r.b}.`).join(" ")}`;
+  return [`${v.line}. ${v.rounds.map((r) => `${r.label}: ${r.a} to ${r.b}.`).join(" ")}`, starNote(x, y)].filter(Boolean).join(" ");
 }
 
 export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: string, teaser = false): string {
@@ -159,6 +174,7 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
   const across = `x="${-OVERSCAN}" width="${w + OVERSCAN * 2}"`;
   let out = `<rect ${across} y="${L.to}" height="${h - L.to}" fill="${pb.paper}"/><rect ${across} y="${L.from}" height="${L.to - L.from}" fill="${BOARD}"/>`;
 
+  const star = teaser ? "" : starNote(a, b);
   const note = tieNote(v);
   const mono = L.small * (wide ? 1.27 : 1.1);
 
@@ -179,7 +195,7 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
     const nameSize = fitSize(name, "bold", wide ? right - x0 - beside : (right - x0) * 0.7, L.name);
     const nameY = up === 1 ? L.sky + capHeight("bold", L.name) : edge - (wide ? 0 : L.small * 1.7);
     g += drawText(name, x0, nameY, { face: "bold", size: nameSize, fill: p.ink });
-    if (teaser) g += drawText(`${fmtCompact(s.tokens)} tokens`, right, nameY, { face: "bold", size: nameSize, fill: p.ink, anchor: "end" });
+    if (teaser) g += drawText(`${fmtCompact(s.tokens)}${s.reported ? "*" : ""} tokens`, right, nameY, { face: "bold", size: nameSize, fill: p.ink, anchor: "end" });
     else if (wide) g += drawText(facts, x0 + measure(name, "bold", nameSize) + L.small, nameY, { face: "text", size: L.small, fill: p.ink });
     else g += drawText(facts, x0, nameY + L.small * 1.7, { face: "text", size: fitSize(facts, "text", right - x0, L.small), fill: p.ink });
 
@@ -215,11 +231,14 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
   if (wide) {
     const col = (right - L.m) / v.rounds.length;
     const label = Math.min(...v.rounds.map((r) => fitSize(r.label, "text", col - 12, 24)));
+    // The star is explained on the board, below the rounds, which move up for it.
+    const [ya, ym, yb] = star ? [324, 362, 404] : [336, 376, 422];
+    if (star) out += drawText(star, L.m, 440, { face: "text", size: 19, fill: CHALK, opacity: 0.85 });
     v.rounds.forEach((r, i) => {
       const x = L.m + col * (i + 0.5);
-      out += value(r.a, x, 336, 30, col - 14, r.winner === "a", pa, "middle");
-      out += drawText(r.label, x, 376, { face: "text", size: label, fill: CHALK, anchor: "middle" });
-      out += value(r.b, x, 422, 30, col - 14, r.winner === "b", pb, "middle");
+      out += value(r.a, x, ya, 30, col - 14, r.winner === "a", pa, "middle");
+      out += drawText(r.label, x, ym, { face: "text", size: label, fill: CHALK, anchor: "middle" });
+      out += value(r.b, x, yb, 30, col - 14, r.winner === "b", pb, "middle");
     });
   } else {
     // Names head the two columns, so nobody has to match colours.
@@ -228,7 +247,8 @@ export function versusCard(x: SharedYear, y: SharedYear, size: Size, command: st
     const headY = call.bottom + L.head * 1.05;
     const each = Math.min(...v.names.map((n) => fitSize(n, "bold", side, 34)));
     out += drawText(v.names[0], ca, headY, { face: "bold", size: each, fill: tint(pa), anchor: "end" }) + drawText(v.names[1], cb, headY, { face: "bold", size: each, fill: tint(pb), anchor: "end" });
-    const step = (L.to - headY - 34) / v.rounds.length;
+    const step = (L.to - headY - 34 - (star ? L.small * 1.1 : 0)) / v.rounds.length;
+    if (star) out += drawText(star, L.m, L.to - L.small * 0.9, { face: "text", size: fitSize(star, "text", right - L.m, L.small * 0.85), fill: CHALK, opacity: 0.85 });
     v.rounds.forEach((r, i) => {
       const y = headY + step * (i + 0.9);
       out += drawText(r.label, L.m, y, { face: "text", size: step * 0.5, fill: CHALK });

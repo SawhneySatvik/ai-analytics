@@ -7,7 +7,7 @@ import { useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactNod
 import { dateRange } from "../lib/aggregate";
 import { barsOf, heatLevel, runName, sumDays, type Days } from "../lib/explore";
 import { fmtCompact, fmtUSD } from "../lib/format";
-import { amountText, type Measure } from "../lib/phrases";
+import { amountText, mostlyReported, reportedPart, type Measure } from "../lib/phrases";
 import { fmtDay, fmtHour, MONTH_SHORT, weekdayOf } from "../lib/tokenYear/words";
 import { Mascot, useWidth } from "./parts";
 
@@ -63,6 +63,8 @@ export interface BarsProps {
   last: string;
   measure: Measure;
   height?: number;
+  /** What the bars leave out. */
+  note?: string | null;
   /** Choose the days of a bar. */
   onPick?: (from: string, to: string) => void;
 }
@@ -77,15 +79,16 @@ const WIDEST = 56;
 const NAMED = 60;
 
 /** A bar for every day, or for every week or more when days do not fit. The mascot stands on the tallest, or wherever you point. */
-export function Bars({ name, days, pick, first, last, measure, height = 200, onPick }: BarsProps) {
+export function Bars({ name, days, pick, first, last, measure, height = 200, note, onPick }: BarsProps) {
   const [ref, whole] = useWidth<HTMLDivElement>();
   const [pointed, setPointed] = useState<number | null>(null);
   const width = Math.max(0, whole - GUTTER);
   const most = Math.max(1, Math.floor(width / 9));
-  const { each, bars, all, part, peak } = useMemo(() => {
+  const { each, bars, sums, all, part, peak } = useMemo(() => {
     const { each, bars } = barsOf(first, last, most);
-    const all = bars.map((b) => sumDays(days, b.dates)[measure]);
-    return { each, bars, all, part: pick && bars.map((b) => sumDays(pick.days, b.dates)[measure]), peak: all.indexOf(Math.max(...all)) };
+    const sums = bars.map((b) => sumDays(days, b.dates));
+    const all = sums.map((s) => s[measure]);
+    return { each, bars, sums, all, part: pick && bars.map((b) => sumDays(pick.days, b.dates)[measure]), peak: all.indexOf(Math.max(...all)) };
   }, [days, pick, first, last, measure, most]);
 
   // Other days start with their highest bar again.
@@ -98,13 +101,15 @@ export function Bars({ name, days, pick, first, last, measure, height = 200, onP
   // Nothing is drawn at a guessed width: on a phone the page would be laid out around it.
   if (!whole) return <figure className="bars"><div ref={ref} style={{ height: height + LANE + 44 }} /></figure>;
   const top = all[peak];
-  if (!top) return <p className="quiet">{measure === "cost" ? "Nothing here has a price." : "No tokens in these days."}</p>;
+  if (!top) return <p className="quiet">{measure === "cost" ? "Nothing here has a price." : "No tokens in these days."} {note}</p>;
   const slot = width / bars.length;
   const thick = Math.min(WIDEST, slot) - 2;
   const at = pointed != null && pointed < bars.length ? pointed : peak;
   const amount = (v: number) => amountText(measure, { cost: v, tokens: v });
   const when = (b: (typeof bars)[number]) => (b.from === b.to ? `${weekdayOf(b.from)} ${fmtDay(b.from)}` : `${fmtDay(b.from)} to ${fmtDay(b.to)}`);
-  const said = `${when(bars[at])}: ${amount(all[at])}${part && pick ? `, ${pick.name} ${amount(part[at])}` : ""}`;
+  const told = measure === "tokens" ? reportedPart(sums[at]) : "";
+  const gone = sums.map((s) => measure === "tokens" && mostlyReported(s));
+  const said = `${when(bars[at])}: ${amount(all[at])}${told && `, ${told}`}${part && pick ? `, ${pick.name} ${amount(part[at])}` : ""}`;
   const some = part?.some((v, i) => v < all[i]);
   const x = at * slot + slot / 2;
   const left = Math.max(0, Math.min(x - MASCOT_SIZE / 2, bars.length * slot - MASCOT_SIZE));
@@ -125,6 +130,8 @@ export function Bars({ name, days, pick, first, last, measure, height = 200, onP
             <span className="key key-rest">{pick.others}</span>
           </>
         )}
+        {gone.some(Boolean) && <span className="key key-gone">mostly reported by Claude Code</span>}
+        {note && <span>{note}</span>}
       </figcaption>
       <div
         ref={ref}
@@ -145,7 +152,7 @@ export function Bars({ name, days, pick, first, last, measure, height = 200, onP
           <Mascot />
           <p data-flip={flip || undefined}>
             <b>{amount(all[at])}</b> {when(bars[at])}
-            {part && some && pick ? <span>{`${pick.name}: ${amount(part[at])}`}</span> : null}
+            {part && some && pick ? <span>{`${pick.name}: ${amount(part[at])}`}</span> : told ? <span>{told}</span> : null}
           </p>
         </div>
         <div className="field" style={{ height, right: GUTTER }} aria-hidden="true">
@@ -156,7 +163,7 @@ export function Bars({ name, days, pick, first, last, measure, height = 200, onP
           ))}
           <div className="stalks" data-pointing={pointed != null || undefined}>
             {all.map((v, i) => (
-              <span key={bars[i].to} style={{ width: slot }} data-at={i === at || undefined}>
+              <span key={bars[i].to} style={{ width: slot }} data-at={i === at || undefined} data-gone={gone[i] || undefined}>
                 <i style={{ width: thick, height: v ? `max(2px, ${(v / top) * 100}%)` : 0 }} />
                 <b style={{ width: thick, height: (part ? part[i] : v) ? `max(2px, ${((part ? part[i] : v) / top) * 100}%)` : 0 }} />
               </span>
@@ -209,8 +216,13 @@ export function Replies({ values }: { values: number[] }) {
 function Heat({ level, ...rest }: { level: number } & React.HTMLAttributes<HTMLElement>) {
   return <i className="heat" data-level={level} {...rest} />;
 }
-export const HeatKey = () => (
+export const HeatKey = ({ gone }: { gone?: boolean }) => (
   <p className="heat-key" aria-hidden="true">
+    {gone && (
+      <span>
+        <Heat level={0} data-gone /> Logs gone
+      </span>
+    )}
     Less {[0, 1, 2, 3, 4].map((l) => <Heat key={l} level={l} />)} More
   </p>
 );
@@ -220,8 +232,8 @@ const MOST: Record<Measure, string> = { cost: "Costliest", tokens: "Busiest" };
 
 const weekday = (date: string) => new Date(`${date}T12:00:00`).getDay();
 
-/** Every day as a square, a column to a week. A long time goes on below instead of off the side. */
-export function Calendar({ days, first, last, measure, onPick, open }: { days: Days; first: string; last: string; measure: Measure; onPick: (day: string) => void; open: (day: string) => ReactNode }) {
+/** Every day as a square, a column to a week. A long time goes on below instead of off the side. `gone`: the days with use but no logs. */
+export function Calendar({ days, gone, first, last, measure, onPick, open }: { days: Days; gone: Days; first: string; last: string; measure: Measure; onPick: (day: string) => void; open: (day: string) => ReactNode }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [pointed, setPointed] = useState<number | null>(null);
   const dates = useMemo(() => dateRange(first, last), [first, last]);
@@ -236,7 +248,7 @@ export function Calendar({ days, first, last, measure, onPick, open }: { days: D
   const top = Math.max(...amounts);
   const at = pointed ?? Math.max(0, amounts.indexOf(top));
   const day = days.get(dates[at]) ?? { cost: 0, tokens: 0 };
-  const said = `${weekdayOf(dates[at])} ${fmtDay(dates[at])} ${dates[at].slice(0, 4)}: ${day.tokens ? `${fmtCompact(day.tokens)} tokens, ${fmtUSD(day.cost)}` : "nothing"}`;
+  const said = `${weekdayOf(dates[at])} ${fmtDay(dates[at])} ${dates[at].slice(0, 4)}: ${day.tokens ? `${fmtCompact(day.tokens)} tokens, ${fmtUSD(day.cost)}` : gone.has(dates[at]) ? `${amountText("tokens", gone.get(dates[at])!)} reported by Claude Code` : "nothing"}`;
   // Squares are smaller than a fingertip, so a finger slides over them and the link below opens the day it stopped on.
   const follow = (e: PointerEvent) => {
     const i = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.dataset.day;
@@ -271,6 +283,7 @@ export function Calendar({ days, first, last, measure, onPick, open }: { days: D
                   key={d.date}
                   level={heatLevel(days.get(d.date)?.[measure] ?? 0, top)}
                   data-at={d.i === at || undefined}
+                  data-gone={gone.has(d.date) || undefined}
                   style={{ gridRow: weekday(d.date) + 2, gridColumn: d.week + 2 }}
                   data-day={d.i}
                   onPointerUp={(e) => e.pointerType === "mouse" && e.button === 0 && days.has(d.date) && onPick(d.date)}
@@ -280,7 +293,7 @@ export function Calendar({ days, first, last, measure, onPick, open }: { days: D
           );
         })}
       </div>
-      <p className="hint">{days.has(dates[at]) ? open(dates[at]) : <span className="quiet">Nothing on this day.</span>}</p>
+      <p className="hint">{days.has(dates[at]) ? open(dates[at]) : <span className="quiet">{gone.has(dates[at]) ? "The logs for this day are gone." : "Nothing on this day."}</span>}</p>
       <Reader name="Every day" count={dates.length} at={at} text={said} onMove={setPointed} onPick={() => days.has(dates[at]) && onPick(dates[at])} />
     </div>
   );

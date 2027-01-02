@@ -3,6 +3,7 @@
 
 import { callCost } from "./pricing";
 import { isDetachedWorktree, projectDisplayName } from "./projectPath";
+import { beyond } from "./reported";
 import { totalTokens } from "./usage";
 import { sourceLabel } from "./models";
 import type { DataHealth, HistoryEntry, MessageRecord, PromptRecord, SessionMeta, Snapshot, Source } from "./types";
@@ -99,6 +100,7 @@ export function joinSnapshots(parts: Snapshot[]): Snapshot {
     health,
     sessionMeta: Object.fromEntries(parts.flatMap((s) => Object.entries(s.sessionMeta).map(([id, m]) => [id, home(m)]))),
     lostPrompts: parts.flatMap((s) => s.lostPrompts),
+    reported: parts.find((s) => s.reported)?.reported ?? null,
     fileCount: sum((s) => s.fileCount),
     lineCount: sum((s) => s.lineCount),
     assistantLineCount: sum((s) => s.assistantLineCount),
@@ -120,7 +122,9 @@ export function onlySource(s: Snapshot, source: Source): Snapshot {
     prompts: s.prompts.filter((p) => p.source === source),
     health,
     sessionMeta: Object.fromEntries(Object.entries(s.sessionMeta).filter(([, m]) => m.source === source)),
-    lostPrompts: source === "claude" ? s.lostPrompts : [], // only Claude Code keeps the list these come from
+    // Only Claude Code keeps the files that these come from.
+    lostPrompts: source === "claude" ? s.lostPrompts : [],
+    reported: source === "claude" ? s.reported : null,
     warnings: healthWarnings(health),
   };
 }
@@ -136,6 +140,7 @@ export function finalizeSnapshot(
   const history: HistoryEntry[] = []; // holds what was typed, so it goes no further than this function
   const unread: UnreadFile[] = [];
   const kept: DataHealth["kept"] = [];
+  const stats = results.find((r) => r.stats)?.stats;
   const d = { fileCount: 0, lineCount: 0, assistantLineCount: 0, duplicateLineCount: 0, malformedLineCount: 0 };
 
   const moved = adoptWorktrees(
@@ -192,6 +197,7 @@ export function finalizeSnapshot(
     // Claude Code deletes session logs after a while but keeps its list of typed prompts.
     // Prompts whose session is gone show that there was more.
     lostPrompts: history.filter((h) => h.source === "claude" && h.sessionId && !sessionMeta[h.sessionId] && !h.display.startsWith("/")).map((h) => h.timestamp),
+    reported: stats ? beyond(stats, messages) : null,
     ...d,
     distinctMessageCount: messages.reduce((n, m) => n + (m.isAdvisor ? 0 : 1), 0),
     warnings: [...(opts?.extraWarnings ?? []), ...healthWarnings(health)],

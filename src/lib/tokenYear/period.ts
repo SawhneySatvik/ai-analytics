@@ -58,6 +58,9 @@ export function defaultMonth(now = Date.now()): Period {
   return parsePeriod(`${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}`, now)!;
 }
 
+/** Long enough to hold tokens that have no date: a calendar year, or as many days. A month never is. */
+export const isWhole = (p: Pick<Period, "id" | "days">) => /^\d{4}$/.test(p.id) || p.days >= 365;
+
 export const isMonth = (id: string) => /^\d{4}-\d\d$/.test(id);
 
 export interface Called {

@@ -9,7 +9,7 @@ import { ranking, spark } from "../charts.js";
 import { clean, line, span, wrap, type Line } from "../line.js";
 import type { Column } from "../table.js";
 import { heading, listScreen, pair, priceLine, stack, unpricedNote, type Props, type Screen } from "./common.js";
-import { madeOf, nothing } from "./spend.js";
+import { madeOf, nothing, onlyLogs } from "./spend.js";
 
 const sessionName = (s: SessionRecord) => clean(nameOf(s));
 
@@ -54,7 +54,7 @@ export function sessions(p: Props): Screen {
   ];
   return listScreen(p, {
     id: "sessions",
-    head: [],
+    head: onlyLogs(p),
     rows,
     sorts: SESSION_SORTS,
     columns,

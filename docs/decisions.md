@@ -89,7 +89,7 @@ fine-tunes and private endpoints are often named after clients.
 them in what comes out.
 
 **It says what the logs cover.** A period whose logs start more than a week late
-is "since 24 Nov 2026", never the year. Claude Code keeps its list of typed prompts
+is "since 24 Nov 2026", never the year. Days that Claude Code reports count as covered. Claude Code keeps its list of typed prompts
 after deleting the sessions, so prompts without a session show how much is
 missing. Where many are missing, facts about shares of the whole are not offered,
 and a gap in the logs is not called time off.
@@ -241,8 +241,8 @@ same instructions whichever way it arrives.
 
 ## The share link
 
-**The link is the data.** A year is packed into at most 408 characters of the address: a
-version, a check, the totals, and one character per day. The server draws from that and
+**The link is the data.** A year is packed into at most 408 characters of the address, or 476
+with reported tokens: a version, a check, the totals, and one character per day. The server draws from that and
 stores nothing, so there is no database to leak, no account and nothing to delete. The cost
 is a long link that cannot be edited or withdrawn once sent, and the command says so before
 making one.
@@ -395,14 +395,61 @@ and read fresh each time instead of stored. A session without one is shown by it
 **The first run says so, once.** It is the first thing agentmon leaves on a computer apart from
 cards someone asked for.
 
-**Claude Code's `stats-cache.json` is shown by `doctor` and used nowhere else.** It has daily
-totals for months whose logs are gone, but it was reported to count replies more than once before
-2.1.354, and its older months do not agree with its newer ones. It stands on its own line, as
-reported by Claude Code and unverified. The first plan was to import those days; a total that
-mixes them in could not be defended.
+**What Claude Code counted is kept there too**, in a table of its own: a row for each day and one
+for its lifetime totals, with the time of reading and the version of its format. A day it drops is
+kept. A day it corrects gets a new row, the new one counts, and `doctor` shows both. If its file is
+gone, damaged or in an unknown format, the saved figures are used and their age is said. agentmon
+never writes to that file, and `ledger off` stops this as well.
+
+**Reading every day is offered, and never set up.** `agentmon ledger daily` prints the line for cron
+or the Task Scheduler, and how to undo it. A job that starts by itself is the person's to install.
 
 **A session OpenCode deletes is kept too**, but a database that cannot be opened is not taken for
 an empty one.
+
+## Counted and reported
+
+**The total is what we counted plus what Claude Code reports beyond it.** Until 0.3.1 its
+`stats-cache.json` was shown by `doctor` and used nowhere else, since its old days were reported to be
+too high and nobody can check them. That made the total defensible and the recap wrong: Claude Code
+deletes logs after 30 days, so most of a year could be missing from it. A year without its deleted
+months is wrong about the year. So they are in, and every place that shows the total says how
+much of it is reported. It is never called verified or exact.
+
+**Nothing counts twice.** For each day and model we count the logs, and add only what the report has
+on top. The logs are the least a day can be, because Claude Code's own corrections can lose sessions
+that were deleted.
+
+**Its days are on its clock.** Claude Code dates a reply by the time zone it ran in and we date it by the
+one we run in, so a history read in another time zone had tokens in twice. On days whose logs
+are all still there the two counts agree almost to the token, but only on the right clock, so the clock
+on which most days agree is the one used. After a journey, a day that agrees on any clock has nothing
+missing, and what is left over on one day is first taken for what lacks on the day beside it. That can
+only make the total smaller.
+
+**Tokens with no date join a year only when it is proven.** Claude Code's lifetime totals hold more
+than its days do. They are from between its first session and the day it last counted, so when both are
+in one year, so are they. A year's proof is saved, since by February the file can no longer give it.
+They never join a month or a day and are in no bar, and a chart says so where its bars do not add up to
+the total. In a link they are a field of their own.
+
+**Reported tokens have no price, project, session or hour.** Cost, projects, habits, the Receipt and the
+hours on the Type come from logs only, and say so. Facts that need every log are not offered when much
+is only reported: no comparison with the period before, no days off, no share for helpers.
+
+**On a card a day that is mostly reported is grey**, with "hours unknown" in the key, because day and
+night colours would be made up. In the dashboard such bars are striped, so they still show the model
+that is chosen. The calendar in Habits, which is about logs, outlines those days and leaves them empty.
+
+**The link has a second form for it.** A year without reported tokens is packed as before, so older
+versions open it; a test holds links made by 0.3.1. One with them starts with a 2, which older versions
+refuse as "not a complete link".
+
+**On Versus the total gets a star**, and a round where a figure is unknown is "not played", not tied.
+
+**`--json` went to version 2**, because `totalTokens` now means the whole. `tokens` has the parts.
+
+**On Tokens, the total is the headline of Spend.** It was the dollars whichever was chosen.
 
 ## The five sections and the terminal
 

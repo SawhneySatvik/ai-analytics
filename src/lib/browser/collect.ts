@@ -1,7 +1,7 @@
 // From a folder someone handed over to the logs in it, and what else was seen on the way,
 // so that a folder with no logs can be told apart from an empty or a wrong one.
 
-import { isDataFolder, isLog, mayOpen, mayTake } from "./places";
+import { isDataFolder, isLog, isStats, mayOpen, mayTake } from "./places";
 
 export interface SourceFile {
   /** From the folder that was handed over down, itself first, with "/" between. */
@@ -105,7 +105,7 @@ async function collect(nodes: Node[], onFile: (count: number) => void = () => {}
     } else {
       out.seen.anything = true;
       out.seen.files++;
-      if (isLog(node.name)) out.files.push({ relPath: node.name, open: node.open! });
+      if (isLog(node.name) || isStats(node.name)) out.files.push({ relPath: node.name, open: node.open! });
     }
   }
   return out;

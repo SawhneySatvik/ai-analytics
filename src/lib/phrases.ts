@@ -4,7 +4,7 @@
 import { dateKey } from "./aggregate";
 import type { Amount, Group, Grouping, Habits } from "./explore";
 import { fmtCompact, fmtDuration, fmtNum, fmtPct, fmtUSD } from "./format";
-import { fmtDay, pct, plural, weekdayOf } from "./tokenYear/words";
+import { fmtDay, includesLine, pct, plural, undatedLine, weekdayOf } from "./tokenYear/words";
 import type { ProjectRecord, SessionRecord } from "./types";
 import type { View } from "./view";
 
@@ -63,32 +63,78 @@ export function shortDay(ts: number, now = Date.now()): string {
 }
 export const clock = (ts: number) => new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+interface Costs {
+  cost: number;
+  unpriced: number;
+  reported?: number;
+}
+const without = (o: Costs) => o.unpriced + (o.reported ?? 0);
 /** A price for the whole of something, honest about the tokens it leaves out. */
-export function price(o: { cost: number; unpriced: number }, tokens: number): string {
-  if (o.unpriced > 0 && o.unpriced >= tokens) return "no price";
-  return o.unpriced > 0 ? `${fmtUSD(o.cost)}+` : fmtUSD(o.cost);
+export function price(o: Costs, tokens: number): string {
+  if (without(o) > 0 && without(o) >= tokens) return "no price";
+  return without(o) > 0 ? `${fmtUSD(o.cost)}+` : fmtUSD(o.cost);
 }
 /** The same as a sentence, in the part to stress and the rest. */
-export function priceWords(o: { cost: number; unpriced: number }, tokens: number, of?: number): [strong: string, rest: string, share: string] {
-  if (o.unpriced > 0 && o.unpriced >= tokens) return ["No known price", " for any of its tokens", ""];
-  return [`${o.unpriced ? "At least " : ""}${fmtUSD(o.cost)}`, " at API list prices", of ? `, ${pct(o.cost / of)} of the total` : ""];
+export function priceWords(o: Costs, tokens: number, of?: number): [strong: string, rest: string, share: string] {
+  if (without(o) > 0 && without(o) >= tokens) return o.reported ? ["No price", ", because its logs are gone", ""] : ["No known price", " for any of its tokens", ""];
+  return [`${without(o) ? "At least " : ""}${fmtUSD(o.cost)}`, " at API list prices", of ? `, ${pct(o.cost / of)} of the total` : ""];
 }
 export const unpricedWords = (tokens: number) => `${fmtCompact(tokens)} tokens have no known price, so no dollar figure includes them.`;
 
-/** The top of Spend. `period` is its name, such as "Last 30 days". */
-export function spendWords(view: View, period: string): { cost: string; note: string; facts: string[]; uncached: string | null; unpriced: number } {
+// ── what only Claude Code reports ────────────────────────────────────────────
+
+/** Rows of models and of agents hold it too. Nothing else can: it comes with a model and a day, and no more. */
+export const holdsReported = (by: Grouping) => by === "model" || by === "agent";
+export const rowsNote = (view: View, by: Grouping) => (view.reported().tokens && !holdsReported(by) ? `These rows are of the ${fmtCompact(view.summary().totalTokens)} tokens in logs. The rest can only be told apart by model and by day.` : null);
+/** Over what can only be told from logs: sessions, projects and habits. */
+export const logsOnly = (view: View) => (view.reported().tokens ? `Only from logs, which hold ${fmtCompact(view.summary().totalTokens)} of the ${fmtCompact(view.tokens())} tokens` : null);
+/** What a chart of days cannot show. */
+export function chartNote(view: View, measure: Measure): string | null {
+  const r = view.reported();
+  if (measure === "cost") return r.days.length ? "Tokens whose logs are gone have no price, so they are not in these bars." : null;
+  return undatedLine(r.undated);
+}
+/** Mostly reported, so drawn apart from what was counted. */
+export const mostlyReported = (a: Amount) => (a.reported ?? 0) * 2 > a.tokens;
+export const reportedPart = (a: Amount) => (!a.reported ? "" : a.reported >= a.tokens ? "reported by Claude Code" : `${fmtCompact(a.reported)} reported by Claude Code`);
+
+/** How much a row of spending is, in tokens, replies and sessions. */
+export function groupSize(g: Group): string {
+  const held = `${plural(g.replies, "reply", "replies")} and ${plural(g.sessions, "session")}`;
+  if (!g.reported) return `${fmtCompact(g.tokens)} tokens in ${held}`;
+  if (g.reported >= g.tokens) return `${fmtCompact(g.tokens)} tokens, all reported by Claude Code for days whose logs are gone`;
+  return `${fmtCompact(g.tokens)} tokens, ${fmtCompact(g.reported)} of them reported by Claude Code. The logs hold ${held}, and what follows is from those.`;
+}
+
+/** Why a page made from logs is empty when something was used. */
+export const LOGS_GONE = "The logs for these days are gone";
+export const goneWords = (view: View) => `Claude Code reports ${fmtCompact(view.reported().tokens)} tokens, but not what they were for. Spend shows them by model and by day.`;
+
+/**
+ * The top of Spend: the measure that is on, large, and the other one after it. `period` is
+ * its name, such as "Last 30 days".
+ */
+export function spendWords(view: View, period: string, measure: Measure = "cost"): { lead: string; cost: string; note: string; facts: string[]; includes: string | null; uncached: string | null; unpriced: number } {
   const s = view.summary();
   const before = view.before();
-  const change = before && before.cost > 0 ? s.cost / before.cost - 1 : null;
+  const [now, then] = measure === "cost" ? [s.cost, before?.cost] : [s.totalTokens, before?.totalTokens];
+  const change = then ? now / then - 1 : null;
   const unpriced = view.groups("agent").reduce((n, g) => n + g.unpriced, 0);
+  const r = view.reported();
+  const days = [...view.days().values()].filter((d) => d.tokens > 0).length;
+  const cost = !s.totalTokens && r.tokens ? "No price" : `${unpriced ? "At least " : ""}${fmtUSD(s.cost)}`;
+  const priced = !r.tokens ? "at API list prices, not your bill" : s.totalTokens ? `at API list prices for the ${fmtCompact(s.totalTokens)} tokens in logs, not your bill` : "is known, because the logs are gone";
+  const tokens = `${fmtCompact(view.tokens())} tokens`;
+  const active = `${r.undated ? "at least " : ""}${plural(days, "active day")}`;
   return {
-    cost: `${unpriced ? "At least " : ""}${fmtUSD(s.cost)}`,
-    note: "at API list prices, not your bill",
+    cost,
+    lead: measure === "cost" ? cost : tokens,
+    note: measure === "cost" ? priced : `on ${active}`,
     facts: [
-      `${fmtCompact(s.totalTokens)} tokens`,
-      plural(s.activeDays, "active day"),
+      ...(measure === "cost" ? [tokens, active] : [`${cost} ${priced}`]),
       ...(change !== null && Math.abs(change) >= 0.005 ? [`${change > 0 ? "up" : "down"} ${fmtPct(Math.abs(change))} on the ${period === "Today" ? "same time yesterday" : `${period.replace("Last ", "")} before`}`] : []),
     ],
+    includes: includesLine({ reported: r.tokens }),
     uncached: s.cacheSavings >= 1 ? `would be ${fmtUSD(s.uncachedCost)} without prompt caching` : null,
     unpriced,
   };
@@ -130,10 +176,10 @@ export function projectNames(rows: Pick<ProjectRecord, "projectName" | "projectP
 }
 
 /** The largest rows, and one for all the others, so that a list always adds up. */
-export function capped<T extends { cost: number; tokens: number; unpriced: number }>(rows: (T & { name: string })[], most: number): { name: string; cost: number; tokens: number; unpriced: number; rest: boolean }[] {
-  const plain = rows.map((r) => ({ name: r.name, cost: r.cost, tokens: r.tokens, unpriced: r.unpriced, rest: false }));
+export function capped<T extends Costs & { tokens: number }>(rows: (T & { name: string })[], most: number): (Required<Costs> & { name: string; tokens: number; rest: boolean })[] {
+  const plain = rows.map((r) => ({ name: r.name, cost: r.cost, tokens: r.tokens, unpriced: r.unpriced, reported: r.reported ?? 0, rest: false }));
   if (rows.length <= most) return plain;
   const others = rows.slice(most - 1);
-  const sum = (of: "cost" | "tokens" | "unpriced") => others.reduce((n, r) => n + r[of], 0);
-  return [...plain.slice(0, most - 1), { name: `${others.length} more`, cost: sum("cost"), tokens: sum("tokens"), unpriced: sum("unpriced"), rest: true }];
+  const sum = (of: "cost" | "tokens" | "unpriced" | "reported") => others.reduce((n, r) => n + (r[of] ?? 0), 0);
+  return [...plain.slice(0, most - 1), { name: `${others.length} more`, cost: sum("cost"), tokens: sum("tokens"), unpriced: sum("unpriced"), reported: sum("reported"), rest: true }];
 }

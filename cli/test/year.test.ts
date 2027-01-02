@@ -83,7 +83,7 @@ describe("agentmon year", () => {
     const quiet = home();
     writeHome(synthesize(PROFILES.small), quiet);
     const d = JSON.parse(run(quiet, ["year", "--period", "2026", "--json"]).out);
-    expect(d).toMatchObject({ version: 1, tokenYear: { version: 1, period: { id: "2026" } }, placeholders: { activeDays: String(d.tokenYear.totals.activeDays) } });
+    expect(d).toMatchObject({ version: 2, tokenYear: { version: 2, period: { id: "2026" } }, placeholders: { activeDays: String(d.tokenYear.totals.activeDays) } });
     expect(readdirSync(quiet).filter((f) => f.startsWith("token-year"))).toEqual([]);
     const out = home();
     const made = JSON.parse(run(quiet, ["year", "--period", "2026", "--json", "--out", out]).out);

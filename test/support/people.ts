@@ -29,6 +29,7 @@ export function someone(seed: number): SharedYear {
     tokens: busiestTokens * (on.length === 1 ? 1 : 1 + r() * (on.length - 1)), busiestTokens,
     type: TYPES[int(0, 7)], lateShare: r() < 0.1 ? r() / 100 : r(), cacheHitRate: r() < 0.1 ? 1 - r() / 100 : r(),
     models: int(1, 40), longestRun: int(0, 4000),
+    reported: 0, undated: 0,
     tools: ([["claude"], ["codex", "claude"], ["opencode", "claude", "codex"]] as const)[int(0, 2)].slice(),
   };
 }

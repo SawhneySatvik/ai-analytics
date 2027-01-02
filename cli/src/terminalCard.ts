@@ -6,7 +6,7 @@
 
 import { toShared, type CardWords, type SharedYear, type TemplateId } from "@core/cards";
 import { MASCOT, MASCOT_H, MASCOT_W } from "@core/cards/frame";
-import { PALETTES, type Palette } from "@core/cards/palette";
+import { paletteOf, type Palette } from "@core/cards/palette";
 import { datesLine, dayKeys, hourKeys } from "@core/cards/parts";
 import { fmtCents, itemise, SLIP, TONER } from "@core/cards/receipt";
 import { dayAt } from "@core/cards/shared";
@@ -14,6 +14,7 @@ import { clockHour } from "@core/cards/typeCard";
 import { runName } from "@core/explore";
 import { fmtCompact } from "@core/format";
 import { isLate } from "@core/tokenYear/build";
+import { countedOnly } from "@core/tokenYear/counted";
 import { called } from "@core/tokenYear/period";
 import type { TokenYear } from "@core/tokenYear/types";
 import { fmtDay, MONTH_SHORT, roastLines, TYPE_WORDS, twistWords } from "@core/tokenYear/words";
@@ -37,6 +38,7 @@ const heightFor = (width: number) => Math.round(width * 0.27);
 interface Bar {
   amount: number;
   late: boolean;
+  gone?: boolean;
 }
 interface Drawn {
   /** The color of each pixel, row by row. */
@@ -51,8 +53,8 @@ function dayBars(y: TokenYear, s: SharedYear, room: number): { each: number; bar
   const each = Math.ceil(days.length / Math.floor(room / 2));
   const bars = Array.from({ length: Math.ceil(days.length / each) }, (_, i) => {
     const run = days.slice(i * each, (i + 1) * each);
-    const sum = (of: "tokens" | "late") => run.reduce((n, d) => n + d[of], 0);
-    return { amount: sum("tokens"), late: sum("late") * 2 > sum("tokens") };
+    const sum = (of: "tokens" | "late" | "reported") => run.reduce((n, d) => n + d[of], 0);
+    return { amount: sum("tokens"), late: sum("late") * 2 > sum("tokens") - sum("reported"), gone: sum("reported") * 2 > sum("tokens") };
   });
   return { each, bars };
 }
@@ -83,7 +85,7 @@ function drawing(words: string[], bars: Bar[], p: Palette, width: number, height
   const slot = Math.floor(room / bars.length);
   // The same square-rootish scale as the cards, so ordinary days show beside a huge one.
   const heights = bars.map((b) => (b.amount > 0 ? Math.max(1, Math.round(tall * (b.amount / most) ** 0.6)) : 0));
-  bars.forEach((b, i) => fill(MARGIN + i * slot, line - heights[i], Math.max(1, slot - Math.max(1, Math.round(slot / 5))), heights[i], b.late ? p.night : p.day));
+  bars.forEach((b, i) => fill(MARGIN + i * slot, line - heights[i], Math.max(1, slot - Math.max(1, Math.round(slot / 5))), heights[i], b.gone ? p.gone : b.late ? p.night : p.day));
   if (stands) {
     const top = bars.findIndex((b) => b.amount === most);
     const x = Math.max(MARGIN, Math.min(width - MARGIN - MASCOT_W, MARGIN + Math.round(top * slot + slot / 2 - MASCOT_W / 2)));
@@ -189,9 +191,10 @@ const HOURS = [0, 6, 12, 18].map((at) => ({ at, name: ["6am", "noon", "6pm", "mi
 export function drawPicture(card: TemplateId, year: TokenYear, columns: number, depth: number, rows = heightFor(columns), words?: CardWords): Picture | null {
   const s = toShared(year);
   if (depth < 8 || columns < 44 || !s) return null;
-  const p = PALETTES[s.type];
+  const p = paletteOf(s.type);
   const set = (lines: string[]): Picture => ({ width: columns, cells: sentence(lines.filter(Boolean), p, columns, rows, depth), keys: [], note: "" });
-  if (card === "receipt") return { width: columns, cells: slip(year, datesLine(s), p, columns, rows, depth), keys: [], note: "" };
+  if (card === "receipt") return { width: columns, cells: slip(countedOnly(year), datesLine(toShared(countedOnly(year)) ?? s), p, columns, rows, depth), keys: [], note: "" };
+  if ((card === "type" && !s.type) || (card === "twist" && !year.twists.length)) return null;
   if (card === "twist") {
     const twist = twistWords(year.twists[0]);
     return set([twist.headline, words?.twist ?? twist.detail]);
@@ -199,7 +202,7 @@ export function drawPicture(card: TemplateId, year: TokenYear, columns: number, 
   if (card === "roast") return set(words?.roast?.lines ?? roastLines(year));
 
   const room = columns - MARGIN * 2;
-  const type = TYPE_WORDS[s.type];
+  const type = TYPE_WORDS[s.type ?? "editor"]; // only drawn when there is one
   const name = type.name.replace(/^The /, "").toUpperCase();
   const byDay = dayBars(year, s, room);
   const hours = year.hours.map((_, i): Bar => ({ amount: year.hours[clockHour(i)], late: isLate(clockHour(i)) }));
@@ -211,7 +214,7 @@ export function drawPicture(card: TemplateId, year: TokenYear, columns: number, 
   const { pixels, slot } = drawn;
   const cells = Array.from({ length: rows }, (_, y) => Array.from({ length: columns }, (_, x): Cell => [inkOn(depth, pixels[y * 2][x], pixels[y * 2 + 1][x]), "▀"]));
   axis(cells, isType ? HOURS : months(s, byDay.each, slot), slot, inkOn(depth, p.ink, p.paper));
-  return { width: columns, cells, keys: (isType ? hourKeys(p) : dayKeys(p)).map(([fill, k]) => ({ color: fill, name: k })), note: isType ? "Each bar is an hour of the day" : `Each bar is ${runName(byDay.each)}` };
+  return { width: columns, cells, keys: (isType ? hourKeys(p) : dayKeys(p, byDay.bars.map((b) => ({ level: 0, ...b })))).map(([fill, k]) => ({ color: fill, name: k })), note: isType ? "Each bar is an hour of the day" : `Each bar is ${runName(byDay.each)}` };
 }
 
 /** The rows as text. Only the first `shown` columns are drawn; the rest is the paper they will land on. */

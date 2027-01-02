@@ -27,9 +27,9 @@ export function agentType(m: { repliesPerPrompt: number; peakShare: number; late
   };
 }
 
-/** Share of `values` held by its largest tenth (at least one item). */
-export function peakShare(values: number[]): number {
-  const total = values.reduce((a, b) => a + b, 0);
+/** Share held by the largest tenth of `values` (at least one item). `besides` is known to be there, but not on which day. */
+export function peakShare(values: number[], besides = 0): number {
+  const total = values.reduce((a, b) => a + b, besides);
   if (!total) return 0;
   const top = [...values].sort((a, b) => b - a).slice(0, Math.max(1, Math.round(values.length / 10)));
   return top.reduce((a, b) => a + b, 0) / total;
