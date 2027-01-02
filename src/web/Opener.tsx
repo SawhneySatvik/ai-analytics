@@ -16,7 +16,7 @@ import type { ReadableSource } from "./reader";
 export const COMMAND = "npx agentmon@latest web";
 const AGENTS = (["claude", "codex"] as const).map((id) => ({ id, label: sourceLabel(id) }));
 
-const Keys = ({ keys }: { keys: string[] }) => (
+const Keys = ({ keys }: { keys: readonly string[] }) => (
   <span className="keys-of">
     {keys.map((k) => (
       <kbd key={k}>{k}</kbd>
@@ -94,7 +94,7 @@ export function Opener({ agents = AGENTS.map((a) => a.id) }: { agents?: Readable
           </ol>
         )}
         <p className="quiet">
-          {THEN && `${THEN} `}The button copies the path for you: <CopyThis text={path} />
+          {THEN && `${THEN} `}“Open {FOLDER[agent]}” copies this path for you: <CopyThis text={path} />
         </p>
       </div>
       <details className="other" open={other} onToggle={(e) => setAsked(e.currentTarget.open)}>
@@ -103,14 +103,14 @@ export function Opener({ agents = AGENTS.map((a) => a.id) }: { agents?: Readable
           {picker && (
             <li>
               <button type="button" className="button" onClick={() => void open(false)}>
-                Hand over {FOLDER[agent]} as files
+                Open {FOLDER[agent]} another way
               </button>
-              <p className="quiet">The same keys work. Your browser will call it an upload, but the files only go to this page.</p>
+              <p className="quiet">The same keys work. Your browser will ask whether to upload the files, because it has one word for this. They go to this page in your browser, and no further.</p>
             </li>
           )}
           <li>
             <p>
-              <b>Drag {FOLDER[agent]} onto this page.</b> {DRAG}
+              <b>Drag {FOLDER[agent]} onto this page.</b> {DRAG.map((d, i) => (typeof d === "string" ? <span key={i}>{d} </span> : <Keys key={i} keys={d} />))}
             </p>
           </li>
           <li>
@@ -136,7 +136,11 @@ export function HowFar({ reading }: { reading: Reading }) {
   return (
     <div className="reading">
       <progress value={reading.total ? reading.bytes / reading.total : undefined} max={1} aria-label={`Reading ${reading.name}`} />
-      <p>{howFar(reading)}</p>
+      <p>
+        {/* The number itself is drawn large below. This says what it is. */}
+        {reading.days.size > 0 && <b>Your tokens so far. </b>}
+        {howFar(reading)}
+      </p>
       <button type="button" className="button" onClick={stop}>
         Stop
       </button>

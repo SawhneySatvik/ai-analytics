@@ -19,7 +19,8 @@ export interface Finding {
 /** Where a data folder is, the way this computer writes it. */
 export type Where = (folder: string) => string;
 
-const cut = (name: string) => (name.length > 40 ? `${name.slice(0, 38)}…` : name);
+/** Somebody's own name for a thing can be any word, so it is quoted. */
+const cut = (name: string) => (/^\.(claude|codex)$/.test(name) ? name : `“${name.length > 40 ? `${name.slice(0, 38)}…` : name}”`);
 export function namesOf(names: string[]): string {
   const all = [...new Set(names)].map(cut);
   return all.length > 2 ? `those ${all.length} things` : all.join(" and ");
@@ -60,5 +61,5 @@ export function explain({ seen, logs: found, sources, unread }: Tried, where: Wh
 }
 
 /** The browser says the same when someone closes its window and when it turns a folder down. */
-export const CLOSED: Finding = { said: "No folder was opened.", next: "If your browser would not take it, there are two other ways.", show: "other", quiet: true };
+export const CLOSED: Finding = { said: "No folder was opened.", next: "If your browser would not take it, use one of the other ways below.", show: "other", quiet: true };
 export const STOPPED: Finding = { said: "Stopped. Nothing was kept.", next: "Open the folder again whenever you like.", quiet: true };

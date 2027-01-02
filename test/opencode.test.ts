@@ -1,8 +1,8 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 let home: string;
 beforeEach(() => {
@@ -10,6 +10,7 @@ beforeEach(() => {
   vi.stubEnv("OPENCODE_HOME", home);
   vi.resetModules();
 });
+afterEach(() => rmSync(home, { recursive: true, force: true }));
 
 function database(messages: { session?: string; data: object }[], sessions: [string, string | null][] = [["s1", null]]) {
   const db = new DatabaseSync(join(home, "opencode.db"));

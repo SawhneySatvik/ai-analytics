@@ -150,7 +150,7 @@ export async function chooseFolder(): Promise<void> {
     chosen = await (window as unknown as { showDirectoryPicker: (o: object) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({ mode: "read", id: "agentmon-data" });
   } catch (e) {
     const refused = (e as DOMException)?.name === "NotAllowedError" || (e as DOMException)?.name === "SecurityError";
-    return found(refused ? { said: "The browser would not open its folder window.", next: "There are two other ways.", show: "other" } : CLOSED);
+    return found(refused ? { said: "The browser would not open its folder window.", next: "Use one of the other ways below.", show: "other" } : CLOSED);
   }
   await work(chosen.name, (stopped) => readHandles([chosen], stopped));
 }

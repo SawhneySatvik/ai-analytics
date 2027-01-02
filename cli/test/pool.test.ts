@@ -1,8 +1,8 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeAll, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 
 import { mergeFiles } from "@core/sources/merge";
 import type { ParseJob } from "@core/sources/parseFile";
@@ -20,6 +20,7 @@ beforeAll(() => {
   jobs = [...files.keys()].filter((f) => f.includes("rollout-")).map((f) => ({ kind: "codex", path: join(home, f), name: f.split("/").at(-1)! }));
 });
 afterEach(() => setParseWorker(null));
+afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 const totals = async (list = jobs) => {
   const { read, unread } = await parseAll("codex", list, 0);

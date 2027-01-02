@@ -200,7 +200,7 @@ export function Spend() {
         columns={[
           { head: address.by === "who" ? "Agent" : NOUNS[address.by][0].replace(/^./, (c) => c.toUpperCase()), cell: (g) => g.label, sort: "name" },
           { head: "", from: "mid", grow: true, cell: (g) => !g.rest && <i className="bar" style={{ width: `${most ? (g[address.measure] / most) * 100 : 0}%` }} /> },
-          { head: "Share", right: true, from: "mid", quiet: true, cell: (g) => (total ? pct(g[address.measure] / total).replace("under ", "<") : "") },
+          { head: address.measure === "cost" ? "Price share" : "Token share", right: true, from: "mid", quiet: true, cell: (g) => (total ? pct(g[address.measure] / total).replace("under ", "<") : "") },
           { head: "Replies", right: true, from: "wide", quiet: true, cell: (g) => (g.replies || !g.reported ? fmtNum(g.replies) : "") },
           { head: "Tokens", right: true, cell: (g) => fmtCompact(g.tokens), sort: "tokens" },
           { head: "List price", right: true, cell: (g) => (g.key === "search" ? fmtUSD(g.cost) : price(g, g.tokens)), sort: "cost" },

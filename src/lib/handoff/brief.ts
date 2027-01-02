@@ -370,7 +370,7 @@ export function makeBrief(input: BriefInput): Brief {
       }
       const facts = [
         ...(unanswered ? ["Their last message has had no written answer."] : []),
-        ...(failedChecks.length ? [`${plural(failedChecks.length, "test, check or build", "tests, checks or builds")} failed the last time, above.`] : []),
+        ...(failedChecks.length ? [`${plural(failedChecks.length, "test, check or build above", "tests, checks or builds above")} failed the last time ${failedChecks.length === 1 ? "it" : "they"} ran.`] : []),
         ...(git?.changes.length ? [`${plural(git.changes.length, "file")} not committed, below.`] : []),
       ];
       return [

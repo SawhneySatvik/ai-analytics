@@ -267,7 +267,7 @@ describe("the brief", () => {
   it("does not call a test passed because the last program in the pipe was fine", async () => {
     const { text } = await brief({ ...WORK(shop, NOON), steps: [{ ask: "Test it" }, { run: "npm test 2>&1 | tail -5", exit: 0, out: "Tests  3 failed | 9 passed (12)", hidden: true }, { run: "npx eslint . ; echo done", exit: 0, out: "2 problems" }, { run: "cargo test | tail -3", exit: 0, out: "ok" }] });
     expect(text).toContain("exit 0, but Claude Code noted that something it ran had failed:\n> npm test 2>&1 | tail -5\n> Tests 3 failed | 9 passed (12)");
-    expect(text).toContain("1 test, check or build failed the last time, above.");
+    expect(text).toContain("1 test, check or build above failed the last time it ran.");
     expect(text).toContain("exit 0, from the last program in a pipe:\n> cargo test | tail -3");
   });
 
@@ -282,7 +282,7 @@ describe("the brief", () => {
     const all = await brief({ ...WORK(shop, NOON), steps: [{ ask: "Fix it" }, run("npx vitest run test/a.test.ts -t rounding", 1), run("(npx vitest run > out.txt; cat out.txt)", 0)] });
     expect(all.text).toContain("No command failed and stayed that way.");
     const part = await brief({ ...WORK(shop, NOON), steps: [{ ask: "Fix it" }, run("npx vitest run", 1), run("npx vitest run test/a.test.ts", 0)] });
-    expect(part.text).toContain("1 test, check or build failed the last time, above.");
+    expect(part.text).toContain("1 test, check or build above failed the last time it ran.");
   });
 
   it("does not spend its room on lines drawn with characters", async () => {

@@ -1,8 +1,8 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { uniqueRollouts } from "@/lib/sources/codex";
 import { parseFile } from "@/lib/sources/parseFile";
@@ -101,16 +101,17 @@ describe("MCP servers", () => {
 });
 
 describe("compressed sessions", () => {
+  let dir: string;
+  beforeAll(() => void (dir = mkdtempSync(join(tmpdir(), "agentmon-codex-"))));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
   it("reads .jsonl.zst like .jsonl", async () => {
     const text = lines(meta(), turn(), record("r1", codexUsage(1000, 0, 50)));
-    const dir = mkdtempSync(join(tmpdir(), "agentmon-"));
     writeFileSync(join(dir, `${NAME}.zst`), zstdCompressSync(text));
     const { file: parsed } = await parseFile({ kind: "codex", path: join(dir, `${NAME}.zst`), name: `${NAME}.zst` });
     expect(sum(parsed.messages)).toBe(1050);
   });
 
   it("reports a damaged one instead of leaving it out in silence", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "agentmon-"));
     const path = join(dir, `${NAME}.zst`);
     writeFileSync(path, "not zstd at all, whatever the name says");
     await expect(parseFile({ kind: "codex", path, name: NAME })).rejects.toThrow();

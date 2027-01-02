@@ -22,10 +22,10 @@ function fit(quote: string, around: (q: string) => string): string {
 }
 
 export function posterPost(s: SharedYear, command: string): string {
-  const total = `${totalLine(s)}${s.reported ? `, ${fmtCompact(s.reported)} of it by Claude Code's own count,` : ""}`;
-  if (s.activeDays === 1) return `${total} ${withTools(s.tools)}, all of it on one day. Everyone starts somewhere.\n\n${command}`;
+  const own = s.reported ? `, ${fmtCompact(s.reported)} of it by Claude Code's own count` : "";
+  if (s.activeDays === 1) return `${totalLine(s)} ${withTools(s.tools)}, all of it on one day${own}. Everyone starts somewhere.\n\n${command}`;
   const busiest = dayAt(s, busiestIndex(s));
-  return `${total} ${withTools(s.tools)}. Every bar is a day. ${s.days.length > 62 ? monthOf(busiest) : fmtDay(busiest)} has some explaining to do.\n\nMake yours: ${command}`;
+  return `${totalLine(s)} ${withTools(s.tools)}${own}. Every bar is a day. ${s.days.length > 62 ? monthOf(busiest) : fmtDay(busiest)} has some explaining to do.\n\nMake yours: ${command}`;
 }
 
 export function typePost(y: TokenYear, s: SharedYear, command: string): string {

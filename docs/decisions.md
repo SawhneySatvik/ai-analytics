@@ -449,7 +449,9 @@ refuse as "not a complete link".
 
 **`--json` went to version 2**, because `totalTokens` now means the whole. `tokens` has the parts.
 
-**On Tokens, the total is the headline of Spend.** It was the dollars whichever was chosen.
+**On Tokens, the total is the headline of Spend.** It was the dollars whichever was chosen. On List price
+the line below names the figure it is about, because "Includes 1.50B" under a large price read as part of
+the price. A note over the rows of models says why their replies and prices are of fewer tokens.
 
 ## The five sections and the terminal
 
@@ -660,6 +662,11 @@ page as the button. It was louder, but it did not look like something to press, 
 show what comes of it. On this one the line at the bottom is a Poster nobody has made yet, and the days
 stand up on it as they are read.
 
+**People who had never seen the pages said what confused them, from pictures alone.** They did not know
+which button copies the path, what the page would show them, or why a browser would say "upload" on a
+page that uploads nothing. In a folder called "wrong", "no logs in wrong" read as a mistake of ours. So
+each of those is said now, and a folder's own name is quoted.
+
 ## Handing a session over
 
 **No memory of its own.** Other tools for this record as the agent works, with hooks, a database or a
@@ -706,6 +713,12 @@ the question and in the brief.
 session was there to try. **Antigravity is not read:** its conversations are in a database of packed
 fields with no published description, and a guess could put words in someone's mouth. It can be handed
 a brief, since starting it with a message is documented.
+
+**Copying is not sending, and the page shows that.** The mascot used to walk all the way to the other
+agent when the brief was copied. To someone who had just read where the text can end up, that looked as
+if it had gone. It stops halfway now, and the page says that nothing has been sent. The warning about
+secrets and the brief itself come before the button, since on a phone they came after it. And the
+permission says that an agent can then take a brief without asking again, which nobody had understood.
 
 **`--to` passes the brief as the first message,** the way each agent documents. Other accounts on the
 same computer can see the arguments of a running program. `--out` writes a file that only you can read.

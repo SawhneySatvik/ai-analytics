@@ -4,6 +4,7 @@
 
 import { useEffect } from "react";
 
+import { GITHUB_REPO } from "../lib/links";
 import { useData } from "./data";
 import { openDemo } from "./hosted";
 import { go } from "./nav";
@@ -29,7 +30,7 @@ export default function Connect() {
         void openDemo();
       }}
     >
-      {main && <Icon name="play" />} Look around with invented data
+      {main && <Icon name="play" />} Try it with invented data
     </button>
   );
   return (
@@ -55,7 +56,9 @@ export default function Connect() {
       ) : (
         <div className="ask">
           <h1>Count your own year</h1>
-          <p>Claude Code and Codex keep a log of every session on this computer. This page reads them here. Nothing is uploaded.</p>
+          <p>
+            Claude Code and Codex keep a log of every session on this computer. This page reads them in your browser and shows your tokens, models, projects and habits. It never opens your settings or login, and nothing is uploaded: <a href={GITHUB_REPO} target="_blank" rel="noreferrer">read the source</a>.
+          </p>
           <Opener />
         </div>
       )}
@@ -66,7 +69,7 @@ export default function Connect() {
           <CopyThis text={COMMAND} />
         </aside>
       )}
-      <Stage days={reading?.days} note={reading ? "Here they come." : "No days yet."} tall={!!reading} />
+      <Stage days={reading?.days} note={reading ? "Here they come." : "Your days will stand here."} tall={!!reading} />
       {!HANDHELD && <DropAnywhere />}
     </main>
   );

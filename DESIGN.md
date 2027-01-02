@@ -108,7 +108,9 @@ folder is read, each day stands up on that line as it is counted, the total swel
 mascot walks to the busiest day so far. Nothing on it is made up to fill the time.
 
 One button opens the folder. The keys to press come before the window does, as keys, for the computer
-the page is open on. The command stands beside it as the easier way, never above it. What a try came to
+the page is open on, and the page says which button copies the path. The command stands beside it as the
+easier way, never above it. "Nothing is uploaded" comes with a link to the source, and the one way in
+that a browser calls an upload says so before the browser does. What a try came to
 is said right under the button, in the words of what was found; only something that went wrong is
 outlined in the warning color.
 
@@ -116,11 +118,14 @@ outlined in the warning color.
 
 The brief is a sheet of paper, set in the typeface of a receipt because every character counts, and it
 is the largest thing there. What was quoted is ink, what agentmon worked out is grey, and what was taken
-out is a black bar with its name on it, as on a page someone has gone over with a marker. The line above
-it says how many bars there are, and pressing that walks from one to the next.
+out is a black bar with its name on it, as on a page someone has gone over with a marker. What to
+know before passing it on comes first: how long it is, how many bars there are, and that there may be
+secrets nobody recognized. On a phone the sheet itself comes before the button too. Pressing the number of bars walks from one to the
+next. Under the sheet it says how many lines are still out of sight.
 
-The mascot stands at the agent that has the session, holding the sheet. When the brief is copied it
-walks over to the other one. That is the only thing that moves, and it moves because something happened.
+The mascot stands at the agent that has the session, holding the sheet. When the brief is copied it sets
+off and waits halfway, because the brief is in the person's hands then and nobody has been sent
+anything. That is the only thing that moves, and it moves because something happened.
 
 ## The mascot
 
@@ -129,6 +134,8 @@ the busiest day, the busiest hour, the gap where someone vanished, the winner.
 
 ## Words
 
-Short sentences that are true of this person. No percentiles or rankings, since we
+Short sentences that are true of this person. A total that holds two kinds of figure says which figure
+it is about: "The 2.18B tokens include 1.50B reported by Claude Code". Somebody's own name for a folder
+is quoted, since it can be any word. No percentiles or rankings, since we
 hold no data about anyone else. The roast is about habits, never skill, money or
 sleep. Dollars are always "at API list prices" and never "spent".
